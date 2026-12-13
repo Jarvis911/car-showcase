@@ -1,0 +1,919 @@
+import * as T from "three";
+import {
+  createIcons,
+  Moon,
+  Sun,
+  Maximize,
+  Minimize,
+  ChartNoAxesColumn,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Box,
+  Scan,
+  Rotate3d,
+  RotateCcw,
+  Camera,
+  X,
+  ArrowLeft,
+  Plus,
+  Pause,
+  CarFront,
+  Car,
+  Disc3,
+  Armchair,
+  Lightbulb,
+  Navigation2,
+  Cable,
+  Settings2,
+} from "lucide";
+import { studio } from "./studio";
+import { car } from "./car";
+import { buildEngine } from "./engine";
+
+const $ = (id) => document.getElementById(id);
+const icons = () =>
+  createIcons({
+    icons: {
+      Moon,
+      Sun,
+      Maximize,
+      Minimize,
+      ChartNoAxesColumn,
+      Layers,
+      ChevronLeft,
+      ChevronRight,
+      Box,
+      Scan,
+      Rotate3d,
+      RotateCcw,
+      Camera,
+      X,
+      ArrowLeft,
+      Plus,
+      Pause,
+      CarFront,
+      Car,
+      Disc3,
+      Armchair,
+      Lightbulb,
+      Navigation2,
+      Cable,
+      Settings2,
+    },
+  });
+const paints = [
+  ["GT Silver Metallic", 0xa6a6a8, "#a1a4ad"],
+  ["White", 0xf7f7f4, "#fff"],
+  ["Jet Black Metallic", 0x19191b, "#131316"],
+  ["Guards Red", 0xe20416, "#e60417"],
+  ["Racing Yellow", 0xffba00, "#ffbe00"],
+  ["Shark Blue", 0x1263c8, "#1464bd"],
+];
+const views = [
+  "Rear ¾",
+  "Side",
+  "Front ¾",
+  "Front",
+  "Driver side",
+  "Rear",
+  "Top",
+  "Cockpit",
+];
+const entries = {
+  hood: ["Front hood", "car-front"],
+  cooling: ["Radiator & wiring", "cable"],
+  driver: ["Driver door", "car"],
+  passenger: ["Passenger door", "car"],
+  cockpit: ["Cockpit", "armchair"],
+  frontL: ["Front left wheel", "disc-3"],
+  frontR: ["Front right wheel", "disc-3"],
+  rearL: ["Rear left wheel", "disc-3"],
+  rearR: ["Rear right wheel", "disc-3"],
+  wing: ["Rear wing", "navigation-2"],
+  deck: ["Rear deck", "layers"],
+  engine: ["Flat-six engine", "settings-2"],
+  lights: ["Lighting", "lightbulb"],
+};
+const canvas = $("viewport");
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(22, 1, 0.009, 100);
+const clamp = T.MathUtils.clamp,
+  vec = (...args) => new T.Vector3(...args);
+const portrait = () =>
+  matchMedia("(max-width:760px) and (orientation:portrait)").matches;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let renderer,
+  model,
+  parts,
+  engine,
+  light,
+  paint = 0,
+  view = 0,
+  focused = "",
+  previous,
+  mode = "",
+  spinning = false,
+  markers = true,
+  dark = false,
+  lit = false,
+  fan = false,
+  running = false;
+let frame = 0,
+  last = 0,
+  flight,
+  pose,
+  noticeTimer,
+  rev = 0,
+  quality = 1,
+  pendingPart;
+const moves = new Map(),
+  pins = [];
+function message(text) {
+  $("message").textContent = text;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => ($("message").textContent = ""), 2100);
+}
+function button(parent, text, fn) {
+  const el = document.createElement("button");
+  el.textContent = text;
+  el.onclick = fn;
+  $(parent).append(el);
+  return el;
+}
+function iconButton(id, icon, label) {
+  $(id).innerHTML = '<i data-lucide="' + icon + '"></i>';
+  $(id).setAttribute("aria-label", label);
+  $(id).dataset.tip = label;
+  icons();
+}
+function selectColor(index) {
+  paint = index;
+  $("paintName").textContent = paints[index][0];
+  Array.from($("colors").children).forEach((btn, i) =>
+    btn.setAttribute("aria-pressed", i === index),
+  );
+  if (model) {
+    model.materials[1].color.set(paints[index][1]);
+    model.materials[1].metalness = [0.81, 0.48, 0.59, 0.47, 0.4, 0.54][index];
+    request();
+  }
+}
+paints.forEach(([label, , color], i) => {
+  const el = button("colors", "", () => selectColor(i));
+  el.className = "swatch";
+  el.style.setProperty("--paint", color);
+  el.setAttribute("aria-label", label);
+  el.title = label;
+});
+selectColor(0);
+for (const [id, [name, ico]] of Object.entries(entries)) {
+  const el = button("list", "", () => {
+    $("drawer").close();
+    if (model) inspect(id);
+    else pendingPart = id;
+  });
+  el.innerHTML =
+    '<i data-lucide="' +
+    ico +
+    '"></i>' +
+    name +
+    '<i data-lucide="chevron-right"></i>';
+}
+$("list").insertAdjacentHTML(
+  "afterbegin",
+  "<p>Drag to orbit, pinch or scroll to zoom. Select a part on the car or choose one below.</p>",
+);
+function drawer(showParts) {
+  $("drawer-title").textContent = showParts
+    ? "Explore parts"
+    : "Specifications";
+  $("data").hidden = showParts;
+  $("list").hidden = !showParts;
+  $("drawer").showModal();
+  $("drawer").scrollTop = 0;
+}
+$("explore").onclick = () => drawer(true);
+$("specs").onclick = () => drawer(false);
+$("close").onclick = () => $("drawer").close();
+$("drawer").onclick = (e) => {
+  if (e.clientX < $("drawer").getBoundingClientRect().left) $("drawer").close();
+};
+$("theme").onclick = () => {
+  dark = !dark;
+  document.body.classList.toggle("dark", dark);
+  iconButton(
+    "theme",
+    dark ? "sun" : "moon",
+    dark ? "Light studio" : "Dark studio",
+  );
+  if (light) light(dark);
+  request();
+};
+$("full").onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    message("Fullscreen unavailable in this browser");
+  }
+};
+document.onfullscreenchange = () =>
+  iconButton(
+    "full",
+    document.fullscreenElement ? "minimize" : "maximize",
+    document.fullscreenElement ? "Exit fullscreen" : "Enter fullscreen",
+  );
+function toggleMenu(open) {
+  $("views").hidden = !open;
+  $("view").setAttribute("aria-expanded", open);
+}
+$("view").onclick = () => toggleMenu($("views").hidden);
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest(".selector")) toggleMenu(false);
+});
+$("next").onclick = () => go(view + 1);
+$("prev").onclick = () => go(view - 1);
+views.forEach((label, i) => button("views", label, () => go(i)));
+function updateView() {
+  $("view").lastElementChild.textContent = views[view];
+  Array.from($("views").children).forEach((el, i) =>
+    el.classList.toggle("selected", i === view),
+  );
+  toggleMenu(false);
+}
+function preset(i) {
+  const a = innerWidth / innerHeight;
+  const factor = Math.max(
+    0.99,
+    clamp((a - 0.55) * 0.51 + 1.04, 1.23, 1.59) / a,
+  );
+  const d = 10.25 * factor;
+  const y = portrait() ? 0.63 - d * 0.021 : 0.74;
+  const half = Math.PI / 2;
+  return [
+    [-2.188, 0.194, d, 0.1, y, -0.15],
+    [-half, 0.07, d * 0.985, 0, y, 0],
+    [-0.965, 0.24, d, 0.1, y, 0.15],
+    [0, 0.125, 8.15 * Math.max(1, 0.85 / a), 0, y, 0],
+    [half, 0.07, d * 0.985, 0, y, 0],
+    [Math.PI, 0.126, 8.55 * Math.max(1, 0.9 / a), 0, y, 0],
+    [-half, 1.568, 10.4 * factor, 0, 0.55, 0],
+  ][i];
+}
+function fit(d, wide = 1.12) {
+  return d * Math.max(1, wide / camera.aspect);
+}
+function closeup(id, step) {
+  const s = id.endsWith("L") || id === "driver" ? 1 : -1,
+    z = id.startsWith("rear") ? -1.211 : 1.24;
+  switch (id) {
+    case "hood":
+      return step === "closed"
+        ? [-0.62, 0.49, fit(6.95, 1.16), 0, 0.77, 0.99]
+        : [-0.54, 0.58, fit(6.52, 1.12), 0, 0.895, 1.33];
+    case "cooling":
+      return step === "loom"
+        ? [-0.43, 1.15, fit(1.85, 1), -0.218, 0.715, 1.407]
+        : [-0.16, 1.03, fit(4.15, 0.96), 0, 0.71, 1.51];
+    case "passenger":
+    case "driver":
+      return [s * 1.99, 0.238, fit(5.68, 1.22), s * 0.83, 0.668, 0.012];
+    case "wing":
+      return [2.59, 0.36, fit(4.64, 1.34), 0, 1.093, -1.89];
+    case "deck":
+      return [3.04, 0.58, fit(5.52, 1.22), 0, 1.107, -1.91];
+    case "lights":
+      return step === "tail"
+        ? [2.88, 0.185, fit(6.08, 1.21), 0, 0.69, -1.72]
+        : [-0.35, 0.26, fit(5.88, 1.15), 0, 0.607, 1.73];
+    case "engine":
+      return [-2.43, 0.45, fit(3.68, 1.16), 0, 0.464, 0];
+    case "cockpit":
+      return step === "right"
+        ? [-2.58, 0.33, 0.615, 0.03, 0.76, 0.33, 76]
+        : [Math.PI, 0.36, 0.55, 0.34, 0.768, 0.35, portrait() ? 88 : 75];
+    default:
+      if (step === "brake")
+        return [s * 1.57, 0.07, fit(2.68, 0.97), s * 0.84, 0.38, z];
+      if (step === "split")
+        return [
+          s * (z > 0 ? 0.78 : 2.36),
+          0.38,
+          fit(4.34, 1.42),
+          s * 1.62,
+          0.45,
+          z,
+        ];
+      if (step === "closed")
+        return [s * 1.57, 0.14, fit(3.43, 1), s * 0.78, 0.41, z];
+      return [
+        s * (z > 0 ? 0.91 : 2.23),
+        0.31,
+        fit(4.3, 1.24),
+        s * 1.24,
+        0.415,
+        z,
+      ];
+  }
+}
+function request() {
+  if (!frame && model) frame = requestAnimationFrame(draw);
+}
+function fly(to, instant = false) {
+  if (!model) return;
+  to = [...to];
+  to[6] ??= 22;
+  if (!pose || instant || reduced.matches) {
+    pose = to;
+    flight = null;
+  } else {
+    const from = [...pose];
+    to[0] =
+      from[0] +
+      Math.atan2(Math.sin(to[0] - from[0]), Math.cos(to[0] - from[0]));
+    flight = { from, to, start: performance.now() };
+  }
+  request();
+}
+function go(i, instant = false) {
+  if (!model) return;
+  spin(false);
+  toggleMenu(false);
+  if (focused) exit(false);
+  const old = view;
+  view = (i + views.length) % views.length;
+  if (view === 7) {
+    view = old;
+    inspect("cockpit");
+    return;
+  }
+  updateView();
+  fly(preset(view), instant);
+}
+function move(obj, key, end) {
+  if (obj[key] === end && !moves.get(obj)?.[key]) return;
+  if (!moves.has(obj)) moves.set(obj, {});
+  moves.get(obj)[key] = { start: performance.now(), initial: obj[key], end };
+  request();
+}
+function spin(on) {
+  if (!model || spinning === on) return;
+  spinning = on;
+  $("spin").setAttribute("aria-pressed", on);
+  iconButton(
+    "spin",
+    on ? "pause" : "rotate-3d",
+    on ? "Stop rotation" : "Auto-rotate",
+  );
+  request();
+}
+$("spin").onclick = () => spin(!spinning);
+$("points").onclick = () => {
+  markers = !markers;
+  $("points").setAttribute("aria-pressed", markers);
+  $("points").dataset.tip = markers ? "Hide hotspots" : "Show hotspots";
+  $("points").setAttribute("aria-label", $("points").dataset.tip);
+  request();
+};
+$("reset").onclick = () => {
+  if (!model) return;
+  if (focused) {
+    exit();
+    return;
+  }
+  lit = false;
+  model.lights(false);
+  go(0);
+};
+$("back").onclick = () => exit();
+const wheels = ["rearL", "frontL", "rearR", "frontR"];
+function setAssembly() {
+  const id = focused,
+    opened = mode !== "closed";
+  move(
+    parts.hood.rotation,
+    "x",
+    id === "cooling" || (id === "hood" && opened) ? -1.18 : 0,
+  );
+  for (const [side, door, s] of [
+    ["L", "driver", 1],
+    ["R", "passenger", -1],
+  ]) {
+    move(parts[door].rotation, "y", door === id && opened ? -s * 1.07 : 0);
+    move(
+      parts["glass" + side].position,
+      "y",
+      door === id && mode === "window" ? -0.327 : 0,
+    );
+    move(
+      parts["glass" + side].position,
+      "x",
+      door === id && mode === "window" ? s * 0.09 : 0,
+    );
+  }
+  for (const name of wheels) {
+    const sign = name.endsWith("L") ? 1 : -1;
+    const dx = name === id && opened ? (mode === "split" ? 0.63 : 0.84) : 0;
+    move(parts[name].position, "x", sign * (0.77 + dx));
+    move(
+      parts[name].position,
+      "z",
+      (name.startsWith("rear") ? -1.211 : 1.24) +
+        (id === name && mode === "brake"
+          ? name.startsWith("rear")
+            ? 1.4
+            : -1.4
+          : 0),
+    );
+    move(
+      parts["rim" + name].position,
+      "x",
+      name === id && mode === "split" ? sign * 0.64 : 0,
+    );
+  }
+  move(parts.wing.rotation, "x", id === "wing" && opened ? 0.237 : 0);
+  move(parts.deck.rotation, "x", id === "deck" && opened ? 0.64 : 0);
+  move(parts.deck.position, "y", id === "deck" && opened ? 1.16 : 0.92);
+  if (engine) engine.cover.visible = true;
+  model.root.visible = id !== "engine";
+  scene.children
+    .filter((o) => o.isMesh)
+    .forEach((o) => (o.visible = id !== "engine"));
+  if (id === "engine" && !engine) engine = buildEngine(scene);
+  if (engine) engine.group.visible = id === "engine";
+  move(parts.steering.rotation, "z", 0);
+  if (id === "cockpit") model.meshes[262].material.opacity = 0.19;
+  else model.meshes[262].material.opacity = 0.88;
+  $("spin").hidden = id === "cockpit";
+  request();
+}
+function exit(restore = true) {
+  if (!focused) return;
+  spin(false);
+  fan = running = false;
+  focused = mode = "";
+  document.body.classList.remove("inspecting");
+  $("detail").hidden = $("actions").hidden = true;
+  setAssembly();
+  if (restore && previous) fly(previous);
+  updateView();
+}
+function inspect(id, step = "open") {
+  if (!model) return;
+  if (!focused) previous = flight?.to || [...pose];
+  spin(false);
+  toggleMenu(false);
+  if (id !== focused || step === "closed") {
+    fan = running = false;
+  }
+  focused = id;
+  mode = step;
+  document.body.classList.add("inspecting");
+  $("detail").hidden = $("actions").hidden = false;
+  $("partname").textContent = entries[id][0];
+  setAssembly();
+  if (id === "lights" && step === "open") {
+    lit = true;
+    model.lights(lit);
+  }
+  actions();
+  fly(closeup(id, step));
+}
+function actions() {
+  $("actions").replaceChildren();
+  const id = focused,
+    open = mode !== "closed";
+  const action = (name, fn) => button("actions", name, fn);
+  const toggle = (a, b) =>
+    action(open ? a : b, () => inspect(id, open ? "closed" : "open"));
+  switch (id) {
+    case "hood":
+      toggle("Close hood", "Open hood");
+      action("Inspect cooling", () => inspect("cooling"));
+      break;
+    case "cooling":
+      action(fan ? "Stop fans" : "Run fans", () => {
+        fan = !fan;
+        actions();
+        request();
+      });
+      action(mode === "loom" ? "Radiator" : "Wiring", () =>
+        inspect(id, mode === "loom" ? "open" : "loom"),
+      );
+      action("Hood view", () => inspect("hood"));
+      break;
+    case "passenger":
+    case "driver":
+      toggle("Close door", "Open door");
+      action(mode === "window" ? "Raise glass" : "Lower glass", () =>
+        inspect(id, mode === "window" ? "open" : "window"),
+      );
+      action("Cockpit", () => inspect("cockpit"));
+      break;
+    case "cockpit":
+      action(mode === "right" ? "Driver seat" : "Passenger seat", () => {
+        mode = mode === "right" ? "open" : "right";
+        fly(closeup(id, mode));
+        actions();
+      });
+      action("Steer", () => {
+        const direction =
+          parts.steering.rotation.z > 0.5
+            ? -1
+            : parts.steering.rotation.z < -0.5
+              ? 0
+              : 1;
+        move(parts.steering.rotation, "z", direction * 1.13);
+      });
+      action("Rev", () => {
+        rev = performance.now();
+        request();
+      });
+      break;
+    case "lights":
+      action(lit ? "Lights off" : "Lights on", () => {
+        lit = !lit;
+        model.lights(lit);
+        actions();
+        request();
+      });
+      action(mode === "tail" ? "Headlights" : "Taillights", () =>
+        inspect(id, mode === "tail" ? "front" : "tail"),
+      );
+      break;
+    case "deck":
+      toggle("Close deck", "Lift deck");
+      if (open)
+        action(fan ? "Stop fans" : "Run fans", () => {
+          fan = !fan;
+          actions();
+          request();
+        });
+      action("View engine", () => inspect("engine"));
+      break;
+    case "engine":
+      action(running ? "Stop engine" : "Run engine", () => {
+        running = !running;
+        actions();
+        request();
+      });
+      action(engine.cover.visible ? "Cutaway" : "Covers", () => {
+        engine.cover.visible = !engine.cover.visible;
+        actions();
+        request();
+      });
+      action("Rear deck", () => inspect("deck"));
+      break;
+    case "wing":
+      toggle("Flatten wing", "Tilt wing");
+      action("Rear deck", () => inspect("deck"));
+      break;
+    default:
+      toggle("Refit wheel", "Remove wheel");
+      if (open) {
+        action(mode === "split" ? "Fit tire" : "Split tire", () =>
+          inspect(id, mode === "split" ? "open" : "split"),
+        );
+        action(mode === "brake" ? "Wheel" : "Brakes", () =>
+          inspect(id, mode === "brake" ? "open" : "brake"),
+        );
+      }
+  }
+}
+function pin(id, p, visible) {
+  const el = button("markers", "", () => inspect(id));
+  el.className = "hotspot";
+  el.setAttribute("aria-label", entries[id][0]);
+  el.dataset.tip = entries[id][0];
+  el.innerHTML = '<i data-lucide="plus"></i>';
+  pins.push({ el, p: vec(...p), visible });
+}
+function makePins() {
+  pin("wing", [0, 1.235, -2], (x, z, y) => z < 0.3 || y > 0.9);
+  pin("deck", [0, 0.841, -2.14], (x, z, y) => z < -0.76 && y < 0.9);
+  pin("hood", [0, 0.779, 1.55], (x, z, y) => z > -0.32 || y > 0.76);
+  pin("lights", [0.7, 0.702, 1.782], (x, z, y) => z > 0.74 && y < 0.84);
+  for (const s of [1, -1]) {
+    pin(
+      s > 0 ? "driver" : "passenger",
+      [s * 0.884, 0.641, -0.16],
+      (x, z, y) => x * s > 0.35 && y < 1.25,
+    );
+    for (const z of [-1.21, 1.24])
+      pin(
+        (z < 0 ? "rear" : "front") + (s > 0 ? "L" : "R"),
+        [s * 0.94, 0.351, z],
+        (x, d, y) => x * s > 0.5 && y < 0.83 && (z * d > -0.775 || !portrait()),
+      );
+  }
+  icons();
+}
+function layoutPins() {
+  document.body.classList.toggle("zoomed", pose[2] < 6);
+  const visible = markers && !focused && !spinning && pose[2] > 4.7;
+  $("markers").hidden = !visible;
+  if (!visible) return;
+  const used = [];
+  for (const pin of pins) {
+    const pt = pin.p.clone().project(camera);
+    const x = ((pt.x + 1) * innerWidth) / 2,
+      y = ((1 - pt.y) * innerHeight) / 2;
+    const hide =
+      !pin.visible(Math.sin(pose[0]), Math.cos(pose[0]), pose[1]) ||
+      x < 18 ||
+      x > innerWidth - 18 ||
+      y < 60 ||
+      y > innerHeight - 90 ||
+      used.some((p) => Math.hypot(p.x - x, p.y - y) < 49);
+    pin.el.hidden = hide;
+    if (!hide) {
+      pin.el.style.transform = "translate(" + x + "px," + y + "px)";
+      used.push({ x, y });
+    }
+  }
+}
+const ease = (t) => t * t * (3 - 2 * t);
+function draw(now) {
+  frame = 0;
+  const dt = Math.min(0.075, (now - last) / 1000);
+  last = now;
+  if (flight) {
+    const t = clamp((now - flight.start) / 850, 0, 1);
+    pose = flight.to.map((v, i) =>
+      T.MathUtils.lerp(flight.from[i], v, ease(t)),
+    );
+    if (t === 1) flight = null;
+  }
+  for (const [obj, keys] of moves) {
+    for (const [key, { start, initial, end }] of Object.entries(keys)) {
+      const t = reduced.matches ? 1 : clamp((now - start) / 700, 0, 1);
+      obj[key] = T.MathUtils.lerp(initial, end, ease(t));
+      if (t === 1) delete keys[key];
+    }
+    if (!Object.keys(keys).length) moves.delete(obj);
+  }
+  if (spinning && !flight) pose[0] += dt * 0.28;
+  parts.cooling.visible = parts.hood.rotation.x < -0.045;
+  parts.fansRear.visible = parts.deck.rotation.x > 0.12;
+  if (fan) model.fans.forEach((o) => (o.rotation.y += dt * 5));
+  if (running) engine.animate(dt);
+  if (rev) {
+    const t = clamp((now - rev) / 2100, 0, 1);
+    const rpm = Math.sin(Math.PI * Math.sqrt(t));
+    model.dashboard(900 + Math.round(rpm * 810) * 10);
+    parts.tach.quaternion.setFromEuler(
+      new T.Euler(0.16, 0, -2.17 + 4.28 * rpm),
+    );
+    if (t === 1) rev = 0;
+  }
+  const [a, b, d, x, y, z, fov] = pose,
+    target = vec(x, y, z);
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  camera.position.setFromSphericalCoords(d, Math.PI / 2 - b, a).add(target);
+  camera.lookAt(target);
+  const moving =
+    flight || moves.size || spinning || fan || running || rev || drag?.moved;
+  const ratio = moving ? Math.min(quality, 1350 / innerWidth) : quality;
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  renderer.render(scene, camera);
+  layoutPins();
+  if (!document.body.classList.contains("ready"))
+    document.body.classList.add("ready");
+  if (flight || moves.size || spinning || fan || running || rev) request();
+}
+function resize() {
+  if (!renderer) return;
+  camera.aspect = innerWidth / innerHeight;
+  quality = Math.min(
+    2,
+    Math.max(devicePixelRatio, 1.4),
+    2300 / innerWidth,
+    Math.sqrt(4500000 / innerWidth / innerHeight),
+  );
+  renderer.setPixelRatio(quality);
+  renderer.setSize(innerWidth, innerHeight, false);
+  if (model) {
+    if (focused) {
+      previous = preset(view);
+      fly(closeup(focused, mode), true);
+    } else fly(preset(view), true);
+  }
+}
+addEventListener("resize", resize);
+const pointers = new Map();
+let drag;
+const gap = () => {
+  const [p, q] = [...pointers.values()];
+  return Math.hypot(p.x - q.x, p.y - q.y);
+};
+const ray = new T.Raycaster();
+function pick(x, y) {
+  ray.setFromCamera(
+    { x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 },
+    camera,
+  );
+  const hits = ray.intersectObject(model.root);
+  const hit = hits.find(
+    (h) => !h.object.material.transparent || h.object.material.opacity > 0.12,
+  );
+  if (!hit) return;
+  let obj = hit.object,
+    part;
+  while (obj && !part) {
+    part = obj.userData.part;
+    obj = obj.parent;
+  }
+  if (
+    !part &&
+    [
+      35, 36, 205, 206, 208, 209, 212, 213, 214, 215, 216, 217, 218, 219, 220,
+      221,
+    ].some((i) => hit.object === model.meshes[i])
+  )
+    part = "lights";
+  if (part === "glassL") part = "driver";
+  if (part === "glassR") part = "passenger";
+  if (part?.startsWith("brake")) part = part.slice(5);
+  if (part) return inspect(part);
+  if (hit.point.z < -1.65) return inspect("deck");
+  if (hit.point.y > 1) return inspect("cockpit");
+}
+function interrupt() {
+  flight = null;
+  spin(false);
+}
+function zoom(k, x, y) {
+  if (!pose) return;
+  interrupt();
+  if (focused === "cockpit") {
+    pose[6] = clamp(pose[6] * k, 36, 90);
+    request();
+    return;
+  }
+  const d = pose[2],
+    next = clamp(d * k, 0.37, Math.max(17, preset(0)[2] * 1.5));
+  if (next < d) {
+    const target = vec(...pose.slice(3, 6));
+    const point = vec((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5)
+      .unproject(camera)
+      .sub(camera.position)
+      .normalize();
+    const dir = camera.getWorldDirection(vec());
+    const offset = point
+      .multiplyScalar(d / point.dot(dir))
+      .add(camera.position)
+      .sub(target)
+      .multiplyScalar(1 - next / d);
+    pose[3] += offset.x;
+    pose[4] += offset.y;
+    pose[5] += offset.z;
+  }
+  if (next > d) {
+    const anchor = focused ? closeup(focused, mode) : preset(view);
+    const k = clamp((next - d) / Math.max(0.001, anchor[2] - d), 0, 1);
+    for (let j = 3; j < 6; j++)
+      pose[j] = T.MathUtils.lerp(pose[j], anchor[j], k);
+  }
+  pose[2] = next;
+  request();
+}
+canvas.onwheel = (e) => {
+  e.preventDefault();
+  zoom(Math.exp(clamp(e.deltaY * 0.0011, -0.35, 0.35)), e.clientX, e.clientY);
+};
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onpointerdown = (e) => {
+  if (!model) return;
+  interrupt();
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  drag = {
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: pointers.size > 1,
+    pan: e.shiftKey || e.button === 2,
+  };
+};
+canvas.onpointermove = (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p || !drag) return;
+  const old = pointers.size === 2 ? gap() : 0;
+  const dx = e.clientX - p.x,
+    dy = e.clientY - p.y;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 4) drag.moved = true;
+  if (!drag.moved) return;
+  if (old > 0) {
+    const [a, b] = [...pointers.values()];
+    zoom(old / Math.max(gap(), 1), (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+  } else if (focused === "cockpit") {
+    const eye = camera.position.clone();
+    pose[0] += dx * 0.005;
+    pose[1] = clamp(pose[1] + dy * 0.005, -1.35, 1.35);
+    pose.splice(
+      3,
+      3,
+      ...eye
+        .sub(
+          vec().setFromSphericalCoords(pose[2], Math.PI / 2 - pose[1], pose[0]),
+        )
+        .toArray(),
+    );
+  } else if (drag.pan) {
+    const offset = vec(-dx, dy, 0)
+      .applyQuaternion(camera.quaternion)
+      .multiplyScalar((0.389 * pose[2]) / innerHeight);
+    pose[3] += offset.x;
+    pose[4] += offset.y;
+    pose[5] += offset.z;
+  } else {
+    pose[0] -= dx * 0.006;
+    pose[1] = clamp(
+      pose[1] + dy * 0.005,
+      focused === "engine" ? -1.53 : 0.01,
+      1.567,
+    );
+  }
+  request();
+};
+canvas.onpointerup = (e) => {
+  pointers.delete(e.pointerId);
+  if (!drag) return;
+  if (!drag.moved && !drag.pan && !focused) pick(e.clientX, e.clientY);
+  if (!pointers.size) {
+    drag = null;
+    request();
+  }
+};
+canvas.onpointercancel = (e) => {
+  pointers.delete(e.pointerId);
+  drag = null;
+};
+document.addEventListener("keydown", (e) => {
+  if (!model || $("drawer").open) return;
+  if (e.key === "Escape") {
+    if (!$("views").hidden) toggleMenu(false);
+    else if (focused) exit();
+    else spin(false);
+  }
+  if (!focused && e.key === "ArrowRight") go(view + 1);
+  if (!focused && e.key === "ArrowLeft") go(view - 1);
+  if (e.key === "+" || e.key === "-")
+    zoom(e.key === "+" ? 0.85 : 1.16, innerWidth / 2, innerHeight / 2);
+});
+$("photo").onclick = () => {
+  if (!model) return;
+  renderer.setPixelRatio(quality);
+  renderer.render(scene, camera);
+  const c = document.createElement("canvas");
+  c.width = canvas.width;
+  c.height = canvas.height;
+  const ctx = c.getContext("2d"),
+    g = ctx.createLinearGradient(0, 0, 0, c.height);
+  const colors = dark
+    ? ["#111216", "#25262c", "#3c3e42", "#141416"]
+    : ["#e6e6e9", "#fafafc", "#d7d8db", "#eeeef0"];
+  [0, 0.42, 0.66, 1].forEach((v, i) => g.addColorStop(v, colors[i]));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(canvas, 0, 0);
+  const link = document.createElement("a");
+  link.download = "911-GT3-RS.png";
+  link.href = c.toDataURL();
+  link.click();
+};
+icons();
+async function start() {
+  renderer = new T.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+    powerPreference: "high-performance",
+  });
+  renderer.toneMapping = T.NeutralToneMapping;
+  resize();
+  light = studio(renderer, scene);
+  light(dark);
+  model = await car(scene, (e) => {
+    $("loading").querySelector("progress").value =
+      (85 * e.loaded) / (e.total || 6550000);
+  });
+  parts = model.parts;
+  parts.tach.quaternion.setFromEuler(new T.Euler(0.16, 0, -2.17));
+
+  makePins();
+  selectColor(paint);
+  go(0, true);
+  if (pendingPart) inspect(pendingPart);
+}
+start().catch((e) => {
+  console.error(e);
+  document.body.classList.add("failed");
+  $("loading").textContent = renderer
+    ? "Model unavailable. Reload to retry."
+    : "Enable WebGL 2 to explore the 3D model.";
+});

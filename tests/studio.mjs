@@ -1,0 +1,127 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROMIUM ||
+    (fs.existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
+  args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+});
+const page = await browser.newPage({ viewport: { width: 980, height: 670 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (e) => {
+  if (e.type() === "error") errors.push(e.text());
+});
+const click = (name) => page.getByRole("button", { name, exact: true }).click();
+const part = async (name) => {
+  await click("Explore parts");
+  await page
+    .locator("#list")
+    .getByRole("button", { name, exact: true })
+    .click();
+  assert.equal(await page.locator("#partname").textContent(), name);
+};
+const back = () => click("Back to car");
+const render = () =>
+  page.evaluate(
+    () =>
+      new Promise((res) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => res())),
+      ),
+  );
+const image = () =>
+  page.evaluate(() =>
+    document.querySelector("canvas").toDataURL("image/webp", 0.35).slice(-700),
+  );
+try {
+  await page.goto(process.env.URL || "http://localhost:3000/");
+  await page.waitForSelector("body.ready");
+  assert.equal(await page.locator(".hotspot:visible").count(), 4);
+  const initial = await image();
+  await click("Guards Red");
+  await render();
+  assert.notEqual(initial, await image());
+  await click("Hide hotspots");
+  await render();
+  assert.equal(await page.locator(".hotspot:visible").count(), 0);
+  await click("Show hotspots");
+  await click("Rear right wheel");
+  await page.waitForTimeout(1100);
+  await render();
+  await click("Split tire");
+  await page.waitForTimeout(1100);
+  await render();
+  await click("Brakes");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await click("Refit wheel");
+  await back();
+  console.log("Paint, hotspots, wheel removal and tire separation passed");
+  await part("Front hood");
+  await click("Inspect cooling");
+  await click("Wiring");
+  await click("Run fans");
+  await render();
+  await click("Stop fans");
+  await back();
+  await part("Driver door");
+  await click("Lower glass");
+  await click("Raise glass");
+  await page.locator("#actions").getByText("Cockpit").click();
+  await click("Steer");
+  await click("Rev");
+  await click("Passenger seat");
+  await back();
+  console.log("Hood, cooling, wiring, driver door and cockpit passed");
+  await part("Flat-six engine");
+  await click("Cutaway");
+  await click("Run engine");
+  await render();
+  await click("Stop engine");
+  await click("Covers");
+  await click("Rear deck");
+  await click("Close deck");
+  await back();
+  await part("Rear wing");
+  await click("Flatten wing");
+  await back();
+  await part("Lighting");
+  await click("Taillights");
+  await click("Lights off");
+  await back();
+  console.log("Engine, deck, wing and lighting passed");
+  await click("Dark studio");
+  await click("Specs");
+  assert.match(await page.locator("dialog").textContent(), /525 PS/);
+  await click("Close");
+  await click("Next view");
+  await click("Previous view");
+  await click("Auto-rotate");
+  await render();
+  await click("Stop rotation");
+  await click("Reset view");
+  const photo = page.waitForEvent("download");
+  await click("Save photo");
+  const download = await photo;
+  assert.equal(download.suggestedFilename(), "911-GT3-RS.png");
+  assert.ok(fs.statSync(await download.path()).size > 10000);
+  console.log("Studio, views and PNG capture passed");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("Light studio");
+  await render();
+  for (const el of await page.locator("button:visible").all()) {
+    const b = await el.boundingBox();
+    if (b)
+      assert.ok(
+        b.x >= 0 && b.x + b.width <= 391,
+        (await el.getAttribute("aria-label")) || (await el.textContent()),
+      );
+  }
+  await part("Front left wheel");
+  await click("Split tire");
+  await back();
+  console.log("Mobile controls passed");
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

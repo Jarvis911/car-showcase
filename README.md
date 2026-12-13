@@ -1,0 +1,34 @@
+# 911 GT3 RS Interactive Studio
+
+An independent browser-based 3D study of the 2023 Porsche 911 GT3 RS. The silver body, black graphics, center-lock wheels and rear three-quarter view take their cues from the supplied photo.
+
+[Open the live studio](https://gt3-rs-studio.vercel.app/)
+
+![Rear three-quarter view of the GT3 RS in the studio](public/studio.webp)
+
+## Run locally
+
+Use Node.js 22.12+ or Node.js 24. Run `npm ci`, then `npm run dev`. The local site listens on port 3000. The app needs WebGL 2.
+
+- `npm run build` creates a static site in `dist/`. Serve this directory at the site root.
+- `npm run preview` serves the production build on port 3000.
+- `npm run offline` builds a portable, self-contained `911-GT3-RS.html` with all geometry, scripts, textures and fonts embedded. Open it in a modern browser.
+- `npm test` exercises the running site in Chromium. Set `CHROMIUM` to a local executable or install Playwright Chromium. The default URL is http://localhost:3000/.
+
+## Explore
+
+Drag to orbit. Scroll or pinch to zoom. Shift-drag or right-drag to pan. Use the plus markers or **Explore parts** to inspect an assembly. The center camera button opens the full view selector. The left and right arrow keys cycle views. Press Escape to return. The photo button saves the current render as a PNG without interface elements.
+
+**Front hood → Inspect cooling → Wiring** zooms into the front harness. Run the cooling fans, separate any wheel and tire, examine the brakes, operate the doors and glass, adjust the rear wing, or enter the cockpit. In the engine view, choose **Cutaway** and **Run engine** to see piston and crank motion. The tachometer and engine animation are visual simulations.
+
+## Source guide
+
+The Three.js scene and environment are in `src/studio.js`. The body, wheels and movable parts are in `src/car.js` and `src/mechanics.js`. The animated flat-six assembly is in `src/engine.js`. The model and lighting assets live in `public/`.
+
+The optional [Reel production scripts](reel/README.md) use the same assemblies to create the vertical demos. They have their own dependencies and are separate from the website build.
+
+## Asset and accuracy
+
+The base mesh is adapted from [Porsche GT3 RS by Black Snow](https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [credits and third-party licenses](public/credits.txt). Keep the attribution with copies.
+
+The visible internals are illustrative reconstructions using modeled cables, mechanical assemblies, and a separate flat-six cutaway. Dimensions, materials, wiring routes and part movement are approximate. This is an independent interactive model with no manufacturer affiliation.

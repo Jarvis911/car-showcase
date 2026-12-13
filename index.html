@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#eeeef0" />
+    <title>911 GT3 RS — Interactive Studio</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23d5001c' d='M11 6H37L31 17H19L15 24H30L24 34H0Z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="studio" aria-label="Interactive 3D car viewer">
+      <img id="poster" src="/studio.webp" alt="" fetchpriority="high" />
+      <canvas
+        id="viewport"
+        aria-label="911 GT3 RS. Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Select a part to inspect it."
+      ></canvas>
+      <div id="markers"></div>
+      <header>
+        <img class="brand" src="/src/porsche.svg" alt="Porsche" />
+        <div class="tools">
+          <button
+            class="icon"
+            id="theme"
+            aria-label="Dark studio"
+            data-tip="Dark studio"
+          >
+            <i data-lucide="moon"></i>
+          </button>
+          <button
+            class="icon"
+            id="full"
+            aria-label="Enter fullscreen"
+            data-tip="Fullscreen"
+          >
+            <i data-lucide="maximize"></i>
+          </button>
+          <button class="pill" id="specs">
+            <i data-lucide="chart-no-axes-column"></i>Specs
+          </button>
+          <button class="pill solid" id="explore" aria-label="Explore parts">
+            <i data-lucide="layers"></i><span>Explore parts</span>
+          </button>
+        </div>
+      </header>
+      <section class="title">
+        <div class="series">992.1 <span>/</span> 2023</div>
+        <h1><img src="/signature.svg" alt="911 GT3 RS" /></h1>
+      </section>
+      <section id="detail" hidden>
+        <button class="pill" id="back">
+          <i data-lucide="arrow-left"></i>Back to car
+        </button>
+        <h2 id="partname"></h2>
+      </section>
+      <footer>
+        <section class="paint">
+          <div id="paintName" aria-live="polite">GT Silver Metallic</div>
+          <div id="colors" role="group" aria-label="Body color"></div>
+        </section>
+        <div class="selector">
+          <button class="icon" id="prev" aria-label="Previous view">
+            <i data-lucide="chevron-left"></i>
+          </button>
+          <button id="view" aria-expanded="false">
+            <i data-lucide="box"></i><span>Rear ¾</span>
+          </button>
+          <button class="icon" id="next" aria-label="Next view">
+            <i data-lucide="chevron-right"></i>
+          </button>
+          <div hidden id="views"></div>
+        </div>
+        <div id="actions" hidden></div>
+        <div class="utilities">
+          <button
+            class="circle"
+            id="points"
+            aria-label="Hide hotspots"
+            data-tip="Hide hotspots"
+            aria-pressed="true"
+          >
+            <i data-lucide="scan"></i><b></b>
+          </button>
+          <button
+            class="circle"
+            id="spin"
+            aria-label="Auto-rotate"
+            data-tip="Auto-rotate"
+          >
+            <i data-lucide="rotate-3d"></i>
+          </button>
+          <button
+            class="circle"
+            id="reset"
+            aria-label="Reset view"
+            data-tip="Reset view"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+          <button
+            class="circle"
+            id="photo"
+            aria-label="Save photo"
+            data-tip="Save photo"
+          >
+            <i data-lucide="camera"></i>
+          </button>
+        </div>
+      </footer>
+      <div id="loading" role="status">
+        <span>Loading model</span><progress max="100" value="0"></progress>
+      </div>
+      <div id="message" role="status"></div>
+    </main>
+    <dialog id="drawer" aria-labelledby="drawer-title">
+      <div class="drawer-head">
+        <h2 id="drawer-title"></h2>
+        <button class="circle" aria-label="Close" id="close">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <section id="list"></section>
+      <section id="data">
+        <div class="series">992.1 <span>/</span> 2023</div>
+        <h3>911 GT3 RS</h3>
+        <dl>
+          <dt>Engine</dt>
+          <dd>4.0 L flat-six</dd>
+          <dt>Maximum power</dt>
+          <dd>525 PS / 386 kW</dd>
+          <dt>Maximum torque</dt>
+          <dd>465 Nm</dd>
+          <dt>Maximum speed</dt>
+          <dd>296 km/h</dd>
+          <dt>0 – 100 km/h</dt>
+          <dd>3.2 s</dd>
+          <dt>Rev limit</dt>
+          <dd>9,000 rpm</dd>
+          <dt>Transmission</dt>
+          <dd>7-speed PDK</dd>
+          <dt>Drive</dt>
+          <dd>Rear-wheel drive</dd>
+          <dt>Front tires</dt>
+          <dd>275/35 ZR 20</dd>
+          <dt>Rear tires</dt>
+          <dd>335/30 ZR 21</dd>
+          <dt>Unladen weight (DIN)</dt>
+          <dd>1,450 kg</dd>
+        </dl>
+        <h4>About this model</h4>
+        <p>
+          Adapted from
+          <a
+            href="https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d"
+            target="_blank"
+            rel="noopener"
+            >Porsche GT3 RS by Black Snow</a
+          >
+          under
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener"
+            >CC BY 4.0</a
+          >. Materials, geometry and moving assemblies have been modified.
+          Internal components and their movement are illustrative.
+        </p>
+      </section>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
