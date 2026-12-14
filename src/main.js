@@ -1,6 +1,9 @@
 import * as T from "three";
 import {
   createIcons,
+  Flag,
+  VolumeX,
+  Volume2,
   Moon,
   Sun,
   Maximize,
@@ -27,6 +30,7 @@ import {
   Cable,
   Settings2,
 } from "lucide";
+import { createDrive } from "./drive/drive";
 import { studio } from "./studio";
 import { switches } from "./cockpit";
 import { car } from "./car";
@@ -37,6 +41,9 @@ const $ = (id) => document.getElementById(id);
 const icons = () =>
   createIcons({
     icons: {
+      Flag,
+      VolumeX,
+      Volume2,
       Moon,
       Sun,
       Maximize,
@@ -847,8 +854,13 @@ function layoutPins() {
   }
 }
 const ease = (t) => t * t * (3 - 2 * t);
+let drive;
 function draw(now) {
   frame = 0;
+  if (drive?.active) {
+    if (drive.render(now)) request();
+    return;
+  }
   const dt = Math.min(0.075, (now - last) / 1000);
   last = now;
   if (flight) {
@@ -1130,7 +1142,7 @@ canvas.onpointercancel = (e) => {
   drag = null;
 };
 document.addEventListener("keydown", (e) => {
-  if (!model || $("drawer").open) return;
+  if (!model || drive?.active || $("drawer").open) return;
   if (e.key === "Escape") {
     if (!$("views").hidden) toggleMenu(false);
     else if (
@@ -1168,7 +1180,54 @@ $("photo").onclick = () => {
   link.click();
 };
 icons();
+function driveOn() {
+  if (!model || drive?.active) return;
+  toggleMenu(false);
+  spin(false);
+  if (focused) exit();
+  if (flight) {
+    pose = flight.to;
+    flight = null;
+  }
+  for (const [obj, keys] of moves)
+    for (const [key, { end }] of Object.entries(keys)) obj[key] = end;
+  moves.clear();
+  parts.updateBays();
+  clearTimeout(timerFrame);
+  drag = null;
+  pointers.clear();
+  drive ??= createDrive({
+    renderer,
+    scene,
+    model,
+    request,
+    iconButton,
+    leave: () => {
+      if (location.hash === "#drive")
+        history.replaceState(null, "", location.pathname + location.search);
+      driveOff();
+    },
+  });
+  drive.enter();
+}
+function driveOff() {
+  if (!drive?.active) return;
+  drive.leave();
+  model.lights(lit);
+  renderer.setPixelRatio(quality);
+  $("drive").focus({ preventScroll: true });
+  request();
+}
+$("drive").onclick = () => {
+  if (location.hash === "#drive") driveOn();
+  else location.hash = "drive";
+};
 function openLinkedPart() {
+  if (location.hash === "#drive") {
+    driveOn();
+    return;
+  }
+  driveOff();
   if (["#engine", "#hood", "#deck", "#cockpit"].includes(location.hash))
     inspect(location.hash.slice(1));
   else if (!location.hash && focused) exit();
@@ -1190,6 +1249,7 @@ async function start() {
       (85 * e.loaded) / (e.total || 6550000);
   });
   parts = model.parts;
+  $("drive").disabled = false;
 
   makePins();
   selectColor(paint);

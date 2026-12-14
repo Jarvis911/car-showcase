@@ -15,6 +15,14 @@ Use Node.js 22.12+ or Node.js 24. Run `npm ci`, then `npm run dev`. The local si
 - `npm run offline` builds a portable, self-contained `911-GT3-RS.html` with all geometry, scripts, textures and fonts embedded. Open it in a modern browser.
 - `npm test` exercises the running site in Chromium. Set `CHROMIUM` to a local executable or install Playwright Chromium. The default URL is http://localhost:3000/.
 
+## Drive
+
+Choose **Drive** or [start on the expressway](https://gt3-rs-studio.vercel.app/#drive). The drive uses the studio paint and a fictional five-lane route inspired by Brickell at sunset. Hold **W** or **↑** to launch, tap **A/D** or **←/→** to change lanes, hold to steer across multiple lanes, and brake with **S**, **↓** or **Space**. Touchscreens have steering buttons, a gas pedal and a brake.
+
+**C** switches between chase and cockpit views. The speaker enables synthesized engine sound. **P** pauses, **R** restarts and **Esc** returns to the studio. Passing traffic adds to the overtake count. A collision ends the run and shows your distance, overtakes and close passes. The best distance stays in this browser.
+
+The handling, automatic shifts and traffic use arcade physics. The city and traffic are generated locally. Run `node tests/drive.mjs` to test the simulation without WebGL. Run `node tests/drive-ui.mjs` with the server running to test the browser controls.
+
 ## Explore
 
 Drag to orbit. Scroll or pinch to zoom. Shift-drag or right-drag to pan. Use the plus markers or **Explore parts** to inspect an assembly. The center camera button opens the full view selector. The left and right arrow keys cycle views. Press Escape to return. The photo button saves the current render as a PNG without interface elements.

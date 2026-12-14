@@ -122,8 +122,10 @@ function tachometer(root, meshes) {
   }
   text(ctx, "GT3 RS", 0, -87, 33, white, "italic 900");
   text(ctx, "1/min × 1000", 0, -52, 19, gray);
-  text(ctx, "P", 0, 87, 65, white);
-  return (mode) => {
+
+  return (mode, gear = "P") => {
+    line(ctx, -44, 51, 88, 76, face);
+    text(ctx, gear, 0, 87, 65, white);
     line(ctx, -83, 142, 166, 48, face);
     text(ctx, mode.toUpperCase(), 0, 166, 26, red, "italic 800");
     dial.material.map.needsUpdate = true;
@@ -135,12 +137,7 @@ function instruments(mesh) {
   project(mesh, 0.5642, 0.8731, 0.4397, 0.1218);
   const ctx = surface(mesh, 440, 122, 4);
   line(ctx, 0, 0, 440, 122, "#050609");
-  for (const [x, y, r, label, value, unit, fill] of [
-    [42, 63, 33, "FUEL", "75", "%", 0.75],
-    [121, 60, 43, "SPEED", "0", "km/h", 0],
-    [319, 60, 43, "OIL", "92", "°C", 0.58],
-    [398, 63, 33, "WATER", "89", "°C", 0.5],
-  ]) {
+  function gauge(x, y, r, label, value, unit, fill) {
     arc(ctx, x, y, r, -143, 143, 1, "#888f9a");
     arc(ctx, x, y, r - 3, -143, 143, 2.5, "#34383e");
     if (fill) arc(ctx, x, y, r - 3, -143, -143 + 286 * fill, 2.5, white);
@@ -156,6 +153,15 @@ function instruments(mesh) {
     text(ctx, unit, x, y + r * 0.52, r * 0.235, white, 500);
     arc(ctx, x, y, r - 3, -145 + 286 * fill, -140 + 286 * fill, 7, red);
   }
+  gauge(42, 63, 33, "FUEL", 75, "%", 0.75);
+  gauge(319, 60, 43, "OIL", 92, "°C", 0.58);
+  gauge(398, 63, 33, "WATER", 89, "°C", 0.5);
+  gauge(121, 60, 43, "SPEED", 0, "km/h", 0);
+  return (kmh) => {
+    line(ctx, 76, 15, 90, 90, "#050609");
+    gauge(121, 60, 43, "SPEED", kmh, "km/h", kmh / 296);
+    mesh.material.map.needsUpdate = true;
+  };
 }
 
 function display(ctx, rpm, angle, chassis, settings) {
@@ -402,7 +408,7 @@ export function dashboard({ root, meshes, parts }) {
   const setMode = tachometer(root, meshes);
   const controls = steeringSwitches(parts.steering);
   setMode(controls.settings.drive);
-  instruments(meshes[162]);
+  const refreshSpeed = instruments(meshes[162]);
   wheelDetails(parts.steering, meshes);
   const screen = meshes[159];
   project(screen, 0.1219, 0.819, 0.3318, 0.1113);
@@ -417,8 +423,20 @@ export function dashboard({ root, meshes, parts }) {
     root.add(led);
     lamps.push(led);
   }
-  let lastRPM, lastAngle, lastPage;
-  function update(rpm = 900, chassis = false) {
+  let lastRPM,
+    lastAngle,
+    lastPage,
+    lastSpeed = 0,
+    lastGear = "P";
+  function update(rpm = 900, chassis = false, speed = 0, gear = "P") {
+    if (gear !== lastGear) {
+      setMode(controls.settings.drive, gear);
+      lastGear = gear;
+    }
+    if (speed !== lastSpeed) {
+      refreshSpeed(speed);
+      lastSpeed = speed;
+    }
     const angle = Math.round(parts.steering.rotation.z / deg);
     if (rpm !== lastRPM) {
       parts.tach.rotation.z = tachAngle(rpm);

@@ -51,6 +51,9 @@
           <button class="pill" id="specs">
             <i data-lucide="chart-no-axes-column"></i>Specs
           </button>
+          <button class="pill" id="drive" disabled aria-label="Drive">
+            <i data-lucide="flag"></i><span>Drive</span>
+          </button>
           <button class="pill solid" id="explore" aria-label="Explore parts">
             <i data-lucide="layers"></i><span>Explore parts</span>
           </button>
@@ -141,6 +144,63 @@
         <span>Loading model</span><progress max="100" value="0"></progress>
       </div>
       <div id="message" role="status"></div>
+      <section id="race" aria-label="Drive through Brickell" hidden>
+        <div class="race-top">
+          <button id="garage" class="pill">
+            <i data-lucide="arrow-left"></i>Studio
+          </button>
+          <div class="district"><span>MIAMI</span>BRICKELL</div>
+          <div class="race-tools">
+            <button id="audio" class="circle" aria-label="Turn on engine sound">
+              <i data-lucide="volume-x"></i>
+            </button>
+            <button id="cam" class="circle" aria-label="Cockpit camera (C)">
+              <i data-lucide="camera"></i>
+            </button>
+            <button id="hold" class="circle" aria-label="Pause drive (P)">
+              <i data-lucide="pause"></i>
+            </button>
+          </div>
+        </div>
+        <div class="telemetry">
+          <div class="trip">
+            <b id="trip">0.00</b> km
+            <small><strong id="passes">0</strong> overtakes</small>
+          </div>
+          <div id="dash">
+            <div><b id="kmh">0</b> km/h <span id="gear">1</span></div>
+            <div class="revline"><div id="revs"></div></div>
+          </div>
+        </div>
+        <div id="rush" role="status" hidden>Close pass</div>
+        <div id="drive-hint">
+          <kbd>W</kbd> Accelerate <kbd>A</kbd><kbd>D</kbd> Steer
+          <kbd>S</kbd> Brake
+        </div>
+        <div class="pedals">
+          <button data-control="left" aria-label="Steer left">
+            <i data-lucide="chevron-left"></i>
+          </button>
+          <button data-control="right" aria-label="Steer right">
+            <i data-lucide="chevron-right"></i>
+          </button>
+          <button data-control="brake">Brake</button>
+          <button data-control="gas">Gas</button>
+        </div>
+        <div id="race-dialog" hidden>
+          <div class="race-card">
+            <div class="district"><span>MIAMI</span>BRICKELL</div>
+            <h2 id="run-title"></h2>
+            <p id="run-result"></p>
+            <p id="run-best"></p>
+            <button id="resume" class="pill">Resume</button>
+            <button id="retry" class="pill">
+              <i data-lucide="rotate-ccw"></i>Restart
+            </button>
+            <button id="quit" class="pill">Back to studio</button>
+          </div>
+        </div>
+      </section>
     </main>
     <dialog id="drawer" aria-labelledby="drawer-title">
       <div class="drawer-head">
