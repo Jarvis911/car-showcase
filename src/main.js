@@ -125,6 +125,8 @@ let frame = 0,
   pose,
   noticeTimer,
   rev = 0,
+  chassis = false,
+  seat = "open",
   quality = 1,
   pendingPart;
 const moves = new Map(),
@@ -296,9 +298,50 @@ function closeup(id, step) {
         ? [-2.77, 0.82, fit(3.49, 0.91), 0, 0.39, -0.033]
         : [-2.49, 0.395, fit(3.68, 0.89), 0, 0.474, -0.025];
     case "cockpit":
-      return step === "right"
-        ? [-2.58, 0.33, 0.615, 0.03, 0.76, 0.33, 76]
-        : [Math.PI, 0.36, 0.55, 0.34, 0.768, 0.35, portrait() ? 88 : 75];
+      if (step === "gauges") {
+        const d = clamp(0.16 / camera.aspect, 0.235, 0.274);
+        const fov = 2 * Math.atan(Math.max(0.116, 0.258 / camera.aspect) / d);
+        return [
+          Math.PI,
+          0.21,
+          d,
+          0.3447,
+          0.811,
+          0.442,
+          T.MathUtils.radToDeg(fov),
+        ];
+      }
+      if (step === "screen") {
+        const d = Math.max(0.29, 0.208 / camera.aspect);
+        const fov = 2 * Math.atan(Math.max(0.124, 0.19 / camera.aspect) / d);
+        return [
+          Math.PI,
+          0.18,
+          d,
+          -0.044,
+          0.763,
+          0.433,
+          T.MathUtils.radToDeg(fov),
+        ];
+      }
+      if (step === "right")
+        return camera.aspect < 0.9
+          ? [-2.74, 0.31, 0.62, -0.049, 0.76, 0.424, 78]
+          : [-2.58, 0.33, 0.615, 0.03, 0.76, 0.33, 76];
+      return [
+        Math.PI,
+        0.36,
+        0.55,
+        0.344,
+        0.768,
+        0.35,
+        camera.aspect < 0.8
+          ? Math.max(
+              74,
+              T.MathUtils.radToDeg(2 * Math.atan(0.44 / camera.aspect)),
+            )
+          : 75,
+      ];
     default:
       if (step === "brake")
         return [s * 1.57, 0.07, fit(2.68, 0.97), s * 0.84, 0.38, z];
@@ -458,6 +501,9 @@ function setAssembly() {
     engine = buildEngine(scene);
 
   move(parts.steering.rotation, "z", 0);
+  seat = "open";
+  chassis = false;
+  rev = 0;
   if (id === "cockpit") model.meshes[262].material.opacity = 0.19;
   else model.meshes[262].material.opacity = 0.88;
   $("spin").hidden = id === "cockpit";
@@ -494,6 +540,23 @@ function inspect(id, step = "open") {
   }
   actions();
   fly(closeup(id, step));
+}
+function cabinView(view) {
+  mode = view;
+  // Center the spokes so they don't cover the instruments in the close-up.
+  if (view === "gauges") move(parts.steering.rotation, "z", 0);
+  fly(closeup("cockpit", view));
+  actions();
+}
+function switchDisplay(showChassis) {
+  chassis = showChassis;
+  request();
+  actions();
+}
+function steer() {
+  const rotation = parts.steering.rotation;
+  const angle = moves.get(rotation)?.z?.end ?? rotation.z;
+  move(rotation, "z", angle > 0.5 ? -1.13 : angle < -0.5 ? 0 : 1.13);
 }
 function actions() {
   $("actions").replaceChildren();
@@ -534,21 +597,26 @@ function actions() {
       action("Cockpit", () => inspect("cockpit"));
       break;
     case "cockpit":
-      action(mode === "right" ? "Driver seat" : "Passenger seat", () => {
-        mode = mode === "right" ? "open" : "right";
-        fly(closeup(id, mode));
-        actions();
-      });
-      action("Steer", () => {
-        const direction =
-          parts.steering.rotation.z > 0.5
-            ? -1
-            : parts.steering.rotation.z < -0.5
-              ? 0
-              : 1;
-        move(parts.steering.rotation, "z", direction * 1.13);
-      });
+      if (mode === "gauges") {
+        action("Cockpit", () => cabinView(seat));
+        action("Screen", () => cabinView("screen"));
+      } else if (mode === "screen") {
+        action("Cockpit", () => cabinView(seat));
+        action(chassis ? "Engine data" : "Chassis", () =>
+          switchDisplay(!chassis),
+        );
+      } else {
+        action(mode === "right" ? "Driver seat" : "Passenger seat", () => {
+          seat = mode === "right" ? "open" : "right";
+          cabinView(seat);
+        });
+        action("Screen", () => cabinView("screen"));
+      }
+      if (mode === "screen" && !chassis)
+        action("Gauges", () => cabinView("gauges"));
+      else if (mode !== "gauges") action("Steer", steer);
       action("Rev", () => {
+        if (mode === "screen" && chassis) switchDisplay(false);
         rev = performance.now();
         request();
       });
@@ -684,15 +752,10 @@ function draw(now) {
   if (engine) engine.display(focused === "engine", parts.fansRear.visible);
   if (fan) model.fans.forEach((o) => (o.rotation.y += dt * 5));
   if (running) engine.animate(dt);
-  if (rev) {
-    const t = clamp((now - rev) / 2100, 0, 1);
-    const rpm = Math.sin(Math.PI * Math.sqrt(t));
-    model.dashboard(900 + Math.round(rpm * 810) * 10);
-    parts.tach.quaternion.setFromEuler(
-      new T.Euler(0.16, 0, -2.17 + 4.28 * rpm),
-    );
-    if (t === 1) rev = 0;
-  }
+  const t = rev ? clamp((now - rev) / 2100, 0, 1) : 0;
+  const rpm = 900 + Math.round(810 * Math.sin(Math.PI * Math.sqrt(t))) * 10;
+  model.dashboard(rpm, chassis);
+  if (t === 1) rev = 0;
   const [a, b, d, x, y, z, fov] = pose,
     target = vec(x, y, z);
   camera.fov = fov;
@@ -762,7 +825,8 @@ function pick(x, y) {
   if (part === "glassL") part = "driver";
   if (part === "glassR") part = "passenger";
   if (part?.startsWith("brake")) part = part.slice(5);
-  if (part) return inspect(part);
+  if (part === "steering" || part === "tach") part = "cockpit";
+  if (part && entries[part]) return inspect(part);
   if (hit.point.z < -1.65) return inspect("deck");
   if (hit.point.y > 1) return inspect("cockpit");
 }
@@ -774,7 +838,7 @@ function zoom(k, x, y) {
   if (!pose) return;
   interrupt();
   if (focused === "cockpit") {
-    pose[6] = clamp(pose[6] * k, 36, 90);
+    pose[6] = clamp(pose[6] * k, 22, Math.max(90, closeup(focused, mode)[6]));
     request();
     return;
   }
@@ -810,6 +874,26 @@ canvas.onwheel = (e) => {
   zoom(Math.exp(clamp(e.deltaY * 0.0011, -0.35, 0.35)), e.clientX, e.clientY);
 };
 canvas.oncontextmenu = (e) => e.preventDefault();
+function cabinHit(x, y) {
+  ray.setFromCamera(
+    { x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 },
+    camera,
+  );
+  return ray.intersectObjects([
+    parts.steering,
+    model.meshes[159],
+    model.meshes[162],
+    model.meshes[163],
+    parts.tach,
+  ])[0];
+}
+function wheelAngle(x, y) {
+  const center = parts.steering.getWorldPosition(vec()).project(camera);
+  return Math.atan2(
+    y - ((1 - center.y) * innerHeight) / 2,
+    x - ((1 + center.x) * innerWidth) / 2,
+  );
+}
 canvas.onpointerdown = (e) => {
   if (!model) return;
   interrupt();
@@ -821,6 +905,15 @@ canvas.onpointerdown = (e) => {
     moved: pointers.size > 1,
     pan: e.shiftKey || e.button === 2,
   };
+  if (focused === "cockpit" && !drag.pan && !drag.moved) {
+    const hit = cabinHit(e.clientX, e.clientY);
+    if (hit?.object === model.meshes[159]) drag.screen = hit.uv;
+    else if (hit && hit.object.parent !== parts.steering) drag.gauges = true;
+    else if (hit && mode !== "gauges") {
+      drag.wheel = true;
+      drag.angle = wheelAngle(e.clientX, e.clientY);
+    }
+  }
 };
 canvas.onpointermove = (e) => {
   const p = pointers.get(e.pointerId);
@@ -836,9 +929,24 @@ canvas.onpointermove = (e) => {
     const [a, b] = [...pointers.values()];
     zoom(old / Math.max(gap(), 1), (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
   } else if (focused === "cockpit") {
+    if (drag.wheel) {
+      const angle = wheelAngle(e.clientX, e.clientY);
+      const delta = angle - drag.angle;
+      const rotation = parts.steering.rotation;
+      moves.delete(rotation);
+      rotation.z = clamp(
+        rotation.z + Math.atan2(Math.sin(delta), Math.cos(delta)),
+        -2.35,
+        2.35,
+      );
+      drag.angle = angle;
+      request();
+      return;
+    }
     const eye = camera.position.clone();
-    pose[0] += dx * 0.005;
-    pose[1] = clamp(pose[1] + dy * 0.005, -1.35, 1.35);
+    const sensitivity = T.MathUtils.degToRad(pose[6]) / innerHeight;
+    pose[0] += dx * sensitivity;
+    pose[1] = clamp(pose[1] + dy * sensitivity, -1.35, 1.35);
     pose.splice(
       3,
       3,
@@ -868,7 +976,18 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = (e) => {
   pointers.delete(e.pointerId);
   if (!drag) return;
-  if (!drag.moved && !drag.pan && !focused) pick(e.clientX, e.clientY);
+  if (!drag.moved && !drag.pan) {
+    if (!focused) pick(e.clientX, e.clientY);
+    else if (focused === "cockpit") {
+      if (drag.wheel) steer();
+      if (drag.gauges) cabinView(mode === "gauges" ? seat : "gauges");
+      if (drag.screen) {
+        if (mode !== "screen") cabinView("screen");
+        else if (drag.screen.y > 0.7) switchDisplay(drag.screen.x > 0.5);
+        else switchDisplay(!chassis);
+      }
+    }
+  }
   if (!pointers.size) {
     drag = null;
     request();
@@ -882,6 +1001,8 @@ document.addEventListener("keydown", (e) => {
   if (!model || $("drawer").open) return;
   if (e.key === "Escape") {
     if (!$("views").hidden) toggleMenu(false);
+    else if (focused === "cockpit" && (mode === "screen" || mode === "gauges"))
+      cabinView(seat);
     else if (focused) exit();
     else spin(false);
   }
@@ -913,7 +1034,7 @@ $("photo").onclick = () => {
 };
 icons();
 function openLinkedPart() {
-  if (["#engine", "#hood", "#deck"].includes(location.hash))
+  if (["#engine", "#hood", "#deck", "#cockpit"].includes(location.hash))
     inspect(location.hash.slice(1));
   else if (!location.hash && focused) exit();
 }
@@ -934,7 +1055,6 @@ async function start() {
       (85 * e.loaded) / (e.total || 6550000);
   });
   parts = model.parts;
-  parts.tach.quaternion.setFromEuler(new T.Euler(0.16, 0, -2.17));
 
   makePins();
   selectColor(paint);

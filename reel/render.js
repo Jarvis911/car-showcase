@@ -67,7 +67,6 @@ function render(f){
   model.fans.forEach(o=>o.rotation.y=f*.145)
   parts.passenger.rotation.y=1.07*(t(237,258)-t(339,359))
   const rev=Math.sin(Math.PI*(t(293,310)-t(310,331))*.5)
-  parts.tach.quaternion.setFromEuler(new T.Euler(.16,0,-2.17+4.28*rev))
   parts.steering.rotation.z=.73*(t(278,293)-t(294,310))
   if(f>273&&f<341)model.dashboard(900+Math.round(rev*810)*10)
   meshes[262].material.opacity=f>277&&f<337?.16:.88

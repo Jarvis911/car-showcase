@@ -23,11 +23,13 @@ Drag to orbit. Scroll or pinch to zoom. Shift-drag or right-drag to pan. Use the
 
 [Rear deck](https://gt3-rs-studio.vercel.app/#deck) raises the wing and twin fans to reveal the installed flat-six. Select **Bay view → Run engine** to operate it in place. **View engine** opens the standalone cutaway.
 
+[Cockpit](https://gt3-rs-studio.vercel.app/#cockpit) opens the driver's view. Drag the steering wheel to turn it, or drag elsewhere to look around. Tap the center display or choose **Screen** from either seat. **Chassis** shows the steering angle and **Steer** turns the front wheels. Choose **Engine data → Gauges** or tap the instrument cluster to center the wheel and see all five dials. **Rev** sweeps the tachometer and lights the shift indicators. **Cockpit** returns to your seat. The readings, steering ratio and display graphics are illustrative.
+
 Separate any wheel and tire, examine the brakes, operate the doors and glass, adjust the rear wing, or enter the cockpit. [Open the flat-six](https://gt3-rs-studio.vercel.app/#engine) and select **Run engine** to see the intake butterfly open and the accessory drive turn. Choose **Cutaway** for a view of the crank, six pistons, four cams and 24 spring-loaded valves. The tachometer and engine animation are visual simulations.
 
 ## Source guide
 
-The Three.js scene and environment are in `src/studio.js`. The body, wheels and movable parts are in `src/car.js` and `src/mechanics.js`. The animated flat-six assembly is in `src/engine.js` and `src/engine/`. The checked-in `shading.ao` stores one byte per vertex and is bundled into the viewer. After changing engine geometry, run `python scripts/bake-engine.py` with NumPy and embreex installed to recalculate the occlusion, then `node tests/engine.mjs` to check the vertex count and a full four-stroke cycle. The model and lighting assets live in `public/`.
+The Three.js scene and environment are in `src/studio.js`. The body, wheels and movable parts are in `src/car.js` and `src/mechanics.js`. The cockpit displays and steering details are in `src/cockpit.js`. The animated flat-six assembly is in `src/engine.js` and `src/engine/`. The checked-in `shading.ao` stores one byte per vertex and is bundled into the viewer. After changing engine geometry, run `python scripts/bake-engine.py` with NumPy and embreex installed to recalculate the occlusion, then `node tests/engine.mjs` to check the vertex count and a full four-stroke cycle. The model and lighting assets live in `public/`.
 
 Both compartments are modeled in `src/bays/`. Run `python scripts/bake-engine.py --bays` to rebuild their shading after geometry changes, then `node tests/bays.mjs` to verify the assemblies. The lifting deck and service access are illustrative.
 

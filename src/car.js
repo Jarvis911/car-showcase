@@ -1,4 +1,5 @@
-import { mechanics, dashboard } from "./mechanics";
+import { dashboard } from "./cockpit";
+import { mechanics } from "./mechanics";
 import { livery } from "./livery";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -123,17 +124,21 @@ export async function car(scene, progress) {
     }
   };
   lights(false);
-  function group(name, ids, pivot = [0, 0, 0], parent = root) {
+  function group(name, ids, pivot = [0, 0, 0], parent = root, pitch = 0) {
     const obj = (parts[name] = new T.Group());
     parent.add(obj);
     obj.position.set(...pivot);
+    // Align the local spin axis before preserving the imported world transforms.
+    obj.rotation.x = pitch;
     obj.userData.part = name;
     ids.forEach((i) => obj.attach(meshes[i]));
     return obj;
   }
   meshes[262].material = materials[44].clone();
-  group("steering", range(136, 142), [0.34, 0.766, 0.25]);
-  group("tach", [125, 126], [0.3447, 0.811, 0.442]);
+  group("steering", range(136, 142), [0.3438, 0.7651, 0.2589], root, 0.379);
+  group("tach", [125, 126], [0.3447, 0.811, 0.442], root, 0.16);
+  parts.tach.rotation.x = 0.11;
+  parts.tach.position.z = 0.438;
   group("hood", range(6, 10), [0, 0.86, 0.84]);
   group("wing", range(0, 3), [0, 1.17, -1.87]);
   group("deck", [...range(17, 23), 37, 70, 71], [0, 0.92, -1.64]);
@@ -183,7 +188,7 @@ export async function car(scene, progress) {
     materials,
     meshes,
     lights,
-    dashboard: dashboard({ root, meshes }),
+    dashboard: dashboard({ root, meshes, parts }),
     fans: mechanics({ root, parts, meshes }),
   };
 }

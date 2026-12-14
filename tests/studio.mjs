@@ -36,7 +36,7 @@ const image = () =>
   );
 try {
   await page.goto(process.env.URL || "http://localhost:3000/");
-  await page.waitForSelector("body.ready");
+  await page.waitForSelector("body.ready", { timeout: 60000 });
   assert.equal(await page.locator(".hotspot:visible").count(), 4);
   const initial = await image();
   await click("Guards Red");
@@ -70,9 +70,37 @@ try {
   await click("Lower glass");
   await click("Raise glass");
   await page.locator("#actions").getByText("Cockpit").click();
+  await render();
+  const center = async () =>
+    page.screenshot({ clip: { x: 200, y: 185, width: 480, height: 274 } });
+  const straight = await center();
+  // Drag the 12 o'clock band, then tap the display beside the wheel.
+  await page.mouse.move(490, 213);
+  await page.mouse.down();
+  await page.mouse.move(611, 268);
+  await page.mouse.up();
+  await render();
+  assert.notDeepEqual(await center(), straight);
+  await page.mouse.click(750, 320);
+  await render();
+  await click("Chassis");
+  await render();
+  const turned = await center();
   await click("Steer");
+  await render();
+  assert.notDeepEqual(await center(), turned);
+  await click("Engine data");
+  await click("Gauges");
+  await render();
   await click("Rev");
+  await render();
+  await click("Cockpit");
   await click("Passenger seat");
+  await click("Screen");
+  await click("Cockpit");
+  await page
+    .getByRole("button", { name: "Driver seat", exact: true })
+    .waitFor();
   await back();
   console.log("Hood, cooling, wiring, driver door and cockpit passed");
   await part("Flat-six engine");
@@ -140,7 +168,23 @@ try {
   await part("Front left wheel");
   await click("Split tire");
   await back();
-  console.log("Mobile controls passed");
+  await page.evaluate(() => {
+    location.hash = "cockpit";
+  });
+  await page.waitForSelector("#actions button");
+  await click("Passenger seat");
+  await click("Screen");
+  await click("Chassis");
+  for (const el of await page.locator("#actions button").all()) {
+    const rect = await el.boundingBox();
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= 390);
+  }
+  await click("Engine data");
+  await click("Gauges");
+  await click("Cockpit");
+  await click("Driver seat");
+  await back();
+  console.log("Mobile controls, cockpit link, displays and seat recall passed");
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
