@@ -288,7 +288,9 @@ function closeup(id, step) {
         ? [2.88, 0.185, fit(6.08, 1.21), 0, 0.69, -1.72]
         : [-0.35, 0.26, fit(5.88, 1.15), 0, 0.607, 1.73];
     case "engine":
-      return [-2.43, 0.45, fit(3.68, 1.16), 0, 0.464, 0];
+      return step === "cutaway"
+        ? [-2.77, 0.82, fit(3.49, 0.91), 0, 0.39, -0.033]
+        : [-2.49, 0.395, fit(3.68, 0.89), 0, 0.474, -0.025];
     case "cockpit":
       return step === "right"
         ? [-2.58, 0.33, 0.615, 0.03, 0.76, 0.33, 76]
@@ -435,7 +437,10 @@ function setAssembly() {
   move(parts.wing.rotation, "x", id === "wing" && opened ? 0.237 : 0);
   move(parts.deck.rotation, "x", id === "deck" && opened ? 0.64 : 0);
   move(parts.deck.position, "y", id === "deck" && opened ? 1.16 : 0.92);
-  if (engine) engine.cover.visible = true;
+  if (engine) {
+    engine.cover.visible = true;
+    move(engine.butterfly.rotation, "x", 0);
+  }
   model.root.visible = id !== "engine";
   scene.children
     .filter((o) => o.isMesh)
@@ -555,11 +560,14 @@ function actions() {
     case "engine":
       action(running ? "Stop engine" : "Run engine", () => {
         running = !running;
+        move(engine.butterfly.rotation, "x", running ? 0.88 : 0);
         actions();
         request();
       });
       action(engine.cover.visible ? "Cutaway" : "Covers", () => {
         engine.cover.visible = !engine.cover.visible;
+        mode = engine.cover.visible ? "open" : "cutaway";
+        fly(closeup("engine", mode));
         actions();
         request();
       });
@@ -909,6 +917,7 @@ async function start() {
   selectColor(paint);
   go(0, true);
   if (pendingPart) inspect(pendingPart);
+  else if (location.hash === "#engine") inspect("engine");
 }
 start().catch((e) => {
   console.error(e);

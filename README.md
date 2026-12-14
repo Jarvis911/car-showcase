@@ -19,11 +19,11 @@ Use Node.js 22.12+ or Node.js 24. Run `npm ci`, then `npm run dev`. The local si
 
 Drag to orbit. Scroll or pinch to zoom. Shift-drag or right-drag to pan. Use the plus markers or **Explore parts** to inspect an assembly. The center camera button opens the full view selector. The left and right arrow keys cycle views. Press Escape to return. The photo button saves the current render as a PNG without interface elements.
 
-**Front hood → Inspect cooling → Wiring** zooms into the front harness. Run the cooling fans, separate any wheel and tire, examine the brakes, operate the doors and glass, adjust the rear wing, or enter the cockpit. In the engine view, choose **Cutaway** and **Run engine** to see piston and crank motion. The tachometer and engine animation are visual simulations.
+**Front hood → Inspect cooling → Wiring** zooms into the front harness. Run the cooling fans, separate any wheel and tire, examine the brakes, operate the doors and glass, adjust the rear wing, or enter the cockpit. [Open the flat-six](https://gt3-rs-studio.vercel.app/#engine) and select **Run engine** to see the intake butterfly open and the accessory drive turn. Choose **Cutaway** for a view of the crank, six pistons, four cams and 24 spring-loaded valves. The tachometer and engine animation are visual simulations.
 
 ## Source guide
 
-The Three.js scene and environment are in `src/studio.js`. The body, wheels and movable parts are in `src/car.js` and `src/mechanics.js`. The animated flat-six assembly is in `src/engine.js`. The model and lighting assets live in `public/`.
+The Three.js scene and environment are in `src/studio.js`. The body, wheels and movable parts are in `src/car.js` and `src/mechanics.js`. The animated flat-six assembly is in `src/engine.js` and `src/engine/`. The checked-in `shading.ao` stores one byte per vertex and is bundled into the viewer. After changing engine geometry, run `python scripts/bake-engine.py` with NumPy and embreex installed to recalculate the occlusion, then `node tests/engine.mjs` to check the vertex count and a full four-stroke cycle. The model and lighting assets live in `public/`.
 
 The optional [Reel production scripts](reel/README.md) use the same assemblies to create the vertical demos. They have their own dependencies and are separate from the website build.
 

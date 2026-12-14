@@ -74,9 +74,15 @@ try {
   await back();
   console.log("Hood, cooling, wiring, driver door and cockpit passed");
   await part("Flat-six engine");
+  await render();
+  const covered = await image();
   await click("Cutaway");
+  await render();
+  const cutaway = await image();
+  assert.notEqual(cutaway, covered);
   await click("Run engine");
   await render();
+  assert.notEqual(await image(), cutaway);
   await click("Stop engine");
   await click("Covers");
   await click("Rear deck");
