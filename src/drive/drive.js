@@ -1,7 +1,14 @@
+import { resolution } from "./resolution";
+import { motor } from "./sound";
+import { coachwork } from "./coachwork";
+import { rearView } from "./mirror";
+import { hud } from "./hud";
 import * as T from "three";
+import { lens as optics } from "./lens";
+import { lightCity } from "./lighting";
 import { city } from "./city";
 import { makeTraffic } from "./traffic";
-import { advance, newRun } from "./run";
+import { advance, newRun, sampleRun } from "./run";
 
 const $ = (id) => document.getElementById(id);
 const bindings = {
@@ -16,56 +23,6 @@ const bindings = {
   KeyD: "right",
 };
 const bestKey = "gt3-brickell-best";
-function motor() {
-  const ctx = new AudioContext(),
-    master = ctx.createGain();
-  master.gain.value = 0;
-  master.connect(ctx.destination);
-  const voices = [1, 1.5, 3, 4.5, 6, 9, 12].map((order, i) => {
-    const osc = ctx.createOscillator(),
-      gain = ctx.createGain();
-    gain.gain.value = [0.21, 0.12, 0.52, 0.1, 0.19, 0.092, 0.044][i];
-    osc.connect(gain).connect(master);
-    osc.start();
-    return { osc, order };
-  });
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-  const noise = buffer.getChannelData(0);
-  for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1;
-  const air = ctx.createBufferSource(),
-    intake = ctx.createBiquadFilter(),
-    level = ctx.createGain();
-  air.buffer = buffer;
-  air.loop = true;
-  intake.type = "bandpass";
-  intake.Q.value = 0.8;
-  air.connect(intake).connect(level).connect(master);
-  air.start();
-  return {
-    resume() {
-      ctx.resume().catch(() => {});
-    },
-    update(rpm, gas, playing) {
-      for (const { osc, order } of voices)
-        osc.frequency.setTargetAtTime(
-          (rpm * order) / 60,
-          ctx.currentTime,
-          0.047,
-        );
-      intake.frequency.setTargetAtTime(
-        150 + rpm * 0.134,
-        ctx.currentTime,
-        0.08,
-      );
-      level.gain.setTargetAtTime(gas ? 0.66 : 0.17, ctx.currentTime, 0.08);
-      master.gain.setTargetAtTime(
-        playing ? (gas ? 0.135 : 0.055) : 0,
-        ctx.currentTime,
-        0.045,
-      );
-    },
-  };
-}
 export function createDrive({
   renderer,
   scene,
@@ -74,19 +31,22 @@ export function createDrive({
   iconButton,
   leave,
 }) {
-  const camera = new T.PerspectiveCamera(48, 1, 0.025, 420);
+  const camera = new T.PerspectiveCamera(48, 1, 0.04, 570);
   const world = new T.Scene();
-  const animateCity = city(world);
-  const { cars, map } = makeTraffic(world);
-  const sun = new T.DirectionalLight(0xffbe92, 3.15);
-  sun.position.set(-8, 5, -11);
-  const fill = new T.DirectionalLight(0xff9eaf, 1.1);
-  fill.position.set(3, 3, 6);
-  world.add(sun, fill, new T.HemisphereLight(0xffe6f6, 0x534586, 1.09));
-  world.fog = new T.FogExp2(0xffb093, 0.0068);
+  const { update: animateCity, panes } = city(world);
+  const finish = coachwork(model, world, panes);
+  const interpolated = newRun();
+  const { update: traffic, map } = makeTraffic(world, interpolated.cars.length);
+  const light = lightCity(renderer, world);
+  const cameraFX = optics(renderer);
+  const minimalMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const display = hud();
+  const canvas = renderer.domElement;
+  const studioLabel = canvas.getAttribute("aria-label");
   const player = new T.Group();
   player.rotation.y = Math.PI;
   world.add(player);
+  const mirror = rearView(renderer, world, model, player);
   const { root, parts, materials } = model;
   const tail = new T.SpriteMaterial({
     map,
@@ -97,7 +57,7 @@ export function createDrive({
   for (const side of [-1, 1]) {
     const lens = new T.Sprite(tail);
     lens.position.set(0.61 * side, 0.767, -2.13);
-    lens.scale.set(0.9, 0.29, 1);
+    lens.scale.set(0.73, 0.23, 1);
     player.add(lens);
   }
   // Both cameras are fixed to this car. Skip the brakes and internal detail
@@ -116,8 +76,35 @@ export function createDrive({
       hide(parts["brake" + wheel]);
       if (cockpit || wheel.startsWith("front")) hide(parts[wheel]);
     }
-    if (cockpit) hide(parts.deck);
-    else {
+    if (cockpit) {
+      hide(parts.deck);
+      // Beyond the driver's field of view: rear diffuser, exhaust, tail
+      // lights, front bumper and wheel hardware. Keep the dash and A-pillars.
+      for (const [a, b] of [
+        [24, 36],
+        [78, 123],
+        [143, 144],
+        [146, 146],
+        [205, 210],
+        [212, 221],
+        [228, 248],
+      ]) {
+        for (let i = a; i <= b; i++) hide(model.meshes[i]);
+      }
+    } else {
+      for (const [a, b] of [
+        [32, 40],
+        [78, 121],
+        [127, 135],
+        [166, 171],
+        [183, 193],
+        [194, 204],
+        [212, 221],
+        [232, 255],
+      ]) {
+        for (let i = a; i <= b; i++) hide(model.meshes[i]);
+      }
+      hide(parts.hood);
       hide(parts.steering);
       hide(parts.tach);
       hide(parts.chrono);
@@ -127,9 +114,11 @@ export function createDrive({
   const held = new Map(),
     keys = new Set(),
     input = {};
-  let pendingSteer = 0;
+  let pendingSteer = 0,
+    idleTimer = 0;
   function press(control) {
     if (control === "gas") play();
+    if (control === "brake") request();
     if (control === "left" || control === "right")
       pendingSteer = control === "left" ? -1 : 1;
   }
@@ -142,12 +131,12 @@ export function createDrive({
     paused,
     started,
     shadows;
-  let best = 0,
-    budget = 1480000,
-    frames = 0,
-    avgFrame = 0.017;
+  const quality = resolution();
+  let high = 0,
+    best = 0;
   try {
     best = Number(localStorage.getItem(bestKey)) || 0;
+    high = Number(localStorage.getItem(bestKey + "-pts")) || 0;
   } catch {}
   function resetInput() {
     keys.clear();
@@ -168,6 +157,12 @@ export function createDrive({
     if (sound) engine.resume();
   }
   function save() {
+    if (state.score > high) {
+      high = state.score;
+      try {
+        localStorage.setItem(bestKey + "-pts", String(high));
+      } catch {}
+    }
     if (state.distance > best) {
       best = state.distance;
       try {
@@ -177,9 +172,11 @@ export function createDrive({
   }
   function restart() {
     resetInput();
+    if (cockpit) mirror.release();
     paused = started = false;
     state = newRun();
     last = 0;
+    if (sound) engine.resume();
     for (const item of $("race").children) item.inert = false;
     $("race-dialog").hidden = true;
     $("drive-hint").hidden = false;
@@ -189,21 +186,13 @@ export function createDrive({
   function pause() {
     if (!active || paused) return;
     paused = true;
+    clearTimeout(idleTimer);
     resetInput();
     save();
     for (const item of $("race").children)
       item.inert = item.id !== "race-dialog";
-    engine?.update(900, false, false);
-    $("run-title").textContent = state.crashed ? "Run complete" : "Paused";
-    $("run-result").textContent =
-      (state.distance / 1000).toFixed(2) +
-      " km  ·  " +
-      state.passed +
-      " overtakes  ·  " +
-      state.near +
-      " close passes";
-    $("run-best").textContent =
-      "Best distance  " + (best / 1000).toFixed(2) + " km";
+    engine?.update(state, false, false);
+    display.results(state, best, high);
     $("race-dialog").hidden = false;
     $("resume").hidden = state.crashed;
     $(state.crashed ? "retry" : "resume").focus({ preventScroll: true });
@@ -211,6 +200,7 @@ export function createDrive({
   function resume() {
     if (!paused || state.crashed) return;
     paused = false;
+    if (sound) engine.resume();
     last = performance.now();
     for (const item of $("race").children) item.inert = false;
     $("race-dialog").hidden = true;
@@ -219,20 +209,35 @@ export function createDrive({
   }
   function switchCamera() {
     cockpit = !cockpit;
+    if (!cockpit) mirror.release();
     trim();
     $("cam").setAttribute(
       "aria-label",
       cockpit ? "Chase camera (C)" : "Cockpit camera (C)",
     );
+    $("cam").dataset.tip = $("cam").getAttribute("aria-label");
     model.meshes[262].material.opacity = cockpit ? 0.09 : 0.88;
     request();
   }
   $("race").tabIndex = -1;
   $("garage").onclick = $("quit").onclick = leave;
   $("cam").onclick = switchCamera;
+  $("wide").hidden = !document.fullscreenEnabled;
+  $("wide").onclick = () => $("full").click();
+  function fullscreenIcon() {
+    const wide = !!document.fullscreenElement;
+    iconButton(
+      "wide",
+      wide ? "minimize" : "maximize",
+      wide ? "Exit fullscreen" : "Enter fullscreen",
+    );
+  }
+  document.addEventListener("fullscreenchange", fullscreenIcon);
+  if (document.fullscreenElement) fullscreenIcon();
   $("hold").onclick = pause;
   $("resume").onclick = resume;
   $("retry").onclick = restart;
+  $("audio").hidden = !window.AudioContext;
   $("audio").onclick = () => {
     if (!window.AudioContext) return;
     engine ??= motor();
@@ -243,7 +248,7 @@ export function createDrive({
       sound ? "volume-2" : "volume-x",
       sound ? "Mute engine" : "Turn on engine sound",
     );
-    engine.update(state.rpm, false, sound && !paused);
+    engine.update(state, false, sound && !paused, cockpit);
   };
   document.querySelectorAll(".pedals button").forEach((btn) => {
     btn.onpointerdown = (e) => {
@@ -259,6 +264,7 @@ export function createDrive({
       btn.onpointercancel =
         (e) => {
           held.delete(e.pointerId);
+          if (btn.dataset.control === "brake" && active) request();
           if (![...held.values()].includes(btn.dataset.control))
             btn.classList.remove("held");
         };
@@ -283,7 +289,7 @@ export function createDrive({
     }
     if (e.code === "KeyR") {
       save();
-      engine?.update(900, false, false);
+      engine?.update(state, false, false);
       restart();
       return;
     }
@@ -294,24 +300,28 @@ export function createDrive({
       press(bindings[e.code]);
     }
   });
-  addEventListener("keyup", (e) => keys.delete(e.code));
+  addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+    if (active && bindings[e.code] === "brake") request();
+  });
   addEventListener("blur", () => {
     if (started) pause();
+    else resetInput();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && started) pause();
+    if (document.hidden) engine?.update(state, false, false);
+    if (active && !document.hidden && !paused) {
+      if (sound) engine.resume();
+      request();
+    }
   });
   const wheels = ["frontL", "frontR", "rearL", "rearR"];
   function render(now) {
-    const interval = (now - last) / 1000;
+    clearTimeout(idleTimer);
+    const interval = last ? (now - last) / 1000 : 0;
     const dt = T.MathUtils.clamp(interval, 0, 0.15);
-    if (started && !paused) {
-      avgFrame += 0.16 * (interval - avgFrame);
-      if (++frames % 30 === 0) {
-        if (avgFrame > 0.032) budget = Math.max(375000, budget * 0.73);
-        if (avgFrame < 0.019) budget = Math.min(1480000, budget * 1.18);
-      }
-    }
+    if (started && !paused) quality.sample(interval);
     last = now;
     for (const k of ["left", "right", "gas", "brake"]) input[k] = false;
     for (const k of keys) input[bindings[k]] = true;
@@ -320,34 +330,34 @@ export function createDrive({
       input.tap = pendingSteer;
       pendingSteer = 0;
       advance(state, input, dt);
+    } else if (!paused && !minimalMotion.matches) {
+      state.time += dt;
     }
-    const { x, vx, distance, speed, rpm, gear } = state;
+    const view = sampleRun(state, interpolated);
+    const { x, vx, distance, speed, rpm, gear } = view;
     const aspect = innerWidth / innerHeight;
-    const lens = Math.max(0.418 + speed * 0.00021, 0.317 / aspect);
-    const pitch = cockpit ? 0.146 : Math.atan(lens * 0.215);
-    const bend = animateCity(distance, pitch);
-    const curve = (d) => d * d * (bend.x + bend.y * Math.min(d, 240) * 0.004);
-    for (const [i, car] of cars.entries()) {
-      const { gap, x: cx } = state.cars[i];
-      car.visible = gap > -4.6 && gap < 235;
-      if (!car.visible) continue;
-      car.position.set(cx + curve(gap), 0, -gap);
-      car.rotation.y = -0.5 * (curve(gap + 1) - curve(gap - 1));
-    }
+    const reduced = minimalMotion.matches;
+    const pace = reduced ? 0 : speed / 296;
+    const lens = Math.max(0.395, 0.321 / aspect) * (1 + 0.115 * pace);
+    const pitch = cockpit ? 0.134 : Math.atan(lens * 0.112);
+    const frame = animateCity(distance, view.time);
+    const curve = frame.offset;
+    traffic(view, curve);
     const yaw = -vx / (29 + speed * 0.24);
     player.position.x = x;
     player.rotation.y = Math.PI + yaw;
-    root.rotation.z = -vx * 0.003;
+    root.rotation.z = -vx * 0.0022;
     root.rotation.x = input.brake && speed > 0 ? 0.014 : 0;
     parts.steering.rotation.z = vx * 0.126;
     for (const w of wheels) {
       parts["rim" + w].rotation.x = parts["tyre" + w].rotation.x =
         distance / 0.354;
     }
-    tail.opacity = cockpit ? 0 : input.brake ? 0.94 : 0.45;
+    tail.opacity = cockpit ? 0 : input.brake ? 0.71 : 0.29;
     for (const id of [72, 73])
-      materials[id].emissiveIntensity = input.brake ? 4.5 : 1.3;
-    fill.intensity = 1.08 + 0.41 * Math.cos(distance * 0.261799);
+      materials[id].emissiveIntensity = input.brake ? 8.7 : 2.63;
+    light(distance, frame);
+    finish.update(view, cockpit, input.brake);
     if (cockpit) {
       model.dashboard(
         Math.round(rpm / 50) * 50,
@@ -363,34 +373,51 @@ export function createDrive({
       camera.fov = aspect < 0.92 ? 88 : 69;
     } else {
       camera.position.set(
-        x - vx * 0.039,
-        Math.max(1.96, Math.min(2.92, 4.58 * lens)),
-        6.85 + speed * 0.0012,
+        x - (reduced ? 0 : vx * 0.053),
+        1.79 +
+          Math.max(0, lens - 0.42) * 3.3 +
+          0.006 * pace * Math.sin(distance * 1.29),
+        7.45 + 0.15 * pace + (reduced ? 0 : 0.18 * view.shift),
       );
-      camera.rotation.set(-pitch, -vx * 0.0035, vx * 0.0019, "YXZ");
+      camera.rotation.set(
+        -pitch,
+        reduced ? 0 : -vx * 0.0046,
+        reduced ? 0 : vx * 0.0028,
+        "YXZ",
+      );
       camera.fov = (2 * Math.atan(lens) * 180) / Math.PI;
     }
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    const ratio = Math.min(
-      devicePixelRatio,
-      1.5,
-      Math.sqrt(budget / (innerWidth * innerHeight)),
-    );
+    const ratio = quality.ratio(innerWidth, innerHeight, devicePixelRatio);
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    renderer.render(world, camera);
-    $("trip").textContent = (distance / 1000).toFixed(2);
-    $("passes").textContent = state.passed;
-    $("kmh").textContent = Math.round(speed);
-    $("gear").textContent = gear;
-    $("revs").style.clipPath = "inset(0 " + (100 - rpm / 90) + "% 0 0)";
-    $("rush").hidden = state.flash <= 0;
-    engine?.update(rpm, input.gas, sound && !paused);
+    if (cockpit && aspect > 1.09) {
+      mirror.render(view, (reverse) => {
+        animateCity(distance, view.time, reverse);
+        traffic(view, curve, reverse);
+      });
+    }
+    cameraFX.render(world, camera, view, cockpit, reduced);
+    display.update(view, curve, high, cockpit);
+    if (!document.body.classList.contains("ready")) {
+      document.body.classList.add("ready");
+      $("race").focus({ preventScroll: true });
+    }
+    engine?.update(
+      state,
+      input.gas && !input.brake,
+      sound && !paused && !document.hidden,
+      cockpit,
+    );
     if (state.crashed && !paused) pause();
     if (!speed && !input.gas && !paused) {
       started = false;
       $("drive-hint").hidden = false;
     }
+    // Keep the far carriageway and train alive at a bounded rate while
+    // staged. No background updates in a hidden tab or at reduced motion.
+    if (!started && !paused && !reduced && !document.hidden)
+      idleTimer = setTimeout(request, 60);
     return started && !paused;
   }
   return {
@@ -400,28 +427,36 @@ export function createDrive({
     render,
     enter() {
       active = true;
-      world.environment = scene.environment;
-      world.environmentIntensity = 0.87;
+
       shadows = scene.children.filter((o) => o.isMesh);
       player.add(root, ...shadows);
+      finish.enter();
       model.lights(true);
       trim();
-      document.body.classList.add("driving", "ready");
+      canvas.setAttribute(
+        "aria-label",
+        "Miami drive. Hold W or Up to accelerate, steer with the arrow keys and press P to pause.",
+      );
+      document.body.classList.add("driving");
       $("race").hidden = false;
       restart();
     },
     leave() {
+      clearTimeout(idleTimer);
       active = false;
       started = false;
       save();
       resetInput();
-      engine?.update(900, false, false);
+      engine?.update(state, false, false);
       if (cockpit) switchCamera();
       $("race").hidden = true;
+      canvas.setAttribute("aria-label", studioLabel);
       document.body.classList.remove("driving");
       for (const object of culled) object.visible = true;
       culled.clear();
       scene.add(root, ...shadows);
+      finish.leave();
+      cameraFX.release();
       root.rotation.set(0, 0, 0);
       parts.steering.rotation.z = 0;
       for (const w of wheels)

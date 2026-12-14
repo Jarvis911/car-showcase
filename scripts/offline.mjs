@@ -3,7 +3,12 @@ import { strict as assert } from "node:assert";
 const read = (path) => readFileSync("dist" + path, "utf8");
 const inline = (path, mime) =>
   "data:" + mime + ";base64," + readFileSync("dist" + path).toString("base64");
-let html = read("/index.html");
+// The standalone build uses an embedded model and must never request a server.
+let html = read("/index.html").replace(
+  /<link\b[^>]*href="\/rs\.glb"[^>]*>/g,
+  "",
+);
+assert.ok(!html.includes("/rs.glb"));
 html = html.replace(
   "<head>",
   () => "<head>\n<!--\n" + read("/credits.txt").replaceAll("--", "—") + "-->",
@@ -33,7 +38,11 @@ html = html.replace(
       /url\((\/assets\/.+?\.woff2)\)/g,
       (_, font) => "url(" + inline(font, "font/woff2") + ")",
     );
-    return "<style>" + css + "</style>";
+    const bundled = css.replace("/miami.webp", () =>
+      inline("/miami.webp", "image/webp"),
+    );
+    assert.ok(bundled.includes("data:image/webp"));
+    return "<style>" + bundled + "</style>";
   },
 );
 html = html

@@ -13,7 +13,8 @@ try {
     reducedMotion: "reduce",
     offline: true,
   });
-  page.on("pageerror", (e) => console.log("error", e.message.slice(0, 250)));
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => console.log(m.text().slice(0, 160)));
   await page.setContent(fs.readFileSync("911-GT3-RS.html", "utf8"));
   await page.waitForSelector(".ready", { timeout: 60000 });
@@ -28,7 +29,19 @@ try {
     assert.equal(await page.locator("#partname").textContent(), part);
     await page.getByRole("button", { name: "Back to car" }).click();
   }
-  console.log("Offline viewer and all four initial hotspots passed");
+  await page.click("#drive");
+  await page.waitForSelector("body.driving");
+  await page.waitForSelector("#radar");
+  await page.keyboard.press("c");
+  await page.waitForSelector("#race.inside");
+  await page.keyboard.press("Escape");
+  assert.deepEqual(errors, []);
+  await page.waitForSelector("#drive");
+  assert.equal(await page.evaluate(() => location.hash), "");
+  assert.deepEqual(errors, []);
+  console.log(
+    "Offline viewer, all four initial hotspots and Drive mode passed",
+  );
 } finally {
   await browser.close();
 }

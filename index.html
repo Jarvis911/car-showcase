@@ -7,6 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#eeeef0" />
+    <link rel="preload" href="/rs.glb" as="fetch" crossorigin />
     <title>911 GT3 RS — Interactive Studio</title>
     <link
       rel="icon"
@@ -144,35 +145,80 @@
         <span>Loading model</span><progress max="100" value="0"></progress>
       </div>
       <div id="message" role="status"></div>
-      <section id="race" aria-label="Drive through Brickell" hidden>
+      <section id="race" aria-label="Drive in Miami" hidden>
         <div class="race-top">
-          <button id="garage" class="pill">
-            <i data-lucide="arrow-left"></i>Studio
-          </button>
-          <div class="district"><span>MIAMI</span>BRICKELL</div>
+          <div class="scoreboard">
+            <div class="district" id="district">Brickell</div>
+            <div class="total"><b id="score">0</b> PTS</div>
+            <div class="best">Best <b id="best-score">0</b></div>
+          </div>
           <div class="race-tools">
-            <button id="audio" class="circle" aria-label="Turn on engine sound">
+            <button
+              id="garage"
+              class="pill"
+              aria-label="Back to studio"
+              data-tip="Back to studio (Esc)"
+            >
+              <i data-lucide="arrow-left"></i><span>Studio</span>
+            </button>
+            <button
+              id="audio"
+              class="circle"
+              aria-label="Turn on engine sound"
+              data-tip="Turn on engine sound"
+            >
               <i data-lucide="volume-x"></i>
             </button>
-            <button id="cam" class="circle" aria-label="Cockpit camera (C)">
+            <button
+              id="cam"
+              class="circle"
+              aria-label="Cockpit camera (C)"
+              data-tip="Cockpit camera (C)"
+            >
               <i data-lucide="camera"></i>
             </button>
-            <button id="hold" class="circle" aria-label="Pause drive (P)">
+            <button
+              id="wide"
+              class="circle"
+              aria-label="Enter fullscreen"
+              data-tip="Enter fullscreen"
+            >
+              <i data-lucide="maximize"></i>
+            </button>
+            <button
+              id="hold"
+              class="circle"
+              aria-label="Pause drive (P)"
+              data-tip="Pause (P)"
+            >
               <i data-lucide="pause"></i>
             </button>
           </div>
         </div>
+        <div id="combo" hidden>
+          <b id="chain"></b> combo
+          <div></div>
+        </div>
         <div class="telemetry">
           <div class="trip">
-            <b id="trip">0.00</b> km
-            <small><strong id="passes">0</strong> overtakes</small>
+            <canvas
+              id="radar"
+              width="384"
+              height="312"
+              aria-label="Route and traffic ahead"
+            ></canvas>
+            <div>
+              <b id="trip">0.00</b> km <i></i> <b id="passes">0</b>
+              <span>passed</span>
+            </div>
           </div>
           <div id="dash">
-            <div><b id="kmh">0</b> km/h <span id="gear">1</span></div>
-            <div class="revline"><div id="revs"></div></div>
+            <svg id="rev-dial" viewBox="0 0 240 143" aria-hidden="true"></svg>
+            <div id="speed"><b id="kmh">0</b><small>km/h</small></div>
+            <span id="gear" aria-label="Gear">1</span>
           </div>
         </div>
-        <div id="rush" role="status" hidden>Close pass</div>
+        <div id="rush" role="status" hidden></div>
         <div id="drive-hint">
           <kbd>W</kbd> Accelerate <kbd>A</kbd><kbd>D</kbd> Steer
           <kbd>S</kbd> Brake
@@ -187,10 +233,17 @@
           <button data-control="brake">Brake</button>
           <button data-control="gas">Gas</button>
         </div>
-        <div id="race-dialog" hidden>
+        <div
+          id="race-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="run-title"
+          hidden
+        >
           <div class="race-card">
-            <div class="district"><span>MIAMI</span>BRICKELL</div>
+            <div class="district" id="run-district">Brickell</div>
             <h2 id="run-title"></h2>
+            <div id="run-score"></div>
             <p id="run-result"></p>
             <p id="run-best"></p>
             <button id="resume" class="pill">Resume</button>

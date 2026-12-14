@@ -1,0 +1,553 @@
+/* Use a capture of the starting grid on a cold link to #drive. The
+   studio keeps its original lightweight poster on all other routes. */
+body:not(.ready) #studio:has(#drive:target) {
+  color: white;
+  background:
+    linear-gradient(#1c103559, #0b072315 42%, #0c091f24 70%, #0c091fc7),
+    #201937 url("/miami.webp") center 70% / cover no-repeat;
+}
+body:not(.ready) #studio:has(#drive:target) > :not(#loading) {
+  visibility: hidden;
+}
+body:not(.ready) #studio:has(#drive:target) #loading {
+  color: white;
+  bottom: max(5dvh, env(safe-area-inset-bottom));
+  font-size: clamp(12px, 1.05vw, 18px);
+  font-weight: 660;
+  text-shadow: 0 2px 6px #000b;
+}
+body.failed #studio:has(#drive:target) #loading {
+  background: #100b22c9;
+  width: min(410px, 90vw);
+}
+.ready.driving #studio > :not(#viewport, #race) {
+  display: none;
+}
+.driving #viewport {
+  cursor: default;
+}
+#race {
+  --inset: clamp(18px, min(3vw, 4.2dvh), 60px);
+  --left: max(env(safe-area-inset-left), var(--inset));
+  --right: max(env(safe-area-inset-right), var(--inset));
+  --top: max(env(safe-area-inset-top), var(--inset));
+  --base: max(env(safe-area-inset-bottom), var(--inset));
+  --meter: clamp(162px, min(20vw, 31dvh), 332px);
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  touch-action: none;
+  outline: none;
+  background:
+    linear-gradient(#10092442, transparent 23%, transparent 66%, #0907209e),
+    radial-gradient(ellipse 44% 46% at left top, #12092969, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.race-top,
+.telemetry,
+.pedals {
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.race-top {
+  top: var(--top);
+  align-items: flex-start;
+}
+.race-tools,
+.pedals {
+  display: flex;
+  gap: clamp(6px, 0.68vw, 13px);
+}
+#race button {
+  color: #fff;
+  background: #0a0a1e6b;
+  border: 1px solid #ffffff47;
+  backdrop-filter: blur(12px);
+  font-weight: 630;
+}
+#race button:hover {
+  background: #0a0a1ea6;
+}
+#race button:focus-visible {
+  outline-color: white;
+}
+#race [data-tip]::after {
+  top: calc(100% + 12px);
+  bottom: auto;
+}
+#hold::after {
+  right: 0;
+}
+.scoreboard,
+.telemetry,
+#combo,
+#rush {
+  text-shadow:
+    0 2px 12px #140a2da6,
+    0 1px 3px #09031d59;
+  text-transform: uppercase;
+}
+.scoreboard {
+  font-size: clamp(12px, min(1.08vw, 1.85dvh), 20px);
+}
+.district {
+  display: flex;
+  align-items: center;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.095em;
+  font-style: italic;
+  line-height: 1.2;
+}
+.district:before {
+  content: "";
+  display: inline-block;
+  height: 0.94em;
+  width: 1.55em;
+  margin: 0 0.72em 0 0.25em;
+  background: linear-gradient(
+    90deg,
+    #f8173c 26%,
+    transparent 26% 37%,
+    #ff3d34 37% 63%,
+    transparent 63% 74%,
+    #ff8153 74%
+  );
+  transform: skew(-22deg);
+  filter: drop-shadow(0 1px 4px #ec19346b);
+}
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: 0.78em;
+  line-height: 1;
+  letter-spacing: 0.065em;
+  font-style: italic;
+  font-weight: 800;
+  margin: 0.34em 0 0.58em;
+}
+#score {
+  font-size: 3.82em;
+  font-weight: 920;
+  letter-spacing: -0.077em;
+  margin-left: -0.036em;
+}
+.best {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.best b {
+  margin-left: 0.3em;
+  font-weight: 800;
+}
+.telemetry {
+  bottom: var(--base);
+  align-items: flex-end;
+}
+.trip {
+  width: calc(var(--meter) * 0.856);
+  text-align: center;
+  font-weight: 800;
+  font-size: calc(var(--meter) * 0.053);
+  letter-spacing: 0.036em;
+  white-space: nowrap;
+  font-style: italic;
+}
+#radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.35em;
+  mask-image: radial-gradient(ellipse 53% 66%, black 50%, transparent);
+}
+.trip i {
+  margin: 0 0.48em;
+  display: inline-block;
+  height: 0.85em;
+  border-left: 2px solid #ff4e3b;
+  transform: skew(-16deg);
+}
+.trip b {
+  font-size: 1.18em;
+  letter-spacing: -0.04em;
+  font-weight: 880;
+}
+#dash {
+  width: var(--meter);
+  aspect-ratio: 240/143;
+  position: relative;
+  filter: drop-shadow(0 3px 10px #100d295e);
+}
+#rev-dial {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  fill: none;
+  overflow: visible;
+  font:
+    italic 780 14px "Inter Variable",
+    sans-serif;
+  text-anchor: middle;
+}
+#revs {
+  stroke-width: 6px;
+}
+#speed {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1;
+  font-style: italic;
+}
+#kmh {
+  font-size: calc(var(--meter) * 0.241);
+  display: block;
+  font-weight: 930;
+  letter-spacing: -0.066em;
+  margin-left: -0.09em;
+}
+#speed small {
+  display: block;
+  font-size: calc(var(--meter) * 0.055);
+  letter-spacing: 0.1em;
+  margin-top: 0.48em;
+}
+#gear {
+  position: absolute;
+  left: 76%;
+  bottom: 1%;
+  display: grid;
+  place-content: center;
+  height: 23%;
+  width: 13.7%;
+  border-radius: 10%;
+  background: #f71433;
+  transform: skew(-10deg);
+  font-size: calc(var(--meter) * 0.092);
+  font-weight: 850;
+  text-shadow: none;
+}
+#dash.shift #gear {
+  background: white;
+  color: #ed1132;
+  box-shadow: 0 0 14px #ff3a59;
+}
+#dash.shift #revs {
+  stroke: #ff293a;
+}
+#drive-hint,
+#rush,
+#combo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#drive-hint {
+  bottom: calc(var(--base) + 0.28em);
+  display: flex;
+  align-items: center;
+  gap: 0.48em;
+  font-weight: 550;
+  font-size: clamp(12px, 1vw, 18px);
+  letter-spacing: -0.015em;
+  text-shadow: 0 1px 6px #000;
+}
+#drive-hint kbd {
+  border: 1px solid #ffffff8a;
+  background: #0e162d7d;
+  border-radius: 0.42em;
+  font: inherit;
+  display: grid;
+  place-items: center;
+  width: 1.97em;
+  height: 1.97em;
+}
+#drive-hint kbd:nth-child(2),
+#drive-hint kbd:last-child {
+  margin-left: 0.95em;
+}
+#rush {
+  top: 26%;
+  font-weight: 860;
+  font-size: clamp(18px, 2.06vw, 38px);
+  font-style: italic;
+  letter-spacing: -0.04em;
+}
+#combo {
+  top: calc(var(--top) + 2.95rem);
+  font-size: 1rem;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  font-weight: 850;
+}
+#chain {
+  font-size: 1.58em;
+  letter-spacing: -0.055em;
+}
+#combo div {
+  height: 3px;
+  background: linear-gradient(90deg, #ff183d, #ffab4c);
+  transform-origin: left;
+  margin-top: 3px;
+}
+.pedals {
+  display: none;
+  bottom: var(--base);
+}
+#race .pedals button {
+  height: var(--pedal);
+  width: calc(var(--pedal) * 1.09);
+  border-radius: 32%;
+  text-transform: uppercase;
+  font-weight: 790;
+  font-style: italic;
+  font-size: clamp(12px, 1.2vw, 17px);
+  touch-action: none;
+}
+#race .pedals svg {
+  width: 45%;
+  height: 45%;
+  stroke-width: 2.5;
+}
+#race .pedals button[data-control="brake"] {
+  margin-left: auto;
+}
+#race .pedals button[data-control="gas"],
+#race #resume,
+#race-dialog:has(#resume[hidden]) #retry {
+  background: #e30c2d;
+  border-color: transparent;
+}
+#race .pedals button.held {
+  background: white;
+  color: #151820;
+}
+#race-dialog {
+  position: absolute;
+  inset: 0;
+  background: #07061eb0;
+  backdrop-filter: blur(12px);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#race:has(#race-dialog:not([hidden])) > :not(#race-dialog) {
+  visibility: hidden;
+}
+.race-card {
+  text-align: center;
+  padding: 22px 12px;
+  min-width: min(350px, 93vw);
+  max-width: 100vw;
+}
+.race-card .district {
+  justify-content: center;
+}
+.race-card h2 {
+  font-size: clamp(34px, 5vw, 72px);
+  font-style: italic;
+  letter-spacing: -0.058em;
+  line-height: 1;
+  font-weight: 870;
+  margin: 0.41em 0 0.36em;
+}
+#run-score {
+  font-size: 1.36rem;
+  font-weight: 840;
+  font-style: italic;
+  text-transform: uppercase;
+}
+.race-card p {
+  color: #fff;
+  font-size: clamp(13px, 1rem, 20px);
+  text-shadow: 0 1px 5px #060719;
+  margin: 0.36em 0;
+  font-weight: 550;
+}
+#run-best {
+  opacity: 0.76;
+  margin-bottom: 1.5em;
+}
+#race-dialog button {
+  width: min(280px, 80vw);
+  margin: 0.55em auto;
+  height: 44px;
+}
+#race-dialog #quit {
+  border: none;
+  background: none;
+}
+#race.inside #dash {
+  width: calc(var(--meter) * 0.76);
+  aspect-ratio: 2.7;
+}
+#race.inside #rev-dial {
+  display: none;
+}
+#race.inside #gear {
+  height: 58%;
+  width: 20%;
+  left: 82%;
+}
+#race.inside .trip {
+  width: calc(var(--meter) * 0.7);
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #race {
+    --inset: clamp(12px, min(3.5vw, 3.5dvh), 32px);
+    --meter: clamp(110px, min(25dvh, 33vw), 215px);
+    --pedal: clamp(52px, min(15vw, 15dvh), 82px);
+  }
+  .pedals {
+    display: flex;
+  }
+  #drive-hint {
+    display: none;
+  }
+  .telemetry {
+    bottom: calc(var(--base) + var(--pedal) + 16px);
+  }
+  .trip {
+    font-size: max(9.5px, calc(var(--meter) * 0.055));
+  }
+  #speed small {
+    font-size: max(9px, calc(var(--meter) * 0.06));
+  }
+  #gear {
+    font-size: max(13px, calc(var(--meter) * 0.1));
+  }
+  .trip i {
+    margin: 0 0.24em;
+  }
+  .scoreboard {
+    font-size: 11px;
+  }
+}
+@media (max-width: 660px) {
+  #garage span,
+  #wide {
+    display: none;
+  }
+  #race .race-tools button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+  #race .race-tools {
+    gap: 5px;
+  }
+  #race .race-tools svg {
+    width: 18px;
+    height: 18px;
+  }
+  .scoreboard {
+    font-size: 10px;
+  }
+  #score {
+    font-size: min(3.52em, 8.6vw);
+  }
+  #combo {
+    top: calc(var(--top) + 5.6rem);
+    font-size: 0.86rem;
+  }
+  #rush {
+    top: calc(var(--top) + 8.1rem);
+  }
+}
+@media (max-height: 550px) {
+  #race {
+    --inset: clamp(8px, 3dvh, 18px);
+  }
+  #race .race-tools button {
+    height: 38px;
+  }
+  #race .race-tools .circle {
+    width: 38px;
+  }
+  .scoreboard {
+    font-size: 10px;
+  }
+  #score {
+    font-size: min(3.1em, 8.6vw);
+  }
+  .race-card {
+    padding: 10px;
+  }
+  .race-card h2 {
+    font-size: 32px;
+    margin: 0.18em 0;
+  }
+  .race-card .district {
+    font-size: 11px;
+  }
+  .race-card p {
+    margin: 0.2em 0;
+  }
+  #run-best {
+    margin-bottom: 8px;
+  }
+  #run-score {
+    font-size: 16px;
+  }
+  #race-dialog button {
+    height: 36px;
+    margin: 0.38em auto;
+  }
+  #rush {
+    top: 28%;
+    font-size: 16px;
+  }
+  #combo {
+    top: var(--top);
+    font-size: 11px;
+  }
+}
+@media (max-width: 820px) and (max-height: 550px) {
+  #combo {
+    top: calc(var(--top) + 42px);
+  }
+  #rush {
+    top: max(28%, calc(var(--top) + 68px));
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #race {
+    --meter: clamp(117px, 33vw, 184px);
+  }
+}
+@media (max-aspect-ratio: 3/4) {
+  #race {
+    --meter: clamp(115px, min(36vw, 18dvh), 194px);
+  }
+  .telemetry {
+    bottom: calc(var(--base) + var(--pedal, 0px) + 11px);
+  }
+}
+@media (max-width: 360px) {
+  #race .race-tools button {
+    width: 36px;
+    height: 36px;
+  }
+  .trip span {
+    display: none;
+  }
+  .total {
+    gap: 0.36em;
+  }
+  #race .race-tools {
+    gap: 4px;
+  }
+}

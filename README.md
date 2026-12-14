@@ -17,11 +17,29 @@ Use Node.js 22.12+ or Node.js 24. Run `npm ci`, then `npm run dev`. The local si
 
 ## Drive
 
-Choose **Drive** or [start on the expressway](https://gt3-rs-studio.vercel.app/#drive). The drive uses the studio paint and a fictional five-lane route inspired by Brickell at sunset. Hold **W** or **↑** to launch, tap **A/D** or **←/→** to change lanes, hold to steer across multiple lanes, and brake with **S**, **↓** or **Space**. Touchscreens have steering buttons, a gas pedal and a brake.
+[Drive the GT3 RS through Miami at sunset](https://gt3-rs-studio.vercel.app/#drive) or select **Drive** in the studio to bring your paint color onto the expressway.
 
-**C** switches between chase and cockpit views. The speaker enables synthesized engine sound. **P** pauses, **R** restarts and **Esc** returns to the studio. Passing traffic adds to the overtake count. A collision ends the run and shows your distance, overtakes and close passes. The best distance stays in this browser.
+![The silver GT3 RS approaching the elevated train in Brickell](public/miami.webp)
 
-The handling, automatic shifts and traffic use arcade physics. The city and traffic are generated locally. Run `node tests/drive.mjs` to test the simulation without WebGL. Run `node tests/drive-ui.mjs` with the server running to test the browser controls.
+The fictional five-lane circuit runs through Brickell, past the sailboats on Biscayne Bay and into Downtown. Watch the lower-left map for traffic. In the lower-right dial, the red block shows the current gear. The car shifts automatically.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Accelerate | Hold **W** or **↑** | Hold **Gas** |
+| Steer | **A/D** or **←/→** | Left and right arrows |
+| Brake | **S**, **↓** or **Space** | Hold **Brake** |
+| Switch between chase and cockpit | **C** | Camera |
+| Pause or resume | **P** | Pause, then **Resume** |
+| Start over | **R** | Pause, then **Restart** |
+| Return to the studio | **Esc** | Back arrow |
+
+Tap to move one lane or hold to cross several. On touchscreens, keep a finger on **Gas** while steering with your other hand. Use the speaker for synthesized flat-six sound, gear changes, wind and passing traffic. In the cockpit, the gauges follow your speed and engine revs. On wide displays the rear-view mirror shows traffic behind you.
+
+Earn one point per meter and 25 per overtake. Close passes add a speed bonus. Make another within 3.5 seconds to build a multiplier up to **5×**. A collision ends the run. Best score and distance are saved in this browser when storage is available.
+
+The route, traffic, lighting and sounds are generated locally. Handling and traffic use arcade physics. The system setting for reduced motion turns off speed blur and chase camera effects. Rendering resolution adapts to frame times.
+
+Run `node tests/drive.mjs` for a simulation replay at eight frame rates from 24 to 240 Hz, or `npm run test:drive` with the local server running for both the replay and browser tests. Use `node tests/offline.mjs` after `npm run offline` to check the standalone studio and Drive.
 
 ## Explore
 

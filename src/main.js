@@ -1203,8 +1203,17 @@ function driveOn() {
     request,
     iconButton,
     leave: () => {
-      if (location.hash === "#drive")
-        history.replaceState(null, "", location.pathname + location.search);
+      if (location.hash === "#drive") {
+        // A pathname alone cannot resolve against about:blank or some
+        // standalone file URLs. Only remove the fragment from the full URL.
+        const studio = new URL(location.href);
+        studio.hash = "";
+        try {
+          history.replaceState(null, "", studio.href);
+        } catch {
+          location.hash = "";
+        }
+      }
       driveOff();
     },
   });
@@ -1233,6 +1242,8 @@ function openLinkedPart() {
   else if (!location.hash && focused) exit();
 }
 async function start() {
+  if (location.hash === "#drive")
+    $("loading").querySelector("span").textContent = "Loading Miami";
   renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -1250,6 +1261,7 @@ async function start() {
   });
   parts = model.parts;
   $("drive").disabled = false;
+  $("loading").querySelector("progress").value = 100;
 
   makePins();
   selectColor(paint);
