@@ -1,5 +1,6 @@
 """Rebuild engine occlusion after changing the mesh. Requires numpy and embreex."""
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -7,7 +8,7 @@ from embreex import rtcore_scene
 from embreex.mesh_construction import TriangleMesh
 
 root = Path(__file__).resolve().parents[1]
-data = memoryview(subprocess.check_output(['node', root / 'scripts/engine-mesh.mjs']))
+data = memoryview(subprocess.check_output(['node', root / 'scripts/engine-mesh.mjs', *sys.argv[1:]]))
 
 
 def read(dtype, count):
@@ -53,7 +54,12 @@ def bake(target, other, strength, samples=64):
     return np.round(255 * light[reverse]).astype('u1').tobytes()
 
 
-base, cover, core = group(), group(), group()
-(root / 'src/engine/shading.ao').write_bytes(
-    bake(base, [], .86) + bake(cover, [base], .97) + bake(core, [base], .68)
-)
+if '--bays' in sys.argv:
+    (root / 'src/bays/shading.ao').write_bytes(
+        b''.join(bake(group(), [], strength) for strength in [.80, .67, .73, .68])
+    )
+else:
+    base, cover, core = group(), group(), group()
+    (root / 'src/engine/shading.ao').write_bytes(
+        bake(base, [], .86) + bake(cover, [base], .97) + bake(core, [base], .68)
+    )

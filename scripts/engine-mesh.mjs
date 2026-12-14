@@ -1,8 +1,17 @@
 // Stream positions, normals and triangle indices for the offline occlusion bake.
 import { assembly } from "../src/engine/assembly.js";
-const { group, base, cover, core } = assembly();
-group.updateMatrixWorld();
-for (const part of [base, cover, core]) {
+import { assemblies } from "../src/bays/assembly.js";
+function getParts() {
+  if (process.argv.includes("--bays")) {
+    const { groups, fuse } = assemblies();
+    fuse.rotation.x = -1.26;
+    return groups;
+  }
+  const { base, cover, core } = assembly();
+  return [base, cover, core];
+}
+for (const part of getParts()) {
+  part.updateMatrixWorld();
   part.traverse((o) => {
     if (!o.isMesh) return;
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld);

@@ -271,10 +271,10 @@ function closeup(id, step) {
     case "hood":
       return step === "closed"
         ? [-0.62, 0.49, fit(6.95, 1.16), 0, 0.77, 0.99]
-        : [-0.54, 0.58, fit(6.52, 1.12), 0, 0.895, 1.33];
+        : [-0.5, 0.64, fit(6.28, 1.06), 0, 0.903, 1.36];
     case "cooling":
       return step === "loom"
-        ? [-0.43, 1.15, fit(1.85, 1), -0.218, 0.715, 1.407]
+        ? [-0.39, 1.06, fit(1.89, 1), -0.161, 0.782, 1.312]
         : [-0.16, 1.03, fit(4.15, 0.96), 0, 0.71, 1.51];
     case "passenger":
     case "driver":
@@ -282,7 +282,11 @@ function closeup(id, step) {
     case "wing":
       return [2.59, 0.36, fit(4.64, 1.34), 0, 1.093, -1.89];
     case "deck":
-      return [3.04, 0.58, fit(5.52, 1.22), 0, 1.107, -1.91];
+      return step === "closed"
+        ? [3.04, 0.58, fit(5.52, 1.22), 0, 1.107, -1.91]
+        : step === "bay"
+          ? [2.97, 0.87, fit(2.39, 1.19), 0, 0.823, -1.88]
+          : [2.94, 0.67, fit(4.79, 1.12), 0, 1.005, -1.91];
     case "lights":
       return step === "tail"
         ? [2.88, 0.185, fit(6.08, 1.21), 0, 0.69, -1.72]
@@ -394,6 +398,11 @@ function setAssembly() {
   const id = focused,
     opened = mode !== "closed";
   move(
+    parts.fuse.rotation,
+    "x",
+    id === "cooling" && mode === "loom" ? -1.26 : 0,
+  );
+  move(
     parts.hood.rotation,
     "x",
     id === "cooling" || (id === "hood" && opened) ? -1.18 : 0,
@@ -435,8 +444,8 @@ function setAssembly() {
     );
   }
   move(parts.wing.rotation, "x", id === "wing" && opened ? 0.237 : 0);
-  move(parts.deck.rotation, "x", id === "deck" && opened ? 0.64 : 0);
-  move(parts.deck.position, "y", id === "deck" && opened ? 1.16 : 0.92);
+  move(parts.deck.rotation, "x", id === "deck" && opened ? 1.22 : 0);
+  move(parts.deck.position, "y", id === "deck" && opened ? 1.11 : 0.92);
   if (engine) {
     engine.cover.visible = true;
     move(engine.butterfly.rotation, "x", 0);
@@ -445,8 +454,9 @@ function setAssembly() {
   scene.children
     .filter((o) => o.isMesh)
     .forEach((o) => (o.visible = id !== "engine"));
-  if (id === "engine" && !engine) engine = buildEngine(scene);
-  if (engine) engine.group.visible = id === "engine";
+  if ((id === "engine" || id === "deck") && !engine)
+    engine = buildEngine(scene);
+
   move(parts.steering.rotation, "z", 0);
   if (id === "cockpit") model.meshes[262].material.opacity = 0.19;
   else model.meshes[262].material.opacity = 0.88;
@@ -469,7 +479,7 @@ function inspect(id, step = "open") {
   if (!focused) previous = flight?.to || [...pose];
   spin(false);
   toggleMenu(false);
-  if (id !== focused || step === "closed") {
+  if (id !== focused || step === "closed" || id === "deck") {
     fan = running = false;
   }
   focused = id;
@@ -490,6 +500,13 @@ function actions() {
   const id = focused,
     open = mode !== "closed";
   const action = (name, fn) => button("actions", name, fn);
+  const engineControl = () =>
+    action(running ? "Stop engine" : "Run engine", () => {
+      running = !running;
+      move(engine.butterfly.rotation, "x", running ? 0.88 : 0);
+      actions();
+      request();
+    });
   const toggle = (a, b) =>
     action(open ? a : b, () => inspect(id, open ? "closed" : "open"));
   switch (id) {
@@ -549,21 +566,21 @@ function actions() {
       break;
     case "deck":
       toggle("Close deck", "Lift deck");
-      if (open)
+      if (mode === "bay") engineControl();
+      else if (open)
         action(fan ? "Stop fans" : "Run fans", () => {
           fan = !fan;
           actions();
           request();
         });
+      if (open)
+        action(mode === "bay" ? "Wide view" : "Bay view", () =>
+          inspect("deck", mode === "bay" ? "open" : "bay"),
+        );
       action("View engine", () => inspect("engine"));
       break;
     case "engine":
-      action(running ? "Stop engine" : "Run engine", () => {
-        running = !running;
-        move(engine.butterfly.rotation, "x", running ? 0.88 : 0);
-        actions();
-        request();
-      });
+      engineControl();
       action(engine.cover.visible ? "Cutaway" : "Covers", () => {
         engine.cover.visible = !engine.cover.visible;
         mode = engine.cover.visible ? "open" : "cutaway";
@@ -662,8 +679,9 @@ function draw(now) {
     if (!Object.keys(keys).length) moves.delete(obj);
   }
   if (spinning && !flight) pose[0] += dt * 0.28;
-  parts.cooling.visible = parts.hood.rotation.x < -0.045;
-  parts.fansRear.visible = parts.deck.rotation.x > 0.12;
+
+  parts.updateBays();
+  if (engine) engine.display(focused === "engine", parts.fansRear.visible);
   if (fan) model.fans.forEach((o) => (o.rotation.y += dt * 5));
   if (running) engine.animate(dt);
   if (rev) {
@@ -894,6 +912,11 @@ $("photo").onclick = () => {
   link.click();
 };
 icons();
+function openLinkedPart() {
+  if (["#engine", "#hood", "#deck"].includes(location.hash))
+    inspect(location.hash.slice(1));
+  else if (!location.hash && focused) exit();
+}
 async function start() {
   renderer = new T.WebGLRenderer({
     canvas,
@@ -917,7 +940,8 @@ async function start() {
   selectColor(paint);
   go(0, true);
   if (pendingPart) inspect(pendingPart);
-  else if (location.hash === "#engine") inspect("engine");
+  else openLinkedPart();
+  window.addEventListener("hashchange", openLinkedPart);
 }
 start().catch((e) => {
   console.error(e);

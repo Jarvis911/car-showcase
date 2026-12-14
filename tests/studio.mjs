@@ -58,6 +58,8 @@ try {
   await back();
   console.log("Paint, hotspots, wheel removal and tire separation passed");
   await part("Front hood");
+  await click("Close hood");
+  await click("Open hood");
   await click("Inspect cooling");
   await click("Wiring");
   await click("Run fans");
@@ -85,6 +87,18 @@ try {
   assert.notEqual(await image(), cutaway);
   await click("Stop engine");
   await click("Covers");
+  await click("Rear deck");
+  await click("Run fans");
+  await click("Stop fans");
+  await click("Bay view");
+  await click("Run engine");
+  await render();
+  await click("Stop engine");
+  await click("Wide view");
+  await click("Close deck");
+  await click("Lift deck");
+  await click("View engine");
+  await click("Cutaway");
   await click("Rear deck");
   await click("Close deck");
   await back();

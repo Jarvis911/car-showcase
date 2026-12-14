@@ -63,7 +63,7 @@ function render(f){
   parts.rimrearR.position.x=-.68*r
   parts.rimrearR.rotation.x=-.93*r
   parts.hood.rotation.x=-1.18*(t(147,170)-t(205,222))
-  parts.cooling.visible=parts.hood.rotation.x<-.06
+  parts.updateBays()
   model.fans.forEach(o=>o.rotation.y=f*.145)
   parts.passenger.rotation.y=1.07*(t(237,258)-t(339,359))
   const rev=Math.sin(Math.PI*(t(293,310)-t(310,331))*.5)

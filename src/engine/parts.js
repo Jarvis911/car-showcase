@@ -168,3 +168,18 @@ export function kit(parent, m) {
   }
   return { add, box, cyl, ring, pipe, band, bolt, strut, plate, finish };
 }
+
+// Vertex order matches the offline ray trace in scripts/bake-engine.py.
+export function applyShading(parts, url) {
+  const data = atob(url.split(",")[1]);
+  let offset = 0;
+  for (const part of parts)
+    part.traverse((o) => {
+      if (!o.isMesh) return;
+      const values = o.geometry.attributes.cavity.array;
+      for (let j = 0; j < values.length; j++)
+        values[j] = data.charCodeAt(offset++);
+    });
+  if (offset !== data.length)
+    console.warn("Mesh changed. Rebuild shading with scripts/bake-engine.py.");
+}

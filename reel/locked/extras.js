@@ -98,15 +98,15 @@ function render(j){
  parts.rimrearR.position.x=brake?-.68*(1-k):0
  parts.rimrearR.rotation.x=brake?-.93*(1-k):0
  parts.hood.rotation.x=loom?-1.18:0
- parts.cooling.visible=loom
+ parts.fuse.rotation.x=loom?-1.26:0
  parts.wing.rotation.x=.237*tilt
- parts.deck.rotation.x=.64*deck
- parts.deck.position.y=.92+.24*deck
- parts.fansRear.visible=deck>.14
+ parts.deck.rotation.x=1.22*deck
+ parts.deck.position.y=.92+.19*deck
+ parts.updateBays()
  model.fans.forEach(o=>o.rotation.y=loom?201*.145+(j-75)*.178:j*.172)
  model.root.visible=!isMotor
  scene.children.filter(o=>o.isMesh).forEach(o=>o.visible=!isMotor)
- engine.group.visible=isMotor
+ engine.display(isMotor,parts.fansRear.visible)
  engine.cover.visible=j<235||j>=272
  if(isMotor){
   let sec=Math.max(0,j-213)/30*1.43

@@ -811,3 +811,13 @@ body:not(.ready) #viewport {
     font-size: 11px;
   }
 }
+@media (max-width: 540px) {
+  #actions:has(button:nth-child(4)) {
+    gap: 0;
+  }
+  #actions:has(button:nth-child(4)) button {
+    font-size: clamp(10px, 3vw, 14px);
+    padding: 0 0.62em;
+    white-space: nowrap;
+  }
+}

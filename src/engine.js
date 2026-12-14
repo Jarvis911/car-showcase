@@ -1,3 +1,4 @@
+import { applyShading } from "./engine/parts.js";
 import ao from "./engine/shading.ao?url&inline";
 import * as T from "three";
 import { shadow } from "./studio";
@@ -34,26 +35,27 @@ function plaque(parent, s) {
 export function buildEngine(scene) {
   const engine = assembly(),
     { group, cover } = engine;
-  // Vertex order matches the offline ray trace in scripts/bake-engine.py.
-  const data = atob(ao.split(",")[1]);
-  let i = 0;
-  group.traverse((o) => {
-    if (!o.isMesh) return;
-    const values = o.geometry.attributes.cavity.array;
-    for (let j = 0; j < values.length; j++) values[j] = data.charCodeAt(i++);
-  });
-  if (i !== data.length)
-    console.warn(
-      "Engine mesh changed. Rebuild shading with scripts/bake-engine.py.",
-    );
+  applyShading([group], ao);
   group.scale.setScalar(0.001);
   group.position.y = 0.46;
-  scene.add(group);
+  const stand = new T.Group();
+  scene.add(stand, group);
   const rim = new T.DirectionalLight(0xe2efff, 1.13);
   rim.position.set(2000, 3000, 3000);
-  group.add(rim);
+  stand.add(rim);
   for (const s of [-1, 1]) plaque(cover, s);
-  shadow(group, 1770, 1410, 0.37, 2.6).position.y = -305;
-  shadow(group, 1060, 840, 0.31, 2.5).position.y = -304;
+  shadow(stand, 1770, 1410, 0.37, 2.6).position.y = -305;
+  shadow(stand, 1060, 840, 0.31, 2.5).position.y = -304;
+  stand.scale.setScalar(0.001);
+  stand.position.y = 0.46;
+  engine.display = (standalone, inBay) => {
+    stand.visible = standalone;
+    // The installed crank and valvetrain are completely enclosed.
+    engine.core.visible = standalone;
+    group.visible = standalone || inBay;
+    group.scale.setScalar(standalone ? 0.001 : 0.00083);
+    if (standalone) group.position.set(0, 0.46, 0);
+    else group.position.set(0, 0.554, -1.801);
+  };
   return engine;
 }
