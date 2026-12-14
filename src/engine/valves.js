@@ -1,9 +1,30 @@
 import * as T from "three";
 import { kit, X, Z, tau } from "./parts.js";
-import { banks, boreZ, cylinders } from "./rotating.js";
+import {
+  banks,
+  boreZ,
+  cylinders,
+  cylinderNumber,
+  ignitionAngle,
+} from "./rotating.js";
 
 // Two overhead cams per bank. The paired lobes share one follower motion.
 // Positions are relative to the crank centre, valve lift is in millimetres.
+const baseRadius = 16,
+  noseRadius = 9.2,
+  eccentricity = 14.8;
+// The straight flanks join both radii at their common tangent points.
+const tangent = Math.acos((baseRadius - noseRadius) / eccentricity);
+function arc(cx, r, start, end, n) {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = start + ((end - start) * i) / n;
+    return [cx + (r - 0.35) * Math.cos(a), (r - 0.35) * Math.sin(a)];
+  });
+}
+const profile = [
+  ...arc(0, baseRadius, tangent, tau - tangent, 26),
+  ...arc(eccentricity, noseRadius, -tangent, tangent, 14),
+];
 export function valveTrain(core, m) {
   const journals = kit(core, m),
     shafts = [],
@@ -18,11 +39,13 @@ export function valveTrain(core, m) {
       cam.cyl(m.steel, [0, 0, 0], 10, 459, Z);
       for (const j of cylinders) {
         const z = boreZ(s, j);
-        // Offset the opposing banks by one crank revolution in the four-stroke cycle.
-        const phase = (j * tau) / 6 + (s < 0 ? Math.PI : 0) + row * 0.89;
+        // Overlap is a full crank revolution after compression TDC.
+        // The upper intake pair peaks after overlap, the exhaust pair before.
+        const phase = Math.PI - ignitionAngle(s, j) / 2 - row * 0.89;
         const lobe = s < 0 ? phase : phase + Math.PI;
         const lift = new T.Group(),
           spring = new T.Group();
+        lift.name = (row > 0 ? "intake" : "exhaust") + cylinderNumber(s, j);
         core.add(lift, spring);
         spring.position.set(s * 268, y, z);
         lift.position.set(s * 330, y, z);
@@ -30,14 +53,11 @@ export function valveTrain(core, m) {
           coils = kit(spring, m);
         for (const f of banks) {
           const dz = f * 23;
-          cam.cyl(m.chrome, [0, 0, j * 138 + dz], 16, 17, Z);
-          cam.cyl(
-            m.steel,
-            [9 * Math.cos(lobe), 9 * Math.sin(lobe), j * 138 + dz],
-            15,
-            16,
-            Z,
-          );
+          cam.plate(m.chrome, profile, [0, 0, j * 138 + dz], 16, 0.35, [
+            0,
+            0,
+            lobe,
+          ]);
           valves.cyl(m.chrome, [-s * 42, 0, dz], 4.2, 92, X, 12);
           valves.cyl(m.alloy, [-s * 86, 0, dz], 17, 5, X, 24);
           valves.cyl(m.zinc, [s * 7, 0, dz], 12, 18, X);
@@ -98,7 +118,10 @@ export function valveTrain(core, m) {
   return (angle) => {
     for (const shaft of shafts) shaft.rotation.z = angle / 2;
     for (const { phase, s, lift, spring } of followers) {
-      const travel = Math.max(0, 9 * Math.cos(angle / 2 + phase) - 1);
+      const travel = Math.max(
+        0,
+        eccentricity * Math.cos(angle / 2 + phase) + noseRadius - baseRadius,
+      );
       lift.position.x = s * (330 - travel);
       spring.scale.x = 1 - travel / 56;
     }

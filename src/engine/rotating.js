@@ -3,6 +3,10 @@ import { kit, tau, X, Z, front } from "./parts.js";
 
 export const banks = [-1, 1],
   cylinders = [-1, 0, 1];
+export const firingOrder = [1, 6, 2, 4, 3, 5];
+export const cylinderNumber = (s, j) => (s < 0 ? 2 : 5) - j;
+export const ignitionAngle = (s, j) =>
+  (firingOrder.indexOf(cylinderNumber(s, j)) * tau) / 3;
 export const boreZ = (s, j) => 138 * j + s * 31;
 const throwRadius = 40.75,
   rodLength = 154;
@@ -16,7 +20,7 @@ export function internals(root, m) {
     k.cyl(m.steel, [0, 0, i * 138], 26, 22, Z, 40);
     for (const s of banks) {
       const z = boreZ(s, i),
-        phase = (tau * i) / 3 + (s < 0 ? Math.PI : 0);
+        phase = -ignitionAngle(s, i) + (s < 0 ? Math.PI : 0);
       const x = Math.cos(phase) * throwRadius,
         y = Math.sin(phase) * throwRadius;
       k.cyl(m.chrome, [x, y, z], 23, 28, Z, 36);
@@ -47,6 +51,7 @@ export function internals(root, m) {
       }
       const piston = new T.Group(),
         rod = new T.Group();
+      piston.name = "piston" + cylinderNumber(s, i);
       root.add(piston, rod);
       const p = kit(piston, m),
         l = kit(rod, m);

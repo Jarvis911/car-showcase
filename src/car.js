@@ -1,10 +1,12 @@
+import { stopwatch } from "./chrono";
+import { finishes } from "./finishes";
 import { dashboard } from "./cockpit";
 import { mechanics } from "./mechanics";
 import { livery } from "./livery";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { shadow } from "./studio";
+import { shadow, lightSpill } from "./studio";
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => i + a);
 export async function car(scene, progress) {
   const { scene: root } = await new GLTFLoader()
@@ -20,7 +22,15 @@ export async function car(scene, progress) {
       m = +o.material.name.slice(1);
     meshes[i] = o;
     if (!materials[m]) {
-      const mat = (materials[m] = o.material.clone());
+      const mat = m === 1 ? new T.MeshPhysicalMaterial() : o.material.clone();
+      if (m === 1) {
+        // Preserve the body's vertex occlusion and the physical clearcoat shader.
+        mat.vertexColors = o.material.vertexColors;
+        mat.side = o.material.side;
+        mat.clearcoat = 0.48;
+        mat.clearcoatRoughness = 0.16;
+      }
+      materials[m] = mat;
       mat.metalness = 0.06;
       mat.roughness = 0.56;
       if (!mat.map) mat.color.multiplyScalar(0.6);
@@ -58,11 +68,11 @@ export async function car(scene, progress) {
     rimShader(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
       "outgoingLight *= vColor.rgb;",
-      "outgoingLight *= vColor.rgb * 0.31;",
+      "outgoingLight *= vColor.rgb * 0.55;",
     );
   };
-  materials[28].color.set(0x19191c);
-  materials[28].metalness = 0.95;
+  materials[28].color.set(0x303136);
+  materials[28].metalness = 0.88;
   finish([3, 10, 17], 0x4a4a4b, 0.46, 0.33);
   finish([84], 0x212123, 0.03, 0.69);
   finish([85], 0xa09c94, 0.69, 0.46);
@@ -108,7 +118,11 @@ export async function car(scene, progress) {
     bulb.position.set(side * 0.7, 0.685, 1.776);
     bulb.scale.setScalar(0.455);
     root.add(bulb);
-    bulbs.push(bulb);
+    bulbs.push(
+      bulb,
+      lightSpill(root, side, true),
+      lightSpill(root, side, false),
+    );
   }
   const lights = (on) => {
     bulbs.forEach((o) => (o.visible = on));
@@ -182,12 +196,14 @@ export async function car(scene, progress) {
   shadow(scene, 2.95, 6.8, 0.67, 4);
   shadow(scene, 2.45, 5.82, 0.98, 5);
   await livery({ meshes, materials, root });
+  finishes(meshes);
   return {
     root,
     parts,
     materials,
     meshes,
     lights,
+    timer: stopwatch(root, parts),
     dashboard: dashboard({ root, meshes, parts }),
     fans: mechanics({ root, parts, meshes }),
   };

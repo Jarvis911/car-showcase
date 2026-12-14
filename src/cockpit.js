@@ -123,7 +123,11 @@ function tachometer(root, meshes) {
   text(ctx, "GT3 RS", 0, -87, 33, white, "italic 900");
   text(ctx, "1/min × 1000", 0, -52, 19, gray);
   text(ctx, "P", 0, 87, 65, white);
-  text(ctx, "SPORT", 0, 166, 26, red, "italic 800");
+  return (mode) => {
+    line(ctx, -83, 142, 166, 48, face);
+    text(ctx, mode.toUpperCase(), 0, 166, 26, red, "italic 800");
+    dial.material.map.needsUpdate = true;
+  };
 }
 
 // The four auxiliary instruments sit on the two wings around the analog dial.
@@ -154,13 +158,13 @@ function instruments(mesh) {
   }
 }
 
-function display(ctx, rpm, angle, chassis) {
+function display(ctx, rpm, angle, chassis, settings) {
   const bg = ctx.createLinearGradient(0, 0, 0, 324);
   bg.addColorStop(0, "#171a21");
   bg.addColorStop(1, "#030407");
   line(ctx, 0, 0, 990, 324, bg);
   text(ctx, "911 GT3 RS", 45, 48, 34, white, "italic 900", "left");
-  text(ctx, "SPORT", 777, 48, 26, red, "italic 800");
+  text(ctx, settings.drive.toUpperCase(), 758, 48, 26, red, "italic 800");
   for (const [i, name] of ["Engine", "Chassis"].entries()) {
     const x = 415 + i * 165;
     const active = i === Number(chassis);
@@ -194,12 +198,12 @@ function display(ctx, rpm, angle, chassis) {
       28,
     );
     for (const [i, name, value] of [
-      [0, "PASM", "Sport"],
-      [1, "PSM", "On"],
-      [2, "PDK", "Park"],
+      [0, "PASM", settings.pasm],
+      [1, "PTV", settings.ptv],
+      [2, "ESC", settings.esc],
     ]) {
       text(ctx, name, 657, 140 + 61 * i, 24, gray, 500, "left");
-      text(ctx, value, 908, 140 + 61 * i, 27, white, 600, "right");
+      text(ctx, value, 890, 140 + 61 * i, 27, white, 600, "right");
     }
   } else {
     for (const [x, title, value, unit] of [
@@ -285,8 +289,119 @@ function wheelDetails(wheel, meshes) {
   trim.finish();
 }
 
+// Positions relative to the inclined steering column. Each dial has a fixed
+// knurled bezel, a position mark and a legible centre readout.
+export const switches = [
+  {
+    id: "drive",
+    label: "Drive mode",
+    legend: "DRIVE",
+    x: -88,
+    y: -52,
+    values: ["Sport", "Track", "Normal"],
+  },
+  {
+    id: "pasm",
+    label: "PASM",
+    legend: "PASM",
+    x: 88,
+    y: -52,
+    values: ["Sport", "Firm", "Soft"],
+  },
+  {
+    id: "ptv",
+    label: "PTV",
+    legend: "PTV",
+    x: 62,
+    y: -87,
+    values: ["0", "+1", "+2", "−2", "−1"],
+  },
+  {
+    id: "esc",
+    label: "ESC",
+    legend: "ESC",
+    x: -62,
+    y: -87,
+    values: ["On", "Dynamic", "Off"],
+  },
+];
+function steeringSwitches(wheel) {
+  const settings = {};
+  const faces = {};
+  const trim = batch(wheel);
+  const rubber = new T.MeshStandardMaterial({
+    color: 0x131418,
+    metalness: 0.16,
+    roughness: 0.48,
+  });
+  const edge = new T.MeshStandardMaterial({
+    color: 0x52545b,
+    metalness: 0.72,
+    roughness: 0.33,
+  });
+  for (const item of switches) {
+    const { x, y, id } = item;
+    const cx = x / 1000,
+      cy = y / 1000;
+    const dial = new T.Mesh(new T.CircleGeometry(0.0121, 64));
+    dial.rotation.y = Math.PI;
+    dial.position.set(cx, cy, -0.0025);
+    dial.userData.control = id;
+    wheel.add(dial);
+    faces[id] = { dial, ctx: surface(dial, 256, 256) };
+    trim.cyl(rubber, [cx, cy, 0.0006], 0.012, 0.006, 48, [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 36; i++) {
+      const a = i * 10 * deg;
+      trim.box(
+        edge,
+        [cx + 0.0121 * Math.cos(a), cy + 0.0121 * Math.sin(a), -0.0002],
+        [0.00045, 0.00055, 0.0038],
+        0,
+        [0, 0, a],
+      );
+    }
+    set(item, 0);
+  }
+  trim.finish();
+  function set({ id, values, legend }, index) {
+    const { dial, ctx } = faces[id];
+    const value = (settings[id] = values[index]);
+    const face = ctx.createLinearGradient(0, 0, 0, 256);
+    face.addColorStop(0, "#30323a");
+    face.addColorStop(0.65, "#0c0d11");
+    face.addColorStop(1, "#191b20");
+    line(ctx, 0, 0, 256, 256, face);
+    for (let j = 0; j < values.length; j++) {
+      const start = -114 + (j * 228) / values.length;
+      arc(
+        ctx,
+        128,
+        128,
+        108,
+        start + 4,
+        start + 228 / values.length - 4,
+        10,
+        j === index ? red : "#676975",
+      );
+    }
+    text(ctx, legend, 128, 94, 29, gray, 700);
+    text(ctx, value, 128, 145, value.length > 5 ? 32 : 42);
+    line(ctx, 119, 207, 18, 4, white);
+    dial.material.map.needsUpdate = true;
+  }
+  return {
+    settings,
+    advance(item) {
+      const i = item.values.indexOf(settings[item.id]);
+      set(item, (i + 1) % item.values.length);
+    },
+  };
+}
+
 export function dashboard({ root, meshes, parts }) {
-  tachometer(root, meshes);
+  const setMode = tachometer(root, meshes);
+  const controls = steeringSwitches(parts.steering);
+  setMode(controls.settings.drive);
   instruments(meshes[162]);
   wheelDetails(parts.steering, meshes);
   const screen = meshes[159];
@@ -330,13 +445,21 @@ export function dashboard({ root, meshes, parts }) {
       chassis !== lastPage ||
       (chassis ? lastAngle !== angle : lastRPM !== rpm)
     ) {
-      display(ctx, rpm, angle, chassis);
+      display(ctx, rpm, angle, chassis, controls.settings);
       screen.material.map.needsUpdate = true;
     }
     lastRPM = rpm;
     lastAngle = angle;
     lastPage = chassis;
   }
+  update.adjust = (id) => {
+    const item = switches.find((s) => s.id === id);
+    controls.advance(item);
+    if (id === "drive") setMode(controls.settings.drive);
+    lastPage = undefined;
+    return item.label + "  ·  " + controls.settings[id];
+  };
+  update.settings = controls.settings;
   update();
   return update;
 }

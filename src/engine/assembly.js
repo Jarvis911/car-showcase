@@ -33,12 +33,24 @@ export function assembly() {
   fixed.finish();
   shell.finish();
   let angle = 0;
-  function animate(dt) {
-    angle += dt * 3.2;
+  function seek(radians) {
+    angle = radians;
     drive(angle);
     crank(angle);
     cams(angle);
   }
-  animate(0);
-  return { group, cover, core, base, butterfly, animate };
+  const animate = (dt) => seek(angle + dt * 3.2);
+  seek(0);
+  return {
+    group,
+    cover,
+    core,
+    base,
+    butterfly,
+    animate,
+    seek,
+    get angle() {
+      return angle;
+    },
+  };
 }

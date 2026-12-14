@@ -45,9 +45,11 @@ main {
     radial-gradient(ellipse at 50% 60%, #43454d88, transparent 75%),
     linear-gradient(#111216, #212226 42%, #383940 55%, #28292b 70%, #101114);
 }
-.dark .brand,
+.dark .brand {
+  filter: invert(1);
+}
 .dark h1 img {
-  filter: invert(1) hue-rotate(180deg);
+  filter: url("#night-signature");
 }
 #viewport,
 #markers {
@@ -819,5 +821,98 @@ body:not(.ready) #viewport {
     font-size: clamp(10px, 3vw, 14px);
     padding: 0 0.62em;
     white-space: nowrap;
+  }
+}
+
+#actions:has(button:nth-child(5)) {
+  gap: 0;
+}
+#actions:has(button:nth-child(5)) button {
+  white-space: nowrap;
+  padding: 0 1em;
+}
+@media (max-width: 1050px) {
+  #actions:has(button:nth-child(5)) button {
+    font-size: clamp(10px, 2.95vw, 13px);
+    padding: 0 0.6em;
+  }
+}
+@media (max-width: 360px) {
+  #actions:has(button:nth-child(5)) button {
+    padding: 0 0.42em;
+  }
+}
+
+#timing {
+  position: absolute;
+  bottom: calc(clamp(32px, 5.45vh, 84px) + var(--button) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(366px, 94vw);
+  padding: 9px 16px 6px;
+  border-radius: 20px;
+  background: var(--float);
+  backdrop-filter: blur(16px);
+  font-size: 13px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+#timing div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#angle {
+  text-align: right;
+  min-width: 3em;
+}
+#cylinders {
+  flex: 1;
+  margin: 0 9px;
+}
+#cylinders button,
+#firePin {
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+}
+#cylinders button:hover {
+  background: var(--edge);
+}
+#cylinders button[aria-pressed="true"],
+#firePin {
+  background: var(--red);
+  color: white;
+}
+#firePin {
+  pointer-events: none;
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  box-shadow: 0 0 0 4px #d5001c44;
+  font-size: 14px;
+  font-weight: 650;
+}
+#crank {
+  display: block;
+  width: 100%;
+  margin: 1px 0 0;
+  height: 23px;
+  accent-color: var(--red);
+  cursor: ew-resize;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #timing {
+    bottom: calc(max(4.5vh, 24px) + 10vh + var(--button) + 18px);
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #timing {
+    bottom: calc(5vh + var(--button) + 10px);
+    padding-block: 3px;
   }
 }

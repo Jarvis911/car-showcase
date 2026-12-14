@@ -95,8 +95,37 @@ try {
   await click("Rev");
   await render();
   await click("Cockpit");
+  await click("Controls");
+  await render();
+  // Touch the actual drive-mode switch on the rim, then operate the others via the toolbar.
+  await page.mouse.click(746, 335);
+  assert.equal(
+    await page.locator("[data-control=drive]").getAttribute("title"),
+    "Track",
+  );
+  for (const [name, value] of [
+    ["PASM", "Firm"],
+    ["PTV", "+1"],
+    ["ESC", "Dynamic"],
+  ]) {
+    await click(name);
+    assert.equal(
+      await page
+        .locator("#actions")
+        .getByText(name, { exact: true })
+        .getAttribute("title"),
+      value,
+    );
+  }
+  await click("Cockpit");
   await click("Passenger seat");
   await click("Screen");
+  await click("Chrono");
+  await click("Start");
+  await click("Lap");
+  assert.match(await page.locator("#message").textContent(), /Lap/);
+  await click("Pause");
+  await click("Reset timer");
   await click("Cockpit");
   await page
     .getByRole("button", { name: "Driver seat", exact: true })
@@ -114,7 +143,16 @@ try {
   await render();
   assert.notEqual(await image(), cutaway);
   await click("Stop engine");
+  await click("Timing");
+  await click("Cylinder 3");
+  await render();
+  assert.equal(await page.locator("#angle").textContent(), "480°");
+  assert.equal(await page.locator("#firePin").textContent(), "3");
+  await page.locator("#crank").press("ArrowRight");
+  await render();
+  assert.equal(await page.locator("#angle").textContent(), "481°");
   await click("Covers");
+  assert(await page.locator("#timing").isHidden());
   await click("Rear deck");
   await click("Run fans");
   await click("Stop fans");

@@ -1,7 +1,7 @@
 import * as T from "three";
 
 // Continuous studio cyclorama, overhead strip lights and flagged walls.
-export function studio(renderer, scene) {
+function environment(renderer, dark) {
   const w = 1024,
     h = 512,
     data = new Uint16Array(w * h * 4);
@@ -33,9 +33,17 @@ export function studio(renderer, scene) {
         if (Math.abs(y - 0.28) < 0.05 && Math.cos(t * 4 + 0.4) > 0.1) l += 2.4;
       }
       const o = 4 * (j * w + i);
-      data[o] = half(l * 0.99);
-      data[o + 1] = half(l);
-      data[o + 2] = half(l * 1.027);
+      // Long softboxes reflect down the shoulder line. A narrow opposite
+      // kicker picks out the wing edges and the polished faces of the wheels.
+      const cool =
+        soft(y - 0.39, 0.067) * soft(z + 0.3, 0.78) * Math.max(0, -x);
+      const warm = soft(y - 0.28, 0.13) * soft(x - 0.48, 0.42) * Math.max(0, z);
+      if (dark) l *= 0.34 + 0.42 * Math.max(0, y);
+      const edge = cool * (dark ? 5.4 : 1.2),
+        rim = warm * (dark ? 4.3 : 1.1);
+      data[o] = half(l * 0.99 + edge * 0.66 + rim);
+      data[o + 1] = half(l + edge * 0.81 + rim * 0.86);
+      data[o + 2] = half(l * 1.027 + edge + rim * 0.72);
       data[o + 3] = half(1);
     }
   }
@@ -43,16 +51,22 @@ export function studio(renderer, scene) {
   map.mapping = T.EquirectangularReflectionMapping;
   map.needsUpdate = true;
   const pm = new T.PMREMGenerator(renderer);
-  scene.environment = pm.fromEquirectangular(map).texture;
+  const env = pm.fromEquirectangular(map).texture;
   pm.dispose();
   map.dispose();
+  return env;
+}
+export function studio(renderer, scene) {
+  const maps = new Map();
   const sky = new T.HemisphereLight(0xffffff, 0xc6cfdd, 0.52);
   scene.add(sky);
   const key = new T.DirectionalLight(0xfffaff, 1.12);
   key.position.set(-4, 6, -4);
   scene.add(key);
   return (dark) => {
-    scene.environmentIntensity = dark ? 0.52 : 1;
+    if (!maps.has(dark)) maps.set(dark, environment(renderer, dark));
+    scene.environment = maps.get(dark);
+    scene.environmentIntensity = dark ? 0.76 : 0.96;
     sky.intensity = dark ? 0.28 : 0.52;
     key.intensity = dark ? 0.62 : 1.12;
   };
@@ -90,4 +104,23 @@ export function shadow(parent, w, h, power, shape = 2) {
   mesh.position.y = 0.001;
   parent.add(mesh);
   return mesh;
+}
+
+// Reuse the soft falloff of the contact shadow with additive colour.
+export function lightSpill(root, side, front) {
+  const patch = shadow(
+    root,
+    front ? 2.1 : 1.58,
+    front ? 4.55 : 1.55,
+    front ? 0.39 : 0.19,
+  );
+  patch.position.set(side * (front ? 0.78 : 0.62), 0.003, front ? 3.52 : -2.37);
+  const pixels = patch.material.map.image.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = 255;
+  }
+  patch.material.color.set(front ? 0xc7e0ff : 0xff1827);
+  patch.material.blending = T.AdditiveBlending;
+  patch.renderOrder = -1;
+  return patch;
 }

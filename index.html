@@ -15,6 +15,13 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <filter id="night-signature" color-interpolation-filters="sRGB">
+        <feColorMatrix
+          values="0 0 0 0 1   -1 0 0 0 1   -0.83 0 0 0 1   0 0 0 1 0"
+        />
+      </filter>
+    </svg>
     <main id="studio" aria-label="Interactive 3D car viewer">
       <img id="poster" src="/studio.webp" alt="" fetchpriority="high" />
       <canvas
@@ -58,6 +65,23 @@
           <i data-lucide="arrow-left"></i>Back to car
         </button>
         <h2 id="partname"></h2>
+      </section>
+      <div id="firePin" hidden></div>
+      <section id="timing" aria-label="Engine timing" hidden>
+        <div>
+          <label for="crank">Firing order</label>
+          <div id="cylinders"></div>
+          <output for="crank" id="angle"></output>
+        </div>
+        <input
+          id="crank"
+          type="range"
+          min="0"
+          max="720"
+          step="1"
+          value="0"
+          aria-label="Crank angle in degrees"
+        />
       </section>
       <footer>
         <section class="paint">
