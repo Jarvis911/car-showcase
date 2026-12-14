@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolution } from "../src/drive/resolution.js";
+import { resolution } from "../src/resolution.js";
 import {
   newRun,
   advance,
@@ -167,7 +167,7 @@ console.log(
 );
 
 const quality = resolution();
-const scale = () => quality.ratio(1280, 800, 1);
+const scale = () => quality.ratio(1280, 800, 1.32);
 for (let i = 0; i < 360; i++) quality.sample(1 / 30);
 assert.equal(scale(), 1.32);
 quality.sample(0.95);
@@ -177,6 +177,13 @@ for (let i = 0; i < 160; i++) quality.sample(1 / 12);
 assert.ok(scale() >= 0.55 && scale() < 1);
 for (let i = 0; i < 720; i++) quality.sample(1 / 60);
 assert.equal(scale(), 1.32);
-assert.ok(quality.ratio(390, 844, 3) <= 1.85);
+assert.ok(quality.ratio(390, 844, 1.85) === 1.85);
 assert.ok(quality.ratio(3840, 2160, 2) < 1);
-console.log("Adaptive rendering passed at 12, 30 and 60 Hz.");
+const overloaded = resolution();
+overloaded.sample(0.14);
+assert.equal(overloaded.ratio(980, 670, 1.4), 1.4);
+overloaded.sample(0.14);
+assert.ok(overloaded.ratio(980, 670, 1.4) < 0.8);
+console.log(
+  "Adaptive rendering passed through sustained stalls and at 12, 30 and 60 Hz.",
+);

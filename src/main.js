@@ -30,6 +30,7 @@ import {
   Cable,
   Settings2,
 } from "lucide";
+import { resolution } from "./resolution";
 import { createDrive } from "./drive/drive";
 import { studio } from "./studio";
 import { switches } from "./cockpit";
@@ -855,12 +856,19 @@ function layoutPins() {
 }
 const ease = (t) => t * t * (3 - 2 * t);
 let drive;
+const motionQuality = resolution();
+let consecutive = false;
 function draw(now) {
   frame = 0;
   if (drive?.active) {
+    consecutive = false;
     if (drive.render(now)) request();
     return;
   }
+  // Sample only consecutive animation frames. Time spent inspecting a
+  // stationary part says nothing about the cost of drawing it.
+  if (consecutive && !document.hidden)
+    motionQuality.sample((now - last) / 1000);
   const dt = Math.min(0.075, (now - last) / 1000);
   last = now;
   if (flight) {
@@ -895,16 +903,23 @@ function draw(now) {
   camera.updateProjectionMatrix();
   camera.position.setFromSphericalCoords(d, Math.PI / 2 - b, a).add(target);
   camera.lookAt(target);
-  const moving =
-    flight || moves.size || spinning || fan || running || rev || drag?.moved;
-  const ratio = moving ? Math.min(quality, 1350 / innerWidth) : quality;
+  consecutive = !!(flight || moves.size || spinning || fan || running || rev);
+  // The final resting frame and the photo export always use full quality.
+  const ratio =
+    consecutive || drag?.moved
+      ? motionQuality.ratio(
+          innerWidth,
+          innerHeight,
+          Math.min(quality, 1350 / innerWidth),
+        )
+      : quality;
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   renderer.render(scene, camera);
   if (mode === "timing") showTiming();
   layoutPins();
   if (!document.body.classList.contains("ready"))
     document.body.classList.add("ready");
-  if (flight || moves.size || spinning || fan || running || rev) request();
+  if (consecutive) request();
   else if (focused === "cockpit" && model.timer.running) {
     clearTimeout(timerFrame);
     timerFrame = setTimeout(request, mode === "chrono" ? 33 : 125);
@@ -1140,6 +1155,7 @@ canvas.onpointerup = (e) => {
 canvas.onpointercancel = (e) => {
   pointers.delete(e.pointerId);
   drag = null;
+  request();
 };
 document.addEventListener("keydown", (e) => {
   if (!model || drive?.active || $("drawer").open) return;

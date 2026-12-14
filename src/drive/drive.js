@@ -1,4 +1,4 @@
-import { resolution } from "./resolution";
+import { resolution } from "../resolution";
 import { motor } from "./sound";
 import { coachwork } from "./coachwork";
 import { rearView } from "./mirror";
@@ -389,7 +389,11 @@ export function createDrive({
     }
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    const ratio = quality.ratio(innerWidth, innerHeight, devicePixelRatio);
+    const ratio = quality.ratio(
+      innerWidth,
+      innerHeight,
+      T.MathUtils.clamp(devicePixelRatio, 1.32, 1.85),
+    );
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (cockpit && aspect > 1.09) {
       mirror.render(view, (reverse) => {

@@ -7,11 +7,20 @@ export function resolution() {
   let budget = baseline;
   let elapsed = 0,
     frames = 0,
+    stalled = 0,
     headroom = 0;
   function sample(interval) {
     // Ignore time spent switching tabs and limit the weight of a single
     // slow shader compilation. Respond early to persistently slow frames.
     if (!(interval > 0)) return;
+    stalled = interval > 0.1 ? stalled + 1 : 0;
+    if (stalled >= 2) {
+      // A backed-up GPU can block the next interaction. Don't wait for
+      // an entire sample window when even two frames took over 200 ms.
+      budget = floor;
+      elapsed = frames = headroom = stalled = 0;
+      return;
+    }
     elapsed += Math.min(interval, 0.125);
     frames++;
     const mean = elapsed / frames;
@@ -29,9 +38,8 @@ export function resolution() {
     } else headroom = 0;
     elapsed = frames = 0;
   }
-  function ratio(width, height, dpr) {
-    const native = Math.min(1.85, Math.max(1.32, dpr));
-    return Math.min(native, Math.sqrt(budget / (width * height)));
+  function ratio(width, height, desired) {
+    return Math.min(desired, Math.sqrt(budget / (width * height)));
   }
   return { sample, ratio };
 }
