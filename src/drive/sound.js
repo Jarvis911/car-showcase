@@ -1,6 +1,40 @@
-// Procedural flat-six. The two banks each fire three times per two crank
-// revolutions. The exhaust pulses interleave, with a small timing difference
-// between banks and a separately filtered intake under throttle.
+// Two interleaved pulse trains model the four-stroke firing rate. They
+// represent banks for the flat-six and V12s, and paired exhaust groups
+// for the straight-six. The profiles are synthesized artistic impressions.
+const profiles = {
+  porsche: {
+    cylinders: 6,
+    cutoff: 2370,
+    intake: 1170,
+    resonance: 283,
+    bass: 0.24,
+    spread: 0.31,
+  },
+  centenario: {
+    cylinders: 12,
+    cutoff: 3250,
+    intake: 1450,
+    resonance: 395,
+    bass: 0.3,
+    spread: 0.36,
+  },
+  laferrari: {
+    cylinders: 12,
+    cutoff: 3950,
+    intake: 1980,
+    resonance: 532,
+    bass: 0.19,
+    spread: 0.28,
+  },
+  supra: {
+    cylinders: 6,
+    cutoff: 1790,
+    intake: 960,
+    resonance: 212,
+    bass: 0.35,
+    spread: 0.16,
+  },
+};
 export function motor(ctx = new AudioContext()) {
   const master = ctx.createGain(),
     limit = ctx.createDynamicsCompressor();
@@ -59,14 +93,21 @@ export function motor(ctx = new AudioContext()) {
     const pan = stereo(0.31 * s, cabin);
     osc.connect(pan);
     osc.start();
-    return osc;
+    return { osc, pan, side: s };
   });
   const low = ctx.createOscillator();
-  low.connect(volume(0.24, exhaust));
+  const bass = volume(0.24, exhaust);
+  low.connect(bass);
   low.start();
   const breathing = volume(0.3, master);
   const intake = filter("bandpass", 320, 0.88, breathing);
   hiss(intake);
+  // The Supra's turbo rises under load and trails the engine speed
+  // briefly on an upshift or when lifting off the throttle.
+  const turbo = ctx.createOscillator(),
+    spool = volume(0, master);
+  turbo.connect(spool);
+  turbo.start();
   const wind = volume(0, master);
   hiss(filter("lowpass", 1100, 0.44, wind));
   const rumble = volume(0, master);
@@ -89,7 +130,7 @@ export function motor(ctx = new AudioContext()) {
     pulse.connect(filter("lowpass", 680, 1.36, envelope));
     pulse.start(t, 0, 0.142);
   }
-  function update(state, gas, playing, cockpit = false) {
+  function update(state, gas, playing, cockpit = false, car = "porsche") {
     const { speed, rpm, cars, x, gear } = state;
     const t = ctx.currentTime;
     if (!playing) {
@@ -110,11 +151,22 @@ export function motor(ctx = new AudioContext()) {
     if (wasPlaying && gear > lastGear) shift(t);
     wasPlaying = true;
     lastGear = gear;
-    for (const osc of banks) set(osc.frequency, (rpm / 40) * idle, 0.031);
+    const profile = profiles[car];
+    for (const { osc, pan, side } of banks) {
+      set(osc.frequency, ((rpm * profile.cylinders) / 240) * idle, 0.031);
+      set(pan.pan, side * profile.spread);
+    }
+    set(cabin.frequency, profile.resonance);
     set(low.frequency, rpm / 60, 0.036);
-    set(exhaust.frequency, 360 + rev * (throttle ? 2370 : 1070));
+    set(bass.gain, profile.bass);
+    set(
+      exhaust.frequency,
+      360 + rev * (throttle ? profile.cutoff : profile.cutoff * 0.45),
+    );
     set(engine.gain, throttle ? 0.66 + 0.14 * rev : 0.31, 0.028);
-    set(intake.frequency, 250 + rev * 1170);
+    set(intake.frequency, 250 + rev * profile.intake);
+    set(turbo.frequency, 600 + rev * 1770, throttle ? 0.28 : 0.49);
+    set(spool.gain, car === "supra" && throttle ? 0.034 * rev ** 2 : 0, 0.17);
     set(breathing.gain, (throttle ? 0.55 : 0.16) * (0.51 + rev * 0.57));
     set(wind.gain, pace ** 1.34 * (cockpit ? 0.41 : 0.81), 0.16);
     set(rumble.gain, Math.sqrt(pace) * 0.48);

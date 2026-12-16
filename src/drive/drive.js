@@ -1,12 +1,10 @@
 import { resolution } from "../resolution";
 import { motor } from "./sound";
-import { coachwork } from "./coachwork";
-import { rearView } from "./mirror";
+import { createStage } from "../tour/stage";
+import { createFilm } from "../tour/film";
 import { hud } from "./hud";
 import * as T from "three";
-import { lens as optics } from "./lens";
-import { lightCity } from "./lighting";
-import { city } from "./city";
+import { routes, vehicleList } from "../tour/palettes";
 import { makeTraffic } from "./traffic";
 import { advance, newRun, sampleRun } from "./run";
 
@@ -31,41 +29,48 @@ export function createDrive({
   iconButton,
   leave,
 }) {
-  const camera = new T.PerspectiveCamera(48, 1, 0.04, 570);
-  const world = new T.Scene();
-  const { update: animateCity, panes } = city(world);
-  const finish = coachwork(model, world, panes);
+  const stage = createStage(renderer, scene, model);
+  const { camera, world, player } = stage;
   const interpolated = newRun();
-  const { update: traffic, map } = makeTraffic(world, interpolated.cars.length);
-  const light = lightCity(renderer, world);
-  const cameraFX = optics(renderer);
+  const trafficGroup = new T.Group();
+  world.add(trafficGroup);
+  const {
+    update: traffic,
+    map,
+    tintTraffic,
+  } = makeTraffic(trafficGroup, interpolated.cars.length);
+  const film = createFilm({ stage, request, iconButton, leave, renderer });
+  let filming = false,
+    loading = false,
+    route,
+    car,
+    version = 0;
   const minimalMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const display = hud();
   const canvas = renderer.domElement;
   const studioLabel = canvas.getAttribute("aria-label");
-  const player = new T.Group();
-  player.rotation.y = Math.PI;
-  world.add(player);
-  const mirror = rearView(renderer, world, model, player);
-  const { root, parts, materials } = model;
+  const { parts } = model;
   const tail = new T.SpriteMaterial({
     map,
     color: 0xff0022,
     depthWrite: false,
     blending: T.AdditiveBlending,
   });
+  const guides = new T.Group();
+  player.add(guides);
   for (const side of [-1, 1]) {
     const lens = new T.Sprite(tail);
     lens.position.set(0.61 * side, 0.767, -2.13);
     lens.scale.set(0.73, 0.23, 1);
-    player.add(lens);
+    guides.add(lens);
   }
-  // Both cameras are fixed to this car. Skip the brakes and internal detail
-  // obscured by the body, and restore each object's original visibility on exit.
+  // Manual cameras skip hidden brake hardware and internal detail. Restore
+  // visibility before switching to any Film shot or returning to the studio.
   const culled = new Set();
   function trim() {
     for (const object of culled) object.visible = true;
     culled.clear();
+    if (car !== "porsche") return;
     function hide(object) {
       if (object?.visible) {
         culled.add(object);
@@ -129,8 +134,7 @@ export function createDrive({
     last,
     state,
     paused,
-    started,
-    shadows;
+    started;
   const quality = resolution();
   let high = 0,
     best = 0;
@@ -172,7 +176,7 @@ export function createDrive({
   }
   function restart() {
     resetInput();
-    if (cockpit) mirror.release();
+
     paused = started = false;
     state = newRun();
     last = 0;
@@ -184,7 +188,7 @@ export function createDrive({
     request();
   }
   function pause() {
-    if (!active || paused) return;
+    if (!active || paused || filming || loading) return;
     paused = true;
     clearTimeout(idleTimer);
     resetInput();
@@ -209,19 +213,24 @@ export function createDrive({
   }
   function switchCamera() {
     cockpit = !cockpit;
-    if (!cockpit) mirror.release();
+    stage.cabin(cockpit && car === "porsche");
     trim();
     $("cam").setAttribute(
       "aria-label",
-      cockpit ? "Chase camera (C)" : "Cockpit camera (C)",
+      cockpit
+        ? "Chase camera (C)"
+        : car === "porsche"
+          ? "Cockpit camera (C)"
+          : "Hood camera (C)",
     );
     $("cam").dataset.tip = $("cam").getAttribute("aria-label");
-    model.meshes[262].material.opacity = cockpit ? 0.09 : 0.88;
+
     request();
   }
   $("race").tabIndex = -1;
   $("garage").onclick = $("quit").onclick = leave;
   $("cam").onclick = switchCamera;
+  $("film-race").onclick = () => (location.hash = "film/" + route + "/" + car);
   $("wide").hidden = !document.fullscreenEnabled;
   $("wide").onclick = () => $("full").click();
   function fullscreenIcon() {
@@ -248,7 +257,7 @@ export function createDrive({
       sound ? "volume-2" : "volume-x",
       sound ? "Mute engine" : "Turn on engine sound",
     );
-    engine.update(state, false, sound && !paused, cockpit);
+    engine.update(state, false, sound && !paused, cockpit, car);
   };
   document.querySelectorAll(".pedals button").forEach((btn) => {
     btn.onpointerdown = (e) => {
@@ -270,7 +279,8 @@ export function createDrive({
         };
   });
   addEventListener("keydown", (e) => {
-    if (!active || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!active || filming || loading || e.altKey || e.ctrlKey || e.metaKey)
+      return;
     if (
       e.code === "Space" &&
       e.target.tagName === "BUTTON" &&
@@ -302,13 +312,15 @@ export function createDrive({
   });
   addEventListener("keyup", (e) => {
     keys.delete(e.code);
-    if (active && bindings[e.code] === "brake") request();
+    if (active && !filming && !loading && bindings[e.code] === "brake")
+      request();
   });
   addEventListener("blur", () => {
     if (started) pause();
     else resetInput();
   });
   document.addEventListener("visibilitychange", () => {
+    if (!active || filming || loading) return;
     if (document.hidden && started) pause();
     if (document.hidden) engine?.update(state, false, false);
     if (active && !document.hidden && !paused) {
@@ -318,6 +330,8 @@ export function createDrive({
   });
   const wheels = ["frontL", "frontR", "rearL", "rearR"];
   function render(now) {
+    if (loading) return false;
+    if (filming) return film.render(now);
     clearTimeout(idleTimer);
     const interval = last ? (now - last) / 1000 : 0;
     const dt = T.MathUtils.clamp(interval, 0, 0.15);
@@ -334,37 +348,23 @@ export function createDrive({
       state.time += dt;
     }
     const view = sampleRun(state, interpolated);
-    const { x, vx, distance, speed, rpm, gear } = view;
+    const { x, vx, distance, speed } = view;
     const aspect = innerWidth / innerHeight;
     const reduced = minimalMotion.matches;
     const pace = reduced ? 0 : speed / 296;
     const lens = Math.max(0.395, 0.321 / aspect) * (1 + 0.115 * pace);
     const pitch = cockpit ? 0.134 : Math.atan(lens * 0.112);
-    const frame = animateCity(distance, view.time);
+    const yaw = -vx / (29 + speed * 0.24);
+    view.yaw = yaw;
+    const frame = stage.place(view, input.brake, cockpit);
     const curve = frame.offset;
     traffic(view, curve);
-    const yaw = -vx / (29 + speed * 0.24);
-    player.position.x = x;
-    player.rotation.y = Math.PI + yaw;
-    root.rotation.z = -vx * 0.0022;
-    root.rotation.x = input.brake && speed > 0 ? 0.014 : 0;
-    parts.steering.rotation.z = vx * 0.126;
-    for (const w of wheels) {
-      parts["rim" + w].rotation.x = parts["tyre" + w].rotation.x =
-        distance / 0.354;
-    }
     tail.opacity = cockpit ? 0 : input.brake ? 0.71 : 0.29;
-    for (const id of [72, 73])
-      materials[id].emissiveIntensity = input.brake ? 8.7 : 2.63;
-    light(distance, frame);
-    finish.update(view, cockpit, input.brake);
-    if (cockpit) {
-      model.dashboard(
-        Math.round(rpm / 50) * 50,
-        false,
-        Math.round(speed),
-        gear,
-      );
+    if (cockpit && car !== "porsche") {
+      camera.position.set(x, 1.18, -0.94);
+      camera.rotation.set(-0.148, yaw * 0.52, 0, "YXZ");
+      camera.fov = aspect < 0.92 ? 85 : 68;
+    } else if (cockpit) {
       camera.position
         .set(0.3438, 1.032, -0.025)
         .applyQuaternion(player.quaternion);
@@ -394,15 +394,16 @@ export function createDrive({
       innerHeight,
       T.MathUtils.clamp(devicePixelRatio, 1.32, 1.85),
     );
-    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    if (cockpit && aspect > 1.09) {
-      mirror.render(view, (reverse) => {
-        animateCity(distance, view.time, reverse);
-        traffic(view, curve, reverse);
-      });
-    }
-    cameraFX.render(world, camera, view, cockpit, reduced);
-    display.update(view, curve, high, cockpit);
+    if (
+      renderer.getPixelRatio() !== ratio ||
+      canvas.width !== Math.floor(innerWidth * ratio) ||
+      canvas.height !== Math.floor(innerHeight * ratio)
+    )
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+    stage.develop(view, input.brake, cockpit, reduced, false, (reverse) =>
+      traffic(view, curve, reverse),
+    );
+    display.update(view, curve, high, cockpit, routes[route]);
     if (!document.body.classList.contains("ready")) {
       document.body.classList.add("ready");
       $("race").focus({ preventScroll: true });
@@ -412,6 +413,7 @@ export function createDrive({
       input.gas && !input.brake,
       sound && !paused && !document.hidden,
       cockpit,
+      car,
     );
     if (state.crashed && !paused) pause();
     if (!speed && !input.gas && !paused) {
@@ -424,49 +426,105 @@ export function createDrive({
       idleTimer = setTimeout(request, 60);
     return started && !paused;
   }
-  return {
-    get active() {
-      return active;
-    },
-    render,
-    enter() {
-      active = true;
-
-      shadows = scene.children.filter((o) => o.isMesh);
-      player.add(root, ...shadows);
-      finish.enter();
-      model.lights(true);
-      trim();
-      canvas.setAttribute(
-        "aria-label",
-        "Miami drive. Hold W or Up to accelerate, steer with the arrow keys and press P to pause.",
-      );
-      document.body.classList.add("driving");
-      $("race").hidden = false;
-      restart();
-    },
-    leave() {
-      clearTimeout(idleTimer);
-      active = false;
-      started = false;
+  function stopMode() {
+    clearTimeout(idleTimer);
+    if (filming) film.close();
+    else if (!loading && state) {
       save();
       resetInput();
       engine?.update(state, false, false);
       if (cockpit) switchCamera();
-      $("race").hidden = true;
-      canvas.setAttribute("aria-label", studioLabel);
-      document.body.classList.remove("driving");
       for (const object of culled) object.visible = true;
       culled.clear();
-      scene.add(root, ...shadows);
-      finish.leave();
-      cameraFX.release();
-      root.rotation.set(0, 0, 0);
-      parts.steering.rotation.z = 0;
-      for (const w of wheels)
-        parts["rim" + w].rotation.x = parts["tyre" + w].rotation.x = 0;
-      for (const id of [72, 73]) materials[id].emissiveIntensity = 1;
-      model.dashboard(900);
+    }
+    started = false;
+    $("race").hidden = true;
+    document.body.classList.remove("driving", "filming");
+  }
+  async function enter(id, vehicle, isFilm) {
+    const generation = ++version;
+    if (active) stopMode();
+    active = loading = true;
+    route = id;
+    car = vehicle;
+    filming = isFilm;
+    const label = routes[id].label;
+    const banner = $("location-loading");
+    document.body.classList.add("tour-loading");
+    banner.hidden = false;
+    banner.dataset.route = id;
+    $("location-title").textContent = label;
+    $("location-note").textContent = "Loading " + routes[id].subtitle;
+    $("location-retry").hidden = true;
+    $("location-exit").onclick = leave;
+    $("location-retry").onclick = () => enter(id, vehicle, isFilm);
+    try {
+      if (!(await stage.load(id, vehicle, !isFilm)) || generation !== version)
+        return;
+      tintTraffic(routes[id]);
+      trafficGroup.visible = !isFilm;
+      guides.visible = !isFilm && car === "porsche";
+      if (filming) film.open(id, vehicle);
+      else {
+        trim();
+        const name = "Drive in " + label;
+        canvas.setAttribute(
+          "aria-label",
+          name +
+            ". Hold W or Up to accelerate, steer with the arrow keys and press P to pause.",
+        );
+        $("race").setAttribute("aria-label", name);
+        $("cam").dataset.tip =
+          car === "porsche" ? "Cockpit camera (C)" : "Hood camera (C)";
+        $("cam").setAttribute("aria-label", $("cam").dataset.tip);
+        document.body.classList.add("driving");
+        $("race").hidden = false;
+        restart();
+      }
+      // Leave the route artwork visible until the first complete frame.
+      const now = await new Promise(requestAnimationFrame);
+      if (generation !== version) return;
+      loading = false;
+      render(now);
+      document.body.classList.add("ready");
+      document.body.classList.remove("tour-loading", "linked-tour");
+      banner.hidden = true;
+      if (isFilm) $("film-ui").focus({ preventScroll: true });
+      else $("race").focus({ preventScroll: true });
+      request();
+    } catch (err) {
+      if (generation !== version) return;
+      if (!loading) stopMode();
+      loading = true;
+      console.error(err);
+      $("location-note").textContent =
+        "Couldn’t load " +
+        label +
+        " or the " +
+        vehicleList[vehicle].model +
+        ". Check your connection.";
+      $("location-retry").hidden = false;
+      $("location-retry").focus({ preventScroll: true });
+    }
+  }
+  return {
+    get active() {
+      return active;
+    },
+    get lastFile() {
+      return film.lastFile;
+    },
+    render,
+    enter,
+    leave() {
+      version++;
+      active = false;
+      stopMode();
+      stage.release();
+      loading = false;
+      $("location-loading").hidden = true;
+      document.body.classList.remove("tour-loading", "linked-tour");
+      canvas.setAttribute("aria-label", studioLabel);
     },
   };
 }

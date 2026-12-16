@@ -1,25 +1,3 @@
-/* Use a capture of the starting grid on a cold link to #drive. The
-   studio keeps its original lightweight poster on all other routes. */
-body:not(.ready) #studio:has(#drive:target) {
-  color: white;
-  background:
-    linear-gradient(#1c103559, #0b072315 42%, #0c091f24 70%, #0c091fc7),
-    #201937 url("/miami.webp") center 70% / cover no-repeat;
-}
-body:not(.ready) #studio:has(#drive:target) > :not(#loading) {
-  visibility: hidden;
-}
-body:not(.ready) #studio:has(#drive:target) #loading {
-  color: white;
-  bottom: max(5dvh, env(safe-area-inset-bottom));
-  font-size: clamp(12px, 1.05vw, 18px);
-  font-weight: 660;
-  text-shadow: 0 2px 6px #000b;
-}
-body.failed #studio:has(#drive:target) #loading {
-  background: #100b22c9;
-  width: min(410px, 90vw);
-}
 .ready.driving #studio > :not(#viewport, #race) {
   display: none;
 }

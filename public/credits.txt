@@ -1,4 +1,8 @@
-Porsche 911 GT3 RS — Interactive Studio
+GT3 RS Studio • Film & Drive
+
+3D models and posting credits
+
+For a posted video, please credit the relevant artists below. Include the model title and link, artist, CC BY 4.0 link and an indication that the model was adapted. The Film export panel can copy a caption for the selected model.
 
 The 3D asset is adapted from “Porsche GT3 RS” by Black Snow (BlackSnow02).
 https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d
@@ -11,7 +15,36 @@ https://github.com/CodingSelim/porsche-911-gt3-rs-3d/blob/HEAD/porsche_gt3_rs.gl
 Its embedded license and artist credits are preserved in rs.glb.
 Changes include adjusted proportions, vertex shading, mesh compression, materials, decals, additional mechanisms, rigging, animation and rendering. The poster is a render of the adapted model.
 
-This independent visualization uses Porsche and 911 GT3 RS names and marks for identification. No endorsement is implied. The mechanical details are artistic reconstructions.
+“Lamborghini Centenario LP-770 Interior SDC” by SDC PERFORMANCE™️
+https://sketchfab.com/3d-models/lamborghini-centenario-lp-770-interior-sdc-d679af35b5694301a185c7454a700c73
+https://sketchfab.com/3Duae
+Mirror https://github.com/HeppyAndriawan/Lamborghini/blob/HEAD/public/asset/lamborghini_centenario_lp-770_interior_sdc.glb
+
+“2014 Ferrari LaFerrari” by Ddiaz Design
+https://sketchfab.com/3d-models/2014-ferrari-laferrari-8b46fa49718647de846387ef4c1e95b3
+https://sketchfab.com/ddiaz-design
+Mirror https://github.com/Meettomb/LaFerrari-3D-Animated-Website/blob/HEAD/public/model/2014_ferrari_laferrari.glb
+
+“Toyota Supra mk4” by Black Snow
+https://sketchfab.com/3d-models/toyota-supra-mk4-8bebdee25b774067929bb33e648533ac
+https://sketchfab.com/BlackSnow02
+Mirror https://github.com/notsunny951-star/Toyota-Supra-MK4-3D/blob/HEAD/toyota_supra_mk4.glb
+
+All four source models are licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+Changes to the three touring models include scale and orientation, mesh organization and compression, baked occlusion, custom materials, lighting, wheel rigging, animation and rendering. The Supra also has an illustrative vehicle plate. Route thumbnails and loading screens are renders of these adapted models.
+
+The four streets are imagined settings. The distant panoramas, blossom texture and fictional billboard artwork were AI-generated for this project. Roads, near scenery, vehicles, weather and camera work are rendered in 3D. “Afterglow” is an original synthesized instrumental for Film mode. The 30-second World Tour version adds original synthesized engine, gear shift and passing sounds.
+
+Road textures adapted from Clean Asphalt by Dimitrios Savva, Poly Haven (CC0).
+https://polyhaven.com/a/clean_asphalt
+
+The signage uses subsets of Noto Serif CJK (Japanese and Simplified Chinese). The SIL Open Font License is included at the end of this file and in tour/OFL.txt.
+Mediabunny 1.66.8 is distributed under the Mozilla Public License 2.0.
+https://www.mozilla.org/MPL/2.0/
+Source https://github.com/Vanilagy/mediabunny/tree/v1.66.8
+
+This independent visualization uses car names and marks for identification. No endorsement is implied. The mechanical details are artistic reconstructions.
 
 Meshoptimizer decoder
 Copyright (C) 2016-2024, by Arseny Kapoulkine (arseny.kapoulkine@gmail.com)
@@ -167,6 +200,99 @@ This license becomes null and void if any of the above conditions are
 not met.
 
 DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Noto Serif CJK © 2017-2024 Adobe (http://www.adobe.com/).
+Subset for road signage. Source https://github.com/notofonts/noto-cjk
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font
+creation efforts of academic and linguistic communities, and to provide
+a free and open framework in which fonts may be shared and improved in
+partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply to
+any document created using the fonts or their derivatives.
+
+DEFINITIONS
+
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components
+as distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to,
+deleting, or substituting -- in part or in whole -- any of the
+components of the Original Version, by changing formats or by porting
+the Font Software to a new environment.
+
+"Author" refers to any designer, engineer, programmer, technical writer
+or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components, in
+Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the
+corresponding Copyright Holder. This restriction only applies to the
+primary font name as presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole, must
+be distributed entirely under this license, and must not be distributed
+under any other license. The requirement for fonts to remain under this
+license does not apply to any document created using the Font Software.
+
+TERMINATION
+
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT

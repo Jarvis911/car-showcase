@@ -8,7 +8,28 @@
     />
     <meta name="theme-color" content="#eeeef0" />
     <link rel="preload" href="/rs.glb" as="fetch" crossorigin />
-    <title>911 GT3 RS — Interactive Studio</title>
+    <title>911 GT3 RS — Interactive Studio &amp; Film Tours</title>
+    <meta
+      name="description"
+      content="Explore the Porsche 911 GT3 RS, drive through four original 3D locations, and film cinematic vertical clips with four cars."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="911 GT3 RS · World Tour" />
+    <meta
+      property="og:description"
+      content="Film four cars from sunset in Miami to cherry blossom season at Mount Fuji. Direct the camera and export a vertical Reel."
+    />
+    <meta
+      property="og:image"
+      content="https://gt3-rs-studio.vercel.app/miami.webp"
+    />
+    <meta property="og:image:width" content="1640" />
+    <meta property="og:image:height" content="872" />
+    <meta
+      property="og:image:alt"
+      content="The silver GT3 RS on a wet Miami boulevard at sunset."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23d5001c' d='M11 6H37L31 17H19L15 24H30L24 34H0Z'/%3E%3C/svg%3E"
@@ -54,6 +75,9 @@
           </button>
           <button class="pill" id="drive" disabled aria-label="Drive">
             <i data-lucide="flag"></i><span>Drive</span>
+          </button>
+          <button class="pill" id="film" disabled aria-label="Film studio">
+            <i data-lucide="clapperboard"></i><span>Film</span>
           </button>
           <button class="pill solid" id="explore" aria-label="Explore parts">
             <i data-lucide="layers"></i><span>Explore parts</span>
@@ -162,6 +186,14 @@
               <i data-lucide="arrow-left"></i><span>Studio</span>
             </button>
             <button
+              id="film-race"
+              class="circle"
+              aria-label="Film studio and routes"
+              data-tip="Film studio and routes"
+            >
+              <i data-lucide="clapperboard"></i>
+            </button>
+            <button
               id="audio"
               class="circle"
               aria-label="Turn on engine sound"
@@ -254,7 +286,277 @@
           </div>
         </div>
       </section>
+      <section id="film-ui" aria-label="Film studio" tabindex="-1" hidden>
+        <div id="film-hud">
+          <div class="film-top">
+            <button
+              id="film-back"
+              class="film-pill"
+              aria-label="Back to studio"
+            >
+              <i data-lucide="arrow-left"></i><span>Studio</span>
+            </button>
+            <button
+              id="film-location"
+              aria-label="Choose location"
+              aria-haspopup="dialog"
+            >
+              <span><b id="film-city"></b><small id="film-place"></small></span>
+              <i data-lucide="chevron-down"></i>
+            </button>
+            <div class="film-group">
+              <button
+                id="film-drive"
+                class="film-pill"
+                aria-label="Drive this car"
+              >
+                <i data-lucide="flag"></i><span>Drive</span>
+              </button>
+              <button
+                id="film-export"
+                class="film-pill primary"
+                aria-haspopup="dialog"
+              >
+                <i data-lucide="download"></i>Export
+              </button>
+            </div>
+          </div>
+          <div class="film-bottom">
+            <div class="film-choices">
+              <div class="film-group">
+                <button
+                  id="film-car"
+                  class="film-pill"
+                  aria-label="Choose car"
+                  aria-haspopup="dialog"
+                >
+                  <span class="car-dot"></span><b></b
+                  ><i data-lucide="chevron-down"></i>
+                </button>
+                <button
+                  id="film-lens"
+                  class="film-pill"
+                  aria-label="Choose camera"
+                  aria-haspopup="dialog"
+                >
+                  <i data-lucide="video"></i><b></b
+                  ><i data-lucide="chevron-down"></i>
+                </button>
+              </div>
+              <div class="film-group film-actions">
+                <button
+                  id="film-audio"
+                  class="film-icon"
+                  aria-label="Turn on music"
+                  title="Music (M)"
+                >
+                  <i data-lucide="volume-x"></i>
+                </button>
+                <button
+                  id="film-crop"
+                  class="film-pill"
+                  aria-pressed="false"
+                  aria-label="Preview 9 by 16"
+                  title="Vertical framing (F)"
+                >
+                  <i data-lucide="smartphone"></i>9:16
+                </button>
+                <button
+                  id="film-clean"
+                  class="film-icon"
+                  aria-label="Hide controls"
+                  title="Hide controls (H)"
+                >
+                  <i data-lucide="eye-off"></i>
+                </button>
+              </div>
+            </div>
+            <div class="film-time">
+              <button
+                id="film-play"
+                class="film-icon"
+                aria-label="Pause film"
+                title="Play or pause (Space)"
+              >
+                <i data-lucide="pause"></i>
+              </button>
+              <time id="film-stamp">0:00</time>
+              <div class="film-seek">
+                <div class="film-track">
+                  <div id="film-scale"></div>
+                  <div id="film-cuts"></div>
+                </div>
+                <input
+                  id="film-time"
+                  type="range"
+                  min="0"
+                  max="15"
+                  step="0.01"
+                  value="0"
+                  aria-label="Film position"
+                />
+              </div>
+              <time>0:15</time>
+            </div>
+          </div>
+        </div>
+        <button id="film-reveal" aria-label="Show controls" hidden></button>
+      </section>
     </main>
+    <section id="location-loading" hidden aria-live="polite">
+      <div class="location-info">
+        <h2 id="location-title"></h2>
+        <p id="location-note"></p>
+        <div class="loading-stripe"></div>
+        <button class="film-pill" id="location-retry" hidden>Retry</button>
+        <button class="film-pill" id="location-exit">
+          <i data-lucide="arrow-left"></i> Studio
+        </button>
+      </div>
+    </section>
+    <dialog
+      id="graphics-loss"
+      class="film-dialog"
+      aria-labelledby="graphics-heading"
+    >
+      <h2 id="graphics-heading">3D rendering stopped</h2>
+      <p>
+        The browser reset its graphics connection. Reload to restore the scene.
+        If this happened during export, try 720p at 30 fps.
+      </p>
+      <a class="film-pill" id="graphics-file" download hidden
+        >Save last render</a
+      >
+      <button id="graphics-reload" class="film-pill primary">Reload</button>
+    </dialog>
+    <dialog
+      id="film-select"
+      class="film-dialog"
+      aria-labelledby="select-heading"
+    >
+      <div class="dialog-top">
+        <h2 id="select-heading"></h2>
+        <button class="film-icon" aria-label="Close" data-dismiss>
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="film-options"></div>
+    </dialog>
+    <dialog
+      id="export-sheet"
+      class="film-dialog"
+      aria-labelledby="export-heading"
+    >
+      <div class="dialog-top">
+        <h2 id="export-heading">Export Reel</h2>
+        <button class="film-icon" aria-label="Close export" data-dismiss>
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="export-summary"></div>
+      <div id="export-settings">
+        <label
+          >Resolution
+          <select id="export-size">
+            <option value="1080">1080 × 1920</option>
+            <option value="720">720 × 1280</option>
+          </select>
+        </label>
+        <label
+          >Frame rate
+          <select id="export-fps">
+            <option value="30">30 fps</option>
+            <option value="60">60 fps</option>
+          </select>
+        </label>
+        <label
+          >Duration
+          <select id="export-duration">
+            <option value="full">Full film · 15 s</option>
+            <option value="shot">Current shot</option>
+            <option value="custom">Custom range</option>
+            <option value="tour">World Tour · 30 s</option>
+          </select>
+        </label>
+        <div id="world-places" hidden>
+          <span data-route="miami">Miami</span>
+          <span data-route="cyberpunk">Cyberpunk</span>
+          <span data-route="china">China</span>
+          <span data-route="japan">Japan</span>
+        </div>
+        <div id="export-trim" hidden>
+          <label
+            >Start (s)<input
+              id="trim-start"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              max="14.9"
+              step="0.01"
+              required
+          /></label>
+          <label
+            >End (s)<input
+              id="trim-end"
+              type="number"
+              inputmode="decimal"
+              min="0.1"
+              max="15"
+              step="0.01"
+              required
+          /></label>
+        </div>
+        <label
+          >Soundtrack
+          <select id="export-sound">
+            <option value="music">Afterglow · Phonk</option>
+            <option value="silent">Silent</option>
+          </select>
+        </label>
+        <p id="export-format" role="status"></p>
+        <button class="film-pill primary" id="export-start" disabled>
+          Render video
+        </button>
+        <button class="film-pill" id="export-still">
+          <i data-lucide="camera"></i>Save current frame
+        </button>
+        <button id="export-last" class="film-pill" hidden>
+          <i data-lucide="play"></i>View last render
+        </button>
+      </div>
+      <div id="export-progress" hidden>
+        <progress id="frame-count" value="0" max="450"></progress>
+        <p id="export-percent" role="status">Preparing frames…</p>
+        <p>Keep this tab open until the file is ready.</p>
+        <button id="export-stop" class="film-pill">Cancel render</button>
+      </div>
+      <div id="export-result" hidden>
+        <div id="export-preview"></div>
+        <div>
+          <p id="export-name"></p>
+          <a class="film-pill primary" id="export-download" download
+            ><i data-lucide="download"></i>Save video</a
+          >
+          <button class="film-pill" id="export-share" hidden>
+            <i data-lucide="share"></i>Share video
+          </button>
+          <button class="film-pill" id="export-again">Back to settings</button>
+        </div>
+      </div>
+      <p id="export-message" role="alert" hidden></p>
+      <p class="credit-line">
+        Include the
+        <a href="/credits.txt" target="_blank" rel="noopener">model credit</a>
+        when posting.
+        <button id="copy-credit">Copy credit</button>
+      </p>
+      <textarea
+        id="credit-text"
+        aria-label="Caption credit"
+        readonly
+        hidden
+      ></textarea>
+    </dialog>
     <dialog id="drawer" aria-labelledby="drawer-title">
       <div class="drawer-head">
         <h2 id="drawer-title"></h2>

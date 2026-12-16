@@ -1,8 +1,26 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { strict as assert } from "node:assert";
 const read = (path) => readFileSync("dist" + path, "utf8");
 const inline = (path, mime) =>
   "data:" + mime + ";base64," + readFileSync("dist" + path).toString("base64");
+const mime = {
+  woff: "font/woff",
+  webp: "image/webp",
+  jpg: "image/jpeg",
+  m4a: "audio/mp4",
+  glb: "model/gltf-binary",
+};
+function inlineTour(source) {
+  return source.replace(
+    /\/tour\/[\w-]+\.(webp|woff|m4a|glb|jpg)/g,
+    (path, type) => inline(path, mime[type]),
+  );
+}
+assert.equal(
+  readdirSync("dist/assets").filter((p) => p.endsWith(".js")).length,
+  1,
+  "Build with npm run offline for a single JavaScript bundle",
+);
 // The standalone build uses an embedded model and must never request a server.
 let html = read("/index.html").replace(
   /<link\b[^>]*href="\/rs\.glb"[^>]*>/g,
@@ -20,7 +38,7 @@ html = html.replace(
 html = html.replace(
   /<script type="module" src="([^"]+)"><\/script>/,
   (_, src) => {
-    const js = read(src).replace("/rs.glb", () =>
+    const js = inlineTour(read(src)).replace("/rs.glb", () =>
       inline("/rs.glb", "model/gltf-binary"),
     );
     assert.ok(js.includes("data:model/gltf-binary"));
@@ -38,14 +56,19 @@ html = html.replace(
       /url\((\/assets\/.+?\.woff2)\)/g,
       (_, font) => "url(" + inline(font, "font/woff2") + ")",
     );
-    const bundled = css.replace("/miami.webp", () =>
-      inline("/miami.webp", "image/webp"),
-    );
+    const bundled = inlineTour(css);
     assert.ok(bundled.includes("data:image/webp"));
     return "<style>" + bundled + "</style>";
   },
 );
 html = html
+  .replace(
+    'href="/credits.txt"',
+    () =>
+      'download="Model-credits.txt" href="' +
+      inline("/credits.txt", "text/plain;charset=utf-8") +
+      '"',
+  )
   .replace("/studio.webp", () => inline("/studio.webp", "image/webp"))
   .replace("/signature.svg", () => inline("/signature.svg", "image/svg+xml"));
 assert.ok(!/src="\//.test(html));

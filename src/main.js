@@ -2,6 +2,14 @@ import * as T from "three";
 import {
   createIcons,
   Flag,
+  Clapperboard,
+  Download,
+  ChevronDown,
+  Play,
+  EyeOff,
+  Smartphone,
+  Video,
+  Share,
   VolumeX,
   Volume2,
   Moon,
@@ -30,6 +38,7 @@ import {
   Cable,
   Settings2,
 } from "lucide";
+import { routeIds, routes, cars } from "./tour/palettes";
 import { resolution } from "./resolution";
 import { createDrive } from "./drive/drive";
 import { studio } from "./studio";
@@ -43,6 +52,14 @@ const icons = () =>
   createIcons({
     icons: {
       Flag,
+      Clapperboard,
+      Download,
+      ChevronDown,
+      Play,
+      EyeOff,
+      Smartphone,
+      Video,
+      Share,
       VolumeX,
       Volume2,
       Moon,
@@ -412,8 +429,9 @@ function closeup(id, step) {
       ];
   }
 }
+let graphicsLost = false;
 function request() {
-  if (!frame && model) frame = requestAnimationFrame(draw);
+  if (!graphicsLost && !frame && model) frame = requestAnimationFrame(draw);
 }
 function fly(to, instant = false) {
   if (!model) return;
@@ -860,6 +878,7 @@ const motionQuality = resolution();
 let consecutive = false;
 function draw(now) {
   frame = 0;
+  if (graphicsLost) return;
   if (drive?.active) {
     consecutive = false;
     if (drive.render(now)) request();
@@ -934,8 +953,11 @@ function resize() {
     2300 / innerWidth,
     Math.sqrt(4500000 / innerWidth / innerHeight),
   );
-  renderer.setPixelRatio(quality);
-  renderer.setSize(innerWidth, innerHeight, false);
+  if (drive?.active) {
+    request();
+    return;
+  }
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, quality);
   if (model) {
     if (focused) {
       previous = preset(view);
@@ -1023,6 +1045,7 @@ function zoom(k, x, y) {
   request();
 }
 canvas.onwheel = (e) => {
+  if (drive?.active) return;
   e.preventDefault();
   zoom(Math.exp(clamp(e.deltaY * 0.0011, -0.35, 0.35)), e.clientX, e.clientY);
 };
@@ -1049,7 +1072,7 @@ function wheelAngle(x, y) {
   );
 }
 canvas.onpointerdown = (e) => {
-  if (!model) return;
+  if (drive?.active || !model) return;
   interrupt();
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1196,8 +1219,13 @@ $("photo").onclick = () => {
   link.click();
 };
 icons();
-function driveOn() {
-  if (!model || drive?.active) return;
+function driveOn(id, vehicle, film) {
+  if (!model) return;
+  if (drive?.active) {
+    drive.enter(id, vehicle, film);
+    return;
+  }
+  if ($("drawer").open) $("drawer").close();
   toggleMenu(false);
   spin(false);
   if (focused) exit();
@@ -1219,7 +1247,7 @@ function driveOn() {
     request,
     iconButton,
     leave: () => {
-      if (location.hash === "#drive") {
+      if (/^#(drive|film)(\/|$)/.test(location.hash)) {
         // A pathname alone cannot resolve against about:blank or some
         // standalone file URLs. Only remove the fragment from the full URL.
         const studio = new URL(location.href);
@@ -1233,23 +1261,28 @@ function driveOn() {
       driveOff();
     },
   });
-  drive.enter();
+  drive.enter(id, vehicle, film);
 }
 function driveOff() {
   if (!drive?.active) return;
+  const lastFilm = document.body.classList.contains("filming");
   drive.leave();
   model.lights(lit);
-  renderer.setPixelRatio(quality);
-  $("drive").focus({ preventScroll: true });
+  resize();
+  $(lastFilm ? "film" : "drive").focus({ preventScroll: true });
   request();
 }
-$("drive").onclick = () => {
-  if (location.hash === "#drive") driveOn();
-  else location.hash = "drive";
-};
+$("drive").onclick = () => (location.hash = "drive");
+$("film").onclick = () => (location.hash = "film/miami");
 function openLinkedPart() {
-  if (location.hash === "#drive") {
-    driveOn();
+  if (graphicsLost) return;
+  const [mode, id, vehicle] = location.hash.slice(1).split("/");
+  if (mode === "drive" || mode === "film") {
+    driveOn(
+      routeIds.includes(id) ? id : "miami",
+      cars.includes(vehicle) ? vehicle : "porsche",
+      mode === "film",
+    );
     return;
   }
   driveOff();
@@ -1257,9 +1290,34 @@ function openLinkedPart() {
     inspect(location.hash.slice(1));
   else if (!location.hash && focused) exit();
 }
+// Environment maps, the street reflection atlas and the current video
+// frames all depend on this context. Abort the take on a GPU reset so
+// a backgrounded phone cannot silently save a sequence of black frames.
+function onGraphicsLoss(event) {
+  event.preventDefault();
+  graphicsLost = true;
+  const dialog = $("graphics-loss");
+  if (drive?.active) drive.leave();
+  const file = drive?.lastFile;
+  if (file) {
+    const link = $("graphics-file");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.hidden = false;
+  }
+  dialog.oncancel = (e) => e.preventDefault();
+  $("graphics-reload").onclick = () => location.reload();
+  dialog.showModal();
+}
 async function start() {
-  if (location.hash === "#drive")
-    $("loading").querySelector("span").textContent = "Loading Miami";
+  const [mode, id] = location.hash.slice(1).split("/");
+  if (mode === "drive" || mode === "film") {
+    const key = routeIds.includes(id) ? id : "miami";
+    $("loading").querySelector("span").textContent =
+      "Loading " + routes[key].label;
+    document.body.classList.add("linked-tour");
+    document.body.dataset.route = key;
+  }
   renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -1267,6 +1325,7 @@ async function start() {
     preserveDrawingBuffer: true,
     powerPreference: "high-performance",
   });
+  canvas.addEventListener("webglcontextlost", onGraphicsLoss, { once: true });
   renderer.toneMapping = T.NeutralToneMapping;
   resize();
   light = studio(renderer, scene);
@@ -1275,8 +1334,9 @@ async function start() {
     $("loading").querySelector("progress").value =
       (85 * e.loaded) / (e.total || 6550000);
   });
+  if (graphicsLost) return;
   parts = model.parts;
-  $("drive").disabled = false;
+  $("drive").disabled = $("film").disabled = false;
   $("loading").querySelector("progress").value = 100;
 
   makePins();

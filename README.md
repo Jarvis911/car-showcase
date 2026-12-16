@@ -1,45 +1,58 @@
-# 911 GT3 RS Interactive Studio
+# 911 GT3 RS Studio · World Tour
 
-An independent browser-based 3D study of the 2023 Porsche 911 GT3 RS. The silver body, black graphics, center-lock wheels and rear three-quarter view take their cues from the supplied photo.
+[Open the studio](https://gt3-rs-studio.vercel.app/) · [Start filming in Miami](https://gt3-rs-studio.vercel.app/#film/miami) · [Drive](https://gt3-rs-studio.vercel.app/#drive)
 
-[Open the live studio](https://gt3-rs-studio.vercel.app/)
+Inspect a silver 2023 Porsche 911 GT3 RS, take a car out on the road, or direct a short 3D film. Four 576-metre loops are designed for portrait video. All four cars work in every setting. The GT3 RS has additional interactive mechanisms and an instrumented cockpit.
 
-![Rear three-quarter view of the GT3 RS in the studio](public/studio.webp)
+![Silver 911 GT3 RS on a palm-lined boulevard in Miami at sunset](public/miami.webp)
 
-## Run locally
+## Film a Reel
 
-Use Node.js 22.12+ or Node.js 24. Run `npm ci`, then `npm run dev`. The local site listens on port 3000. The app needs WebGL 2.
+1. Open **Film**. Choose a location at the top and a car at the bottom. These links open the featured pairings.
+2. Choose **Director’s cut** for a five-shot loop, or hold one camera for the full 15 seconds. Choose **9:16** to see the exact composition of the export. The preview follows the screen until you enable this option.
+3. Select **Export**. Keep the full film, isolate the current shot in Director’s cut, enter a custom time range, or select **World Tour · 30 s** to combine all four featured pairings in 16 shots. Choose the built-in music or silent footage for editing.
+4. Select **Render video** and keep the tab open. Review the result, save it or share it on supported devices, then use **Copy credit** or **Copy credits** for the post. **View last render** reopens the last completed file in this tab, even after a cancelled render. Save it before reloading or closing the page.
 
-- `npm run build` creates a static site in `dist/`. Serve this directory at the site root.
-- `npm run preview` serves the production build on port 3000.
-- `npm run offline` builds a portable, self-contained `911-GT3-RS.html` with all geometry, scripts, textures and fonts embedded. Open it in a modern browser.
-- `npm test` exercises the running site in Chromium. Set `CHROMIUM` to a local executable or install Playwright Chromium. The default URL is http://localhost:3000/.
+| Location | Featured car | On camera |
+| --- | --- | --- |
+| [Miami · Ocean Drive](https://gt3-rs-studio.vercel.app/#film/miami/porsche) | Porsche 911 GT3 RS | Orange light through palms, pastel hotels, a turning observation wheel, marina and moving train |
+| [Cyberpunk · Neon Harbor](https://gt3-rs-studio.vercel.app/#film/cyberpunk/centenario) | Lamborghini Centenario | Rain, reflected signs, airborne taxis, a swimming holographic whale and a light tunnel |
+| [China · Li River](https://gt3-rs-studio.vercel.app/#film/china/laferrari) | Ferrari LaFerrari | Moonlit karst hills, floating lanterns, pagodas, junks and a stone arch bridge |
+| [Japan · Fuji Five Lakes](https://gt3-rs-studio.vercel.app/#film/japan/supra) | Toyota Supra Mk IV | Morning light on Fuji, lakeside torii, a passing train and drifting cherry petals |
+
+These are imagined roads. Each route has its own bends, architecture, light and atmosphere. Vehicles, road surfaces, roadside scenery, weather and camera moves are rendered in 3D. Distant scenery uses illustrated panoramic backdrops. The GT3 RS carries its studio paint into both modes. The other three cars have fixed finishes.
+
+**Cameras** include Chase, Tracking, Front, Crane, Wheel cam and the Porsche cockpit. The wheel shot deliberately crops into the car. Scrub the timeline to compose a photo and choose **Save current frame** for a portrait PNG. The interface is excluded from every saved frame.
+
+| Film control | Keyboard |
+| --- | --- |
+| Play or pause | Space |
+| Step 1/30 second | Left / right |
+| Step one second | Shift + left / right |
+| Toggle vertical preview | F |
+| Hide or reveal controls | H, or tap the clean preview to reveal |
+| Toggle music | M |
+| Close a panel or leave Film | Escape |
+
+Video is rendered locally at 1080 × 1920 or 720 × 1280, at 30 or 60 fps. Export uses explicit frame timestamps, so a slow preview does not drop output frames. WebCodecs availability depends on the device, browser, security context and codecs. HTTPS or localhost is recommended. The encoder prefers H.264 MP4 with AAC, then WebM where supported. A browser without an encoder can still save PNGs. Try 720p at 30 fps on devices with less memory. The World Tour mix adds original engine sounds to the 96 BPM instrumental. The single-location score is instrumental only. Playback begins paused when the browser requests reduced motion.
 
 ## Drive
 
-[Drive the GT3 RS through Miami at sunset](https://gt3-rs-studio.vercel.app/#drive) or select **Drive** in the studio to bring your paint color onto the expressway.
-
-![The silver GT3 RS approaching the elevated train in Brickell](public/miami.webp)
-
-The fictional five-lane circuit runs through Brickell, past the sailboats on Biscayne Bay and into Downtown. Watch the lower-left map for traffic. In the lower-right dial, the red block shows the current gear. The car shifts automatically.
+Use the flag in Film to drive that combination with traffic, or open **Drive** in the studio to begin in Miami. The clapperboard in Drive returns to Film. Links use `#film/<location>/<car>` or `#drive/<location>/<car>`, for example [a Supra in China](https://gt3-rs-studio.vercel.app/#drive/china/supra).
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Accelerate | Hold **W** or **↑** | Hold **Gas** |
 | Steer | **A/D** or **←/→** | Left and right arrows |
 | Brake | **S**, **↓** or **Space** | Hold **Brake** |
-| Switch between chase and cockpit | **C** | Camera |
+| Switch camera | **C** | Camera |
 | Pause or resume | **P** | Pause, then **Resume** |
 | Start over | **R** | Pause, then **Restart** |
 | Return to the studio | **Esc** | Back arrow |
 
-Tap to move one lane or hold to cross several. On touchscreens, keep a finger on **Gas** while steering with your other hand. Use the speaker for synthesized flat-six sound, gear changes, wind and passing traffic. In the cockpit, the gauges follow your speed and engine revs. On wide displays the rear-view mirror shows traffic behind you.
+Tap to move one lane or hold to cross several. The gearbox shifts automatically. Use the speaker for synthesized engine sounds, gear changes, wind and passing traffic. The Porsche switches to a live cockpit with a rear-view mirror on wide screens. The other three cars switch to a hood camera. Handling and traffic use arcade physics. Rendering resolution adapts to frame times.
 
-Earn one point per meter and 25 per overtake. Close passes add a speed bonus. Make another within 3.5 seconds to build a multiplier up to **5×**. A collision ends the run. Best score and distance are saved in this browser when storage is available.
-
-The route, traffic, lighting and sounds are generated locally. Handling and traffic use arcade physics. The system setting for reduced motion turns off speed blur and chase camera effects. Rendering resolution adapts to frame times.
-
-Run `node tests/drive.mjs` for a simulation replay at eight frame rates from 24 to 240 Hz, or `npm run test:drive` with the local server running for both the replay and browser tests. Use `node tests/offline.mjs` after `npm run offline` to check the standalone studio and Drive.
+Earn one point per metre and 25 per overtake. Close passes add a speed bonus. Make another within 3.5 seconds to build a multiplier up to **5×**. A collision ends the run. Best score and distance are saved in this browser when storage is available.
 
 ## Explore
 
@@ -55,7 +68,41 @@ Select **Controls** to inspect the steering wheel. Tap a dial or use its toolbar
 
 Separate any wheel and tire, examine the brakes, operate the doors and glass, adjust the rear wing, or enter the cockpit. [Open the flat-six](https://gt3-rs-studio.vercel.app/#engine) and select **Run engine** to see the intake butterfly open and the accessory drive turn. Choose **Cutaway** for a view of the crank, six pistons, four cams and 24 spring-loaded valves. Choose **Timing** in the cutaway to see the 1–6–2–4–3–5 firing order. Select a cylinder to jump to its firing point. Drag the crank slider to scrub the 720° cycle, or use the arrow keys for single degrees. The animation runs slowly for inspection. The cam profiles and timing are illustrative.
 
+## Build and test
+
+Use Node.js 22.12+ or 24 and a browser with WebGL 2. Run `npm ci` then `npm run dev`. The local site listens on port 3000.
+
+- `npm run build` creates a static site in `dist/`. Serve it at the site root. `npm run preview` serves this directory on port 3000.
+- `npm run offline` embeds the site, models, code, textures, audio, fonts and credits into `911-GT3-RS.html`. Open it locally. Run `npm run build` again before deploying, since both commands use `dist/`.
+- Install Playwright Chromium or set `CHROMIUM` to a local executable. Run `npm test`, `npm run test:drive` and `npm run test:tour` against the running site. Set `URL` to override `http://localhost:3000/`.
+- `CHECK_ALL=1 TOUR_MEDIA_DIR=/tmp/tour-check npm run test:tour` checks all 16 combinations and saves browser screenshots, a PNG and a short video where encoding is supported. `SKIP_DOWNLOADS=1` skips captures. Tests use software rendering and can take several minutes.
+- After building, `TOUR_MEDIA_DIR=/tmp/tour-video HD=1 npm run test:export` exercises a mid-render cancellation and a full 900-frame export, checks its streams and decodes every frame. This is a long test requiring FFmpeg and FFprobe. Leave off `HD=1` for 720p.
+- `npm run test:recovery` exercises a failed car download, retry, a browser without video encoding and recovery of the last saved file after a graphics reset.
+- After the offline build run `node tests/offline.mjs` and `OFFLINE=1 node tests/tour.mjs` for network-disconnected checks.
+
+## Render an editing master
+
+The optional renderer uses Playwright and the same Three.js scene with exact camera timing. It stores numbered PNGs and resumes when run again with the same settings. Use a fresh folder if you change the scene or camera. The following commands require FFmpeg, FFprobe and several gigabytes of free space. For systems without a GPU, set `SOFTWARE_GL=1`. The full render can take hours.
+
+```sh
+export FPS=60 FINAL_WIDTH=1080
+npm run capture -- miami porsche frames/miami auto 0 900 1440
+npm run capture -- miami porsche frames/miami-wheel wheel 87 76 1440
+npm run capture -- cyberpunk centenario frames/cyberpunk auto 0 900 1440
+npm run capture -- china laferrari frames/china auto 0 900 1440
+npm run capture -- japan supra frames/japan auto 0 900 1440
+npm run master -- frames finished
+```
+
+The renderer downsamples from 1440 × 2560 in RGB. The final pass encodes BT.709 H.264. The four silent clips are 15 seconds at 60 fps. The World Tour is 30 seconds at 30 fps with stereo audio. To compile a single output, append `miami`, `cyberpunk`, `china`, `japan`, `wheel` or `tour` to the last command. The editor and browser share `src/tour/world-cut.js`.
+
+To regenerate audio, install NumPy and SciPy and run `python scripts/afterglow.py` for the 15-second score. Run `python scripts/motors.py music --install` to generate the 30-second music, engine and mix stems and refresh the site's tour soundtrack. Use `SCORE_WAV=music/tour.wav npm run master -- frames finished tour` to encode directly from the stereo master.
+
+Run `npm run edit -- finished music GT3-World-Tour` after generating the films and stems to assemble an optional editing folder. It includes the four clips, the extra Miami wheel shot, the 16-cut timeline as FCPXML 1.10 and CSV, the finished Reel, credit text and separate music and effects WAVs. Keep the Media subfolder alongside the XML. Use the editor’s relink command if needed.
+
 ## Source guide
+
+`src/tour/stage.js` connects the camera, road, lighting, vehicles and shared WebGL renderer. The four location modules and `world.js` build and animate each block. `timeline.js` directs the camera, `film.js` runs the transport and `export.js` and `encoder.js` generate clean media files. `src/drive/` contains the simulation, traffic, dashboard, post-processing and audio.
 
 The Three.js scene and environment are in `src/studio.js`. The body, wheels and movable parts are in `src/car.js` and `src/mechanics.js`. The cockpit displays, stopwatch and material patterns are in `src/cockpit.js`, `src/chrono.js` and `src/finishes.js`. The animated flat-six assembly is in `src/engine.js` and `src/engine/`. The checked-in `shading.ao` stores one byte per vertex and is bundled into the viewer. After changing engine geometry, run `python scripts/bake-engine.py` with NumPy and embreex installed to recalculate the occlusion, then `node tests/engine.mjs` to check the vertex count and a full four-stroke cycle. The model and lighting assets live in `public/`.
 
@@ -63,8 +110,10 @@ Both compartments are modeled in `src/bays/`. Run `python scripts/bake-engine.py
 
 The optional [Reel production scripts](reel/README.md) use the same assemblies to create the vertical demos. They have their own dependencies and are separate from the website build.
 
-## Asset and accuracy
+## Credits and accuracy
 
-The base mesh is adapted from [Porsche GT3 RS by Black Snow](https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [credits and third-party licenses](public/credits.txt). Keep the attribution with copies.
+All four base models use Creative Commons Attribution 4.0. Credits for Black Snow, SDC PERFORMANCE and Ddiaz Design, links to the source models and the changes made to each are in [credits and third-party licenses](public/credits.txt). Keep the relevant attribution with posted images, videos and copies.
+
+The studio mesh is adapted from [Porsche GT3 RS by Black Snow](https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The visible internals are illustrative reconstructions using modeled cables, mechanical assemblies, and a separate flat-six cutaway. Dimensions, materials, wiring routes and part movement are approximate. This is an independent interactive model with no manufacturer affiliation.

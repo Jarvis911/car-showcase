@@ -1,4 +1,4 @@
-import { district, cityLength } from "./run";
+import { size } from "../tour/kit";
 import "./race.css";
 
 const $ = (id) => document.getElementById(id);
@@ -60,7 +60,7 @@ function radar() {
   fade.addColorStop(0.18, "white");
   fade.addColorStop(0.9, "white");
   fade.addColorStop(1, "transparent");
-  return (state, curve) => {
+  return (state, curve, route) => {
     const x = 96 - state.x * 1.73,
       y = 118;
     ctx.clearRect(0, 0, 192, 156);
@@ -69,13 +69,14 @@ function radar() {
     const shift = (state.distance * 0.92) % 35;
     ctx.save();
     ctx.translate(x, y);
-    // Local street grid with an open waterfront to the east.
-    const station = state.distance % cityLength;
+    // Stations along the actual waterfront and bridge sections.
+    const station = state.distance % size;
     ctx.fillStyle = "#3896ae61";
     ctx.beginPath();
     ctx.moveTo(205, -128);
     for (let d = 137; d >= -52; d -= 12) {
-      const coast = station + d > 771 && station + d < 1524;
+      const s = (station + d + size) % size;
+      const coast = route.water.includes(Math.floor(s / 48));
       ctx.lineTo(
         curve(d) * 1.42 +
           (coast ? 22 : 70) +
@@ -155,7 +156,12 @@ export function hud() {
     const el = $(id);
     if (el.textContent !== String(value)) el.textContent = value;
   }
-  function update(state, curve, high, cockpit) {
+  let districts;
+  function district(d) {
+    return districts[Math.floor((d % size) / (size / 3))];
+  }
+  function update(state, curve, high, cockpit, route) {
+    districts = route.districts;
     const {
       distance,
       passed,
@@ -184,10 +190,8 @@ export function hud() {
       $("combo").lastElementChild.style.transform =
         "scaleX(" + remaining / 3.5 + ")";
     }
-    // Introduce Brickell as the car emerges from under the train, then
-    // announce each district once. Keep this above the vanishing point.
-    const marker =
-      distance < 106 ? -1 : Math.floor(distance / (cityLength / 3));
+    // Keep the district cue above the vanishing point.
+    const marker = distance < 106 ? -1 : Math.floor(distance / (size / 3));
     if (marker !== previousMarker) {
       previousMarker = marker;
       enteredAt = marker < 0 ? -Infinity : state.time;
@@ -203,7 +207,7 @@ export function hud() {
       set("rush", "Close pass +" + format(reward));
       banner.style.opacity = Math.min(flash * 3.3, 1);
     }
-    drawMap(state, curve);
+    drawMap(state, curve, route);
   }
   function results(state, best, high) {
     set("run-district", district(state.distance));

@@ -1,6 +1,5 @@
 import * as T from "three";
 import { trafficLoop } from "./run";
-import { haze } from "./scenery";
 
 // Traffic shares a single shader. The shape, glass, trim, rims and lights are
 // all indexed in one mesh per car. Length runs from the nose (-Z) to the boot.
@@ -302,13 +301,11 @@ const bodyVertex = `
    st=uv;
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  }`;
-const bodyFragment =
-  haze +
-  `
+const bodyFragment = `
  flat varying float kind;
  varying vec3 p,n;
  varying vec2 st;
- uniform vec3 coat;uniform float spin;
+ uniform vec3 coat,air,temperature;uniform float spin;
  void main(){
    vec3 normal=normalize(n)*(gl_FrontFacing?1.:-1.);
    vec3 v=normalize(cameraPosition-p);
@@ -336,14 +333,16 @@ const bodyFragment =
      float spoke=step(.69,cos(st.y*50.27+spin));
      c=vec3(.098,.112,.156)+vec3(.52)*max(spoke,max(step(st.x,.095),step(.75,st.x)));
    }
-   gl_FragColor=vec4(linearLight(mist(c,p)),1.);
+   float d=length(cameraPosition-p);
+   vec3 material=pow(max(c,vec3(0.)),vec3(2.2));
+   material*=temperature;
+   gl_FragColor=vec4(mix(air,material,exp(-d*d*.000016-.0028*d)),1.);
  }`;
 
 // One low quad handles the contact patch, cast shadow and both elongated
 // lamp reflections. It follows the car, so light always lands under its source.
-function contact(oncoming) {
+function contact() {
   return new T.ShaderMaterial({
-    uniforms: { front: { value: oncoming } },
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
@@ -355,14 +354,14 @@ function contact(oncoming) {
         gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
     fragmentShader: `
-      varying vec2 q; varying float z;uniform bool front;
+      varying vec2 q; varying float z;
       void main(){
         vec2 d=abs(q/vec2(1.1,2.44));
         float dark=.81*(1.-smoothstep(.58,1.05,max(d.x,d.y)))+.15*exp(-dot(d,d));
         float x=(abs(q.x)-.595)*2.23;
-        float y=(front?-q.y:q.y)-2.38;
+        float y=q.y-2.38;
         float spill=exp(-x*x-y*y*.69)*.65;
-        vec3 color=front?vec3(.74,.72,.79):vec3(.29,.005,.019);
+        vec3 color=vec3(.29,.005,.019);
         float a=clamp(dark+spill*.67,0.,.98)*(1.-smoothstep(49.,150.,-z));
         gl_FragColor=vec4(color*spill,a);
       }`,
@@ -388,12 +387,23 @@ export function makeTraffic(scene, count) {
   ];
   const geometry = models.map((_, i) => vehicle(i));
   const spin = { value: 0 };
+  const air = { value: new T.Color() },
+    temperature = { value: new T.Color() };
+  function tintTraffic(route) {
+    air.value.set(route.fog).multiplyScalar(0.84 - 0.35 * route.night);
+    temperature.value
+      .set(route.sun)
+      .lerp(new T.Color(0xffffff), 0.62)
+      .multiplyScalar(0.95 - 0.44 * route.night);
+  }
   const fleetMaterials = fleet.map(
     ([, color]) =>
       new T.ShaderMaterial({
         uniforms: {
           coat: { value: new T.Color(color).convertLinearToSRGB() },
           spin,
+          air,
+          temperature,
         },
         side: T.DoubleSide,
         vertexShader: bodyVertex,
@@ -401,19 +411,18 @@ export function makeTraffic(scene, count) {
       }),
   );
   const base = new T.PlaneGeometry(4.4, 10).rotateX(-Math.PI / 2);
-  const shadows = [contact(false), contact(true)];
-  function make(i, opposite) {
+  const decal = contact();
+  function make(i) {
     const idx = i % fleet.length;
     const body = new T.Mesh(geometry[fleet[idx][0]], fleetMaterials[idx]);
-    const shadow = new T.Mesh(base, shadows[opposite ? 1 : 0]);
+    const shadow = new T.Mesh(base, decal);
     shadow.renderOrder = -2;
     shadow.position.y = 0.005;
     body.add(shadow);
     scene.add(body);
     return body;
   }
-  const cars = Array.from({ length: count }, (_, i) => make(i, false));
-  const incoming = Array.from({ length: 16 }, (_, i) => make(i * 7 + 3, true));
+  const cars = Array.from({ length: count }, (_, i) => make(i));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const g = canvas.getContext("2d");
@@ -428,13 +437,11 @@ export function makeTraffic(scene, count) {
   g.fillStyle = glow;
   g.fillRect(0, 0, 64, 64);
   const map = new T.CanvasTexture(canvas);
-  function position(car, cx, gap, opposite, curve, reverse) {
+  function position(car, cx, gap, curve, reverse) {
     car.visible = reverse ? gap < 0 && gap > -154 : gap > -5.7 && gap < 255;
     if (!car.visible) return;
     car.position.set(cx + curve(gap), 0, -gap);
-    car.rotation.y =
-      (opposite ? Math.PI : 0) -
-      Math.atan(0.5 * (curve(gap + 1) - curve(gap - 1)));
+    car.rotation.y = -Math.atan(0.5 * (curve(gap + 1) - curve(gap - 1)));
     car.children[0].visible = Math.abs(gap) < 129;
   }
   function update(state, curve, reverse = false) {
@@ -446,24 +453,10 @@ export function makeTraffic(scene, count) {
         car,
         wrapped ? priorX : x,
         wrapped ? gap - trafficLoop : gap,
-        false,
-        curve,
-        reverse,
-      );
-    }
-    for (const [i, car] of incoming.entries()) {
-      const z = state.distance + state.time * (i % 2 ? 19 : 27);
-      const gap =
-        ((i * 19.4 + Math.sin(i * 12.32) * 9 + 330 - (z % 310)) % 310) - 11;
-      position(
-        car,
-        i % 2 ? -12.36 : -16.02,
-        reverse && gap > 150 ? gap - 310 : gap,
-        true,
         curve,
         reverse,
       );
     }
   }
-  return { update, map };
+  return { update, map, tintTraffic };
 }

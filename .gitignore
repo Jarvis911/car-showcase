@@ -1,5 +1,8 @@
 node_modules/
 dist/
+/frames/
+/finished/
+/GT3-World-Tour/
 911-GT3-RS.html
 *.zip
 .env
