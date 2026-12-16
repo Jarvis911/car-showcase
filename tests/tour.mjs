@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import { cars, vehicleList, routes } from "../src/tour/palettes.js";
 
 const out = process.env.TOUR_MEDIA_DIR;
 const offline = !!process.env.OFFLINE;
 const url = offline
-  ? pathToFileURL(resolve("911-GT3-RS.html")).href
+  ? "http://127.0.0.1/911-GT3-RS.html"
   : process.env.URL || "http://localhost:3000/";
 const browser = await chromium.launch({
   executablePath:
@@ -33,10 +32,23 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text().slice(0, 2000));
 });
-if (offline)
+if (offline) {
+  // Fulfil only the main document in memory. No server, disk URL or
+  // network access is needed. Every external subrequest is a failure.
+  await page.route(
+    url,
+    (request) =>
+      request.fulfill({ path: "911-GT3-RS.html", contentType: "text/html" }),
+    { times: 1 },
+  );
   page.on("request", (r) => {
-    if (/^https?:/.test(r.url())) errors.push(r.url());
+    if (
+      /^https?:/.test(r.url()) &&
+      (!r.isNavigationRequest() || r.url().split("#")[0] !== url)
+    )
+      errors.push(r.url());
   });
+}
 const q = (s) => page.locator(s);
 const snapshot = async (name) => {
   if (out)

@@ -178,7 +178,12 @@ try {
   console.log("Engine, deck, wing and lighting passed");
   await click("Dark studio");
   await click("Specs");
-  assert.match(await page.locator("dialog").textContent(), /525 PS/);
+  const specifications = page.getByRole("dialog", {
+    name: "Specifications",
+    exact: true,
+  });
+  await specifications.waitFor();
+  assert.match(await specifications.textContent(), /525 PS/);
   await click("Close");
   await click("Next view");
   await click("Previous view");

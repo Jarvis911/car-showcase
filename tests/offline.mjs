@@ -30,10 +30,13 @@ try {
     await page.getByRole("button", { name: "Back to car" }).click();
   }
   await page.click("#drive");
-  await page.waitForSelector("body.driving");
+  // Input is enabled once the first fully rendered street replaces the loader.
+  await page.waitForSelector("body.driving:not(.tour-loading)", {
+    timeout: 90000,
+  });
   await page.waitForSelector("#radar");
   await page.keyboard.press("c");
-  await page.waitForSelector("#race.inside");
+  await page.waitForSelector("#race.inside", { timeout: 90000 });
   await page.keyboard.press("Escape");
   assert.deepEqual(errors, []);
   await page.waitForSelector("#drive");
