@@ -1,0 +1,268 @@
+import * as T from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { V, group, radial, lerp } from "./forge";
+import { dragon } from "./drake";
+import { hit, mix } from "./audio";
+import { course } from "./course";
+
+import { breathFX } from "./breath";
+export async function engine(canvas, keys, update, ending) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setClearColor(0, 0);
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(40, 1, 0.05, 1000);
+  const pm = new T.PMREMGenerator(renderer),
+    room = new RoomEnvironment();
+  scene.environment = pm.fromScene(room, 0.04).texture;
+  room.dispose();
+  pm.dispose();
+  const controls = new OrbitControls(camera, canvas);
+  controls.minDistance = 0.45;
+  controls.zoomToCursor = true;
+  controls.maxDistance = 110;
+  controls.enablePan = true;
+  controls.enableDamping = true;
+  const sky = new T.HemisphereLight(0xdbe8ff, 0x9e5445, 1.15);
+  function light(c, i, p) {
+    const l = new T.DirectionalLight(c, i);
+    l.position.set(...p);
+    scene.add(l);
+    return l;
+  }
+  const sun = light(0xffd9b2, 3, [6, 9, -7]),
+    side = light(0x9bd5ff, 3, [-5, 4, 4]),
+    rim = light(0xff6930, 4, [4, 2, 6]);
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const shadowSize = innerWidth < 800 ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
+  Object.assign(sun.shadow.camera, {
+    left: -6,
+    right: 6,
+    top: 6,
+    bottom: -6,
+    near: 1,
+    far: 28,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.009;
+  sun.shadow.bias = -0.00022;
+  const glowMap = radial();
+  const embers = group(scene);
+  const dust = new T.BufferGeometry().setFromPoints(
+    Array.from({ length: 780 }, () =>
+      V(
+        Math.random() * 40 - 20,
+        Math.random() * 18 - 9,
+        Math.random() * 33 - 12,
+      ),
+    ),
+  );
+  embers.add(
+    new T.Points(
+      dust,
+      new T.PointsMaterial({
+        size: 0.113,
+        map: glowMap,
+        color: 0xff874e,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    ),
+  );
+  scene.add(sky);
+  const choices = [];
+  let trip,
+    d,
+    studio = false,
+    running = false,
+    paused = false,
+    t = 0,
+    last = 0,
+    raf = 0,
+    folded = false,
+    fire = false,
+    detail = false,
+    macro = false,
+    f = 0,
+    b = 0,
+    focus = false;
+  function eyePosition() {
+    return d.head.localToWorld(V(0.536, 0.256, -0.468));
+  }
+  function homePose() {
+    if (macro) {
+      const point = eyePosition();
+      const offset = V(1, 0.174, -0.443)
+        .normalize()
+        .multiplyScalar(Math.max(1.075, 0.98 / camera.aspect));
+      return [point, point.clone().add(offset)];
+    }
+    const aspect = camera.aspect,
+      dist = detail
+        ? Math.max(5.65, 5.5 / aspect)
+        : Math.max(19.8, (aspect < 1 ? 26.75 : 31.5) / aspect);
+    const target = detail
+      ? V(0, 1.21, -4.06)
+      : aspect < 1
+        ? V(0.23, -0.24, 0.36)
+        : V(1.18, 0.155, 1.31);
+    return [
+      target,
+      target
+        .clone()
+        .addScaledVector(
+          (detail
+            ? V(1, 0.29, -0.64)
+            : aspect < 1
+              ? V(1.12, 0.88, -1)
+              : V(0.91, 0.217, -1)
+          ).normalize(),
+          dist,
+        ),
+    ];
+  }
+  function resize() {
+    camera.aspect = innerWidth / innerHeight;
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        1.75,
+        Math.sqrt(2100000 / (innerWidth * innerHeight)),
+      ),
+    );
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.updateProjectionMatrix();
+    if (studio) {
+      const [target, pos] = homePose();
+      controls.target.copy(target);
+      camera.position.copy(pos);
+      controls.update();
+    }
+  }
+  addEventListener("resize", resize);
+  controls.addEventListener("start", () => (focus = false));
+  function frame(now) {
+    if (!running || paused) return;
+    const dt = Math.min(0.08, (now - last) / 1000);
+    last = now;
+    t += dt;
+    if (studio) {
+      if (focus) {
+        const [target, pos] = homePose();
+        const ease = 1 - Math.exp(-8 * dt);
+        camera.position.lerp(pos, ease);
+        controls.target.lerp(target, ease);
+        if (camera.position.distanceTo(pos) < 0.01) focus = false;
+      }
+      controls.update();
+      embers.position.y = Math.sin(t * 0.23) * 2;
+      embers.rotation.y = t * 0.014;
+      f = lerp(f, +folded, 1 - Math.exp(-4 * dt));
+      b = lerp(b, +fire, 1 - Math.exp(-8 * dt));
+      const lastEye = macro ? eyePosition() : null;
+      d.animate(t, f, b, false);
+      if (macro) {
+        const delta = eyePosition().sub(lastEye);
+        controls.target.add(delta);
+        camera.position.add(delta);
+      }
+      d.fx(t, b, false);
+      mix("viewer", 0, fire);
+    } else trip.frame(dt, t);
+    renderer.render(scene, camera);
+    if (!paused && running) raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    running = false;
+    cancelAnimationFrame(raf);
+    controls.enabled = false;
+  }
+  async function start(v, i) {
+    stop();
+    if (d) d.root.removeFromParent();
+    if (!choices[i]) {
+      const dr = dragon(i);
+      dr.fx = breathFX(dr, glowMap);
+      choices[i] = dr;
+    }
+    d = choices[i];
+    scene.add(d.root);
+    d.root.visible = true;
+    d.root.position.set(0, 0, 0);
+    d.root.rotation.set(0, 0, 0);
+    d.root.scale.setScalar(1);
+    studio = v === "viewer";
+    renderer.shadowMap.enabled = studio;
+    sun.castShadow = studio;
+    d.root.traverse((o) => {
+      if (o.isMesh && o.material.isMeshStandardMaterial) {
+        o.castShadow = !o.material.userData.movingWing;
+        o.receiveShadow = true;
+      }
+    });
+    embers.visible = studio;
+    embers.children[0].material.color.set(d.glow);
+    rim.color.set(studio ? [0xff6930, 0x96bdff, 0xffb145][i] : 0xff6930);
+    sun.color.set(studio && i === 1 ? 0xe4f4ff : 0xffd9b2);
+    scene.fog = null;
+    scene.background = null;
+    scene.environmentIntensity = studio ? 0.127 : 0.66;
+    sun.intensity = studio ? 2.73 : 2.45;
+    side.intensity = studio ? 4.26 : 0.75;
+    rim.intensity = studio ? 2.38 : 0.65;
+    sky.intensity = studio ? 0.35 : 1.21;
+    folded = fire = detail = macro = focus = false;
+    f = b = 0;
+    camera.fov = studio ? 40 : 62;
+    camera.rotation.order = "YXZ";
+    controls.enabled = studio;
+    if (trip) trip.hide();
+    resize();
+    if (!studio) {
+      trip ??= await course(scene, camera, keys, update, ending, glowMap);
+      trip.start(v, d);
+    }
+    t = 0;
+    last = performance.now();
+    running = true;
+    paused = false;
+    frame(last);
+  }
+  function inspect(id) {
+    if (id === "wings") return (folded = !folded);
+    if (id === "breath") {
+      if (!fire) hit(155, 32, 0.38, 1);
+      return (fire = !fire);
+    }
+    focus = true;
+    if (id === "eye") {
+      detail = false;
+      return (macro = !macro);
+    }
+    macro = false;
+    if (id === "detail") return (detail = !detail);
+    folded = fire = detail = false;
+    return false;
+  }
+  return {
+    start,
+    stop,
+    inspect,
+    pause(val) {
+      if (val === paused || !running) return;
+      paused = val;
+      controls.enabled = studio && !val;
+      if (!val) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      } else cancelAnimationFrame(raf);
+    },
+  };
+}

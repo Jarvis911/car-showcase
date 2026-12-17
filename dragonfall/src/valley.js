@@ -1,0 +1,378 @@
+import { limestone } from "./cliff";
+import * as T from "three";
+import {
+  asset,
+  tau,
+  group,
+  mesh,
+  mat,
+  lit,
+  oval,
+  box,
+  surface,
+  batch,
+} from "./forge";
+export const cliff = 228;
+export const roadX = (d) => 3.4 * (1 - Math.cos(((d - cliff) * tau) / 114));
+export const slope = (d) => 0.042 * (cliff - d);
+export const falls = [
+  [268, -9],
+  [317, -21],
+  [369, -36],
+];
+export async function valley(parent, glow) {
+  let seed = 23;
+  function rand() {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  }
+  const loader = new T.TextureLoader();
+  const [sky, stone, asphalt] = await Promise.all(
+    ["tianmen.webp", "grain.jpg", "asphalt.jpg"].map((n) =>
+      loader.loadAsync(asset(n)),
+    ),
+  );
+  for (const t of [sky, asphalt]) {
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+  }
+  for (const t of [stone, asphalt]) t.wrapS = t.wrapT = T.RepeatWrapping;
+  stone.repeat.set(1, 23);
+  asphalt.repeat.set(1, 23);
+  const rock = new T.MeshLambertMaterial({
+    color: 0x969a9e,
+    map: limestone(rand),
+    flatShading: true,
+    side: T.DoubleSide,
+  });
+  const shrub = new T.MeshLambertMaterial({
+    color: 0x25413b,
+    flatShading: true,
+  });
+  rock.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying float level;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n level=position.y;",
+      );
+    shader.fragmentShader =
+      "varying float level;\n" +
+      shader.fragmentShader.replace(
+        "#include <fog_fragment>",
+        "#include <fog_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.44,.57,.68),.95*smoothstep(55.,123.,-level));",
+      );
+  };
+  const moss = new T.MeshLambertMaterial({
+    color: 0x30473d,
+    flatShading: true,
+  });
+  const roof = mat(0x222936, 0.4, 0.5, { side: T.DoubleSide }),
+    red = mat(0x942520),
+    gold = mat(0xf3aa50, 0.58, 0.33),
+    warm = lit(0xffbe64);
+  const lantern = mat(0xec3014, 0.2, 0.5, {
+    emissive: 0xff1900,
+    emissiveIntensity: 0.68,
+  });
+  const dark = mat(0x232432),
+    pine = new T.MeshLambertMaterial({ color: 0x152f30, flatShading: true });
+  const mist = new T.SpriteMaterial({
+    color: 0xc4dedf,
+    map: glow,
+    transparent: true,
+    opacity: 0.67,
+    depthWrite: false,
+  });
+  const aura = new T.SpriteMaterial({
+    color: 0xff7733,
+    map: glow,
+    transparent: true,
+    opacity: 0.52,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  });
+  function halo(g, p, m, w, h) {
+    const a = new T.Sprite(m);
+    g.add(a);
+    a.position.set(...p);
+    a.scale.set(w, h, 1);
+  }
+  function tree(g, x, y, z, h) {
+    mesh(
+      g,
+      new T.CylinderGeometry(0.02, h * 0.038, h, 5),
+      dark,
+      [x, y + h * 0.45, z],
+      [0, 0, rand() * 0.27 - 0.135],
+    );
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.3 + x,
+        r = h * 0.128 * (1 - j / 5);
+      mesh(
+        g,
+        new T.IcosahedronGeometry(h * (0.292 - 0.032 * j), 0),
+        j % 2 ? pine : shrub,
+        [x + Math.sin(a) * r, y + h * (0.55 + j * 0.116), z + Math.cos(a) * r],
+        [0.2, j, 0.13],
+      ).scale.y = 0.61;
+    }
+  }
+  function peak(g, x, y, z, r, top = true) {
+    let corr = Array.from({ length: 28 }, () => rand() * 0.42 + 0.69);
+    corr.push(corr[0]);
+    const geo = surface(28, 25, (u, v, i, j) => {
+      const a = u * tau,
+        R =
+          r *
+          corr[i] *
+          (1.38 - v * 0.49 + Math.sin(v * 47 + i) * 0.054 + rand() * 0.061) *
+          (j === 25 ? 0.76 : 1);
+      return [
+        Math.cos(a) * R,
+        -v * 160 + Math.sin((i % 28) * 12 + j * 0.5) * r * 0.065,
+        Math.sin(a) * R,
+      ];
+    });
+    mesh(g, geo, rock, [x, y - 160, z], [Math.PI, 0, 0]);
+    mesh(g, new T.DodecahedronGeometry(1, 1), rock, [
+      x,
+      y - r * 0.41,
+      z,
+    ]).scale.set(r * 0.94, r * 0.49, r * 0.94);
+    if (top)
+      for (let j = 0; j < 19; j++) {
+        const a = j * 2.399,
+          q = r * (0.15 + rand() * 0.62);
+        mesh(
+          g,
+          new T.IcosahedronGeometry(r * (0.14 + rand() * 0.17)),
+          j % 2 ? shrub : moss,
+          [
+            x + Math.sin(a) * q,
+            y - r * 0.016 - rand() * 2,
+            z + Math.cos(a) * q,
+          ],
+          [0.25, j, 0.25],
+        ).scale.y = 0.68;
+      }
+    if (top)
+      for (let j = 0; j < 11; j++) {
+        const a = j * 2.41;
+        tree(
+          g,
+          x + Math.cos(a) * r * 0.55,
+          y,
+          z + Math.sin(a) * r * 0.55,
+          3 + rand() * 6,
+        );
+      }
+  }
+  function house(g, x, y, z, w, levels) {
+    for (let j = 0; j < levels; j++) {
+      const r = w * (1 - j * 0.105),
+        h = y + j * w * 0.69;
+      box(g, red, [x, h + w * 0.31, z], [r * 1.43, w * 0.66, r * 1.43]);
+      box(g, roof, [x, h, z], [r * 1.8, w * 0.1, r * 1.8]);
+      for (const s of [-1, 1])
+        for (let n = -2; n <= 2; n++) {
+          box(
+            g,
+            warm,
+            [x + n * r * 0.245, h + w * 0.34, z + s * 0.72 * r],
+            [r * 0.134, w * 0.28, 0.09],
+          );
+          box(
+            g,
+            warm,
+            [x + s * 0.72 * r, h + w * 0.34, z + n * r * 0.245],
+            [0.09, w * 0.28, r * 0.134],
+          );
+        }
+      const geo = surface(12, 5, (u, v) => {
+        const a = (u * 2 - 1) * 1.27,
+          rr = r * (1 - 0.89 * v);
+        return [
+          a * rr,
+          w * (0.565 + 0.59 * v * v + 0.145 * a ** 4 * (1 - v)),
+          rr * 1.27,
+        ];
+      });
+      for (let k = 0; k < 4; k++)
+        mesh(g, geo, roof, [x, h, z], [0, (k * Math.PI) / 2, 0]);
+    }
+    mesh(g, new T.ConeGeometry(w * 0.08, w * 0.96, 6), gold, [
+      x,
+      y + w * (levels * 0.69 + 0.78),
+      z,
+    ]);
+  }
+  const clusters = [];
+  for (let i = -1; i < 24; i++) {
+    const g = group(parent),
+      d = i * 85;
+    clusters.push({ g, d });
+    for (const s of [-1, 1]) {
+      const y = (d < 250 ? 8 : -32) + rand() * 81 - 42,
+        x = s * (59 + rand() * 37),
+        r = 13 + rand() * 15;
+      peak(g, x, y, -d, r);
+      if ((i + (s === 1 ? 1 : 0)) % 3 === 0)
+        house(g, x, y + 1, -d, 7, 3 + Math.floor(rand() * 3));
+      peak(g, s * (124 + rand() * 61), y + rand() * 44, -d - 40, r * 1.44);
+      peak(g, x * 0.85, y - 32, -d - 47, r * 0.62);
+      halo(g, [s * (32 + rand() * 65), -67 + rand() * 36, -d], mist, 225, 49);
+      halo(g, [s * 32, -88, -d], mist, 292, 70);
+      halo(g, [s * 52, -119, -d], mist, 380, 109);
+    }
+    if (i > 4 && i < 21) peak(g, rand() * 52 - 26, -77 - rand() * 24, -d, 24);
+    batch(g);
+  }
+  // Ridge road and gateways
+  const road = group(parent);
+  const strip = (x, w, h, m) =>
+    mesh(
+      road,
+      surface(1, 192, (u, v) => {
+        const d = -24 + v * (cliff + 24);
+        return [roadX(d) + x + (u - 0.5) * w, slope(d) + h, -d];
+      }),
+      m,
+    );
+  const roadmat = mat(0xdddddd, 0.14, 0.5, {
+    map: asphalt,
+    normalMap: stone,
+    normalScale: new T.Vector2(0.55, 0.55),
+  });
+  strip(0, 11, 0, roadmat);
+  for (const s of [-1, 1]) {
+    strip(0.101 * s, 0.091, 0.013, gold);
+    strip(4.78 * s, 0.1, 0.014, mat(0xece6c9));
+  }
+  const lamp = (g, x, y, z) => {
+    box(g, roof, [x, y + 0.57, z], [0.049, 1.08, 0.049]);
+    oval(g, lantern, [x, y, z], [0.327, 0.452, 0.327]);
+    for (const s of [-1, 1])
+      box(g, gold, [x, y + s * 0.398, z], [0.31, 0.11, 0.31]);
+    box(g, warm, [x, y - 0.583, z], [0.05, 0.27, 0.046]);
+    halo(g, [x, y, z], aura, 3, 3);
+  };
+  for (let d = -24; d <= cliff; d += 3) {
+    const x = roadX(d),
+      y = slope(d),
+      a = roadX(d + 3) - x;
+    if (d < cliff) {
+      box(
+        road,
+        dark,
+        [x + a * 0.5, y - 0.69, -d - 1.5],
+        [11.5, 0.92, 3.05],
+        [0, 0, 0],
+      );
+      if (d % 15 === 0)
+        for (const s of [-1, 1])
+          box(road, roof, [x + s * 4.72, y - 62, -d], [1.31, 123, 1.85]);
+    }
+    for (const s of [-1, 1]) {
+      const X = x + 5.32 * s;
+      box(road, dark, [X, y + 0.49, -d], [0.325, 1.17, 0.325]);
+      box(road, gold, [X, y + 1.095, -d], [0.34, 0.122, 0.34]);
+      if (d < cliff)
+        for (const dy of [0.31, 0.83])
+          box(
+            road,
+            red,
+            [X + a * 0.5, y + dy - 0.064, -d - 1.5],
+            [0.18, 0.133, Math.hypot(a, 3) + 0.08],
+            [-0.042, -Math.atan2(a, 3), 0],
+          );
+      if (d % 18 === 0) {
+        box(road, red, [X, y + 2.56, -d], [0.183, 4.36, 0.18]);
+        box(road, dark, [X - 0.38 * s, y + 4.44, -d], [1.43, 0.13, 0.18]);
+        lamp(road, X - 0.78 * s, y + 3.49, -d);
+      }
+    }
+    if (d % 12 === 0 && d < 208) {
+      peak(road, x - 16.8, y + rand() * 13, -d, 7.9);
+      tree(road, x - 6.53, y - 0.57, -d, 5 + rand() * 8);
+    }
+  }
+  for (const d of [24, 112, 215]) {
+    const x = roadX(d),
+      y = slope(d);
+    for (const s of [-1, 1]) {
+      const X = x + 4.88 * s;
+      mesh(road, new T.CylinderGeometry(0.28, 0.36, 7.9, 12), red, [
+        X,
+        y + 3.95,
+        -d,
+      ]);
+      for (const h of [0.5, 5.8, 7.2])
+        mesh(road, new T.CylinderGeometry(0.38, 0.38, 0.33, 12), gold, [
+          X,
+          y + h,
+          -d,
+        ]);
+      lamp(road, x + s * 3.62, y + 4.91, -d);
+    }
+    box(road, red, [x, y + 6.62, -d], [13, 1.05, 0.48]);
+    for (const dy of [6.12, 7.1])
+      box(road, gold, [x, y + dy, -d], [13.2, 0.099, 0.55]);
+    for (const k of [-1, 1]) {
+      mesh(
+        road,
+        surface(28, 7, (u, v) => {
+          const a = 2 * u - 1;
+          return [
+            a * (7.64 - 1.4 * v),
+            0.84 * v * v + 0.99 * a ** 6 * (1 - v),
+            k * 1.76 * (1 - v),
+          ];
+        }),
+        roof,
+        [x, y + 7.12, -d],
+      );
+    }
+    box(road, roof, [x, y + 6.73, -d + 0.33], [2.73, 1.27, 0.17]);
+    for (let j = -1; j <= 1; j++)
+      box(
+        road,
+        gold,
+        [x + j * 0.65, y + 6.72, -d + 0.45],
+        [0.39, 0.39, 0.07],
+        [0, 0, Math.PI / 4],
+      );
+  }
+  batch(road);
+  const ledges = group(parent);
+  falls.forEach(([d, y], i) => {
+    peak(ledges, 0, y - 3, -d, 15, false);
+    mesh(ledges, new T.CylinderGeometry(14, 17, 3, 13), rock, [0, y - 1.5, -d]);
+    for (let j = 0; j < 14; j++) {
+      const x = (j % 2 ? 1 : -1) * (8 + rand() * 5);
+      mesh(ledges, new T.DodecahedronGeometry(rand() * 2), rock, [
+        x,
+        y,
+        -d + rand() * 12 - 6,
+      ]);
+      if (j % 4 === 0) tree(ledges, x, y, -d + rand() * 12 - 6, 5);
+    }
+  });
+  batch(ledges);
+
+  return {
+    sky,
+    frame(d, aspect, tilt, x) {
+      road.visible = d < 260;
+      ledges.visible = d < 414;
+      for (const c of clusters) c.g.visible = c.d > d - 125 && c.d < d + 430;
+      const w = Math.min(1, aspect / 2.35),
+        h = Math.min(0.89, 2.35 / aspect);
+      sky.repeat.set(w, h);
+      sky.offset.set(
+        (1 - w) * (0.6 + x * 0.002),
+        (1 - h) * (0.69 - tilt * 0.69),
+      );
+    },
+  };
+}

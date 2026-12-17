@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090d12" />
+    <title>Dragonfall — Tianmen Mountain</title>
+    <link rel="icon" href="./crest.svg" />
+    <link rel="preload" href="./vaelor.webp" as="image" />
+  </head>
+  <body data-view="home">
+    <div id="menu">
+      <div id="art" aria-hidden="true"></div>
+      <div class="veil"></div>
+      <canvas id="motes" aria-hidden="true"></canvas>
+      <main class="intro">
+        <div class="eyebrow">
+          <i data-icon="Flame" id="element"></i><span id="kind">Fire Drake</span
+          ><span class="rule"></span>
+        </div>
+        <h1 id="name">Vaelor</h1>
+        <p id="synopsis">
+          Race off the edge of Tianmen Mountain and take flight as a
+          fire-breathing dragon.
+        </p>
+        <div class="actions">
+          <button class="primary" data-go="ride">
+            <i data-icon="Play"></i>Start Ride
+          </button>
+          <button class="secondary" data-go="viewer">
+            <i data-icon="Box"></i>3D Viewer
+          </button>
+        </div>
+      </main>
+      <footer>
+        <div class="choose">
+          <div class="small">Select dragon<span class="rule"></span></div>
+          <div id="choices" role="group" aria-label="Choose dragon"></div>
+        </div>
+        <button id="map" aria-label="Tianmen Mountain, China. Route details">
+          <span class="mapimg"></span>
+          <span
+            ><span class="small"><i data-icon="MapPin"></i>China</span
+            ><strong>Tianmen Mountain</strong></span
+          >
+          <i data-icon="ChevronRight"></i>
+        </button>
+      </footer>
+    </div>
+    <canvas id="world" aria-label="Dragonfall 3D"></canvas>
+    <header>
+      <div class="brand"><img src="./crest.svg" alt="" />Dragonfall</div>
+      <button id="back" class="tool"><i data-icon="ArrowLeft"></i>Back</button>
+      <nav>
+        <button id="help" class="tool" aria-label="Controls" title="Controls">
+          <i data-icon="Gamepad2"></i><span>Controls</span>
+        </button>
+        <span class="divider"></span>
+        <button class="tool" id="sound" aria-label="Turn sound on"></button>
+        <button
+          class="tool"
+          id="screen"
+          aria-label="Enter fullscreen"
+          title="Fullscreen"
+        >
+          <i data-icon="Maximize"></i>
+        </button>
+        <button class="tool" id="pause" title="Pause (Esc)" aria-label="Pause">
+          <i data-icon="Pause"></i>
+        </button>
+      </nav>
+    </header>
+    <section id="studio">
+      <div id="caption">
+        <small></small>
+        <h2></h2>
+      </div>
+      <div id="inspect">
+        <span class="small"
+          ><i data-icon="Move"></i>Drag to rotate · Pinch or scroll to
+          zoom</span
+        >
+        <div class="bar">
+          <button id="wings">
+            <i data-icon="Bird"></i><span>Fold wings</span>
+          </button>
+          <button id="breath">
+            <i data-icon="Flame"></i><span>Breath</span>
+          </button>
+          <button id="detail"><i data-icon="Scan"></i><span>Head</span></button>
+          <button id="eye" title="Inspect eye" aria-label="Inspect eye">
+            <i data-icon="Eye"></i><span>Eye</span>
+          </button>
+          <button id="reset" title="Reset view" aria-label="Reset view">
+            <i data-icon="RotateCcw"></i>
+          </button>
+        </div>
+      </div>
+      <button class="primary" data-go="ride">
+        <i data-icon="Play"></i>Start Ride
+      </button>
+    </section>
+    <section id="hud">
+      <div class="hudText">
+        <small id="chapter">Mountain road</small><b id="goal"></b>
+      </div>
+      <div id="meter"><div></div></div>
+      <div id="gauge"><b id="speed"></b><small> km/h</small></div>
+      <div id="prompt"></div>
+      <div id="touch">
+        <div class="cross">
+          <button data-key="ArrowLeft"><i data-icon="ChevronLeft"></i></button>
+          <button data-key="ArrowRight">
+            <i data-icon="ChevronRight"></i>
+          </button>
+          <button data-key="ArrowUp"><i data-icon="ChevronUp"></i></button>
+          <button data-key="ArrowDown"><i data-icon="ChevronDown"></i></button>
+        </div>
+        <button data-key="Space" class="blast"><i data-icon="Zap"></i></button>
+      </div>
+    </section>
+    <div id="loading" hidden>
+      <img src="./crest.svg" alt="" /><span class="small"
+        >Entering Tianmen</span
+      >
+    </div>
+    <dialog>
+      <article></article>
+      <button id="close" class="tool" aria-label="Close">
+        <i data-icon="X"></i>
+      </button>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

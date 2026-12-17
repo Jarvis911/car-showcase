@@ -1,0 +1,10 @@
+The 3D asset is adapted from “Porsche GT3 RS” by Black Snow (BlackSnow02).
+https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d
+https://sketchfab.com/BlackSnow02
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Source GLB retrieved from the public mirror
+https://github.com/CodingSelim/porsche-911-gt3-rs-3d/blob/HEAD/porsche_gt3_rs.glb
+Its embedded license and artist credits are preserved in rs.glb.
+Changes include adjusted proportions, vertex shading, mesh compression, materials, decals, additional mechanisms, rigging, animation and rendering.

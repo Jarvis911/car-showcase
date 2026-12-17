@@ -1,0 +1,22 @@
+{
+  "name": "dragonfall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5174",
+    "build": "vite build && node portable.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 5174"
+  },
+  "dependencies": {
+    "@fontsource-variable/cinzel": "^5.2.6",
+    "@fontsource-variable/inter": "^5.3.2",
+    "lucide": "^1.91.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
+    "vite": "^8.4.2"
+  }
+}
