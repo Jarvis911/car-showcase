@@ -44,6 +44,7 @@ Use Node.js 22.12+ or 24. Run `npm ci`, then `npm run dev` and visit http://loca
 
 With the development server running, set CHROME_PATH to a local Chromium executable if needed. The default is /usr/bin/chromium.
 
+- `node photo-test.mjs` tests photo mode in the viewer and on a touch viewport, including a 1080 × 1920 PNG download. Set URL to test the standalone HTML served over HTTP.
 - `node geometry.mjs` checks mesh indices, bone weights, eyelid closure, chest deformation and animated vertex positions across all three dragons.
 - `node inspect.mjs 0` captures model, eye, breath and flight views. Set COUNT=6 to include a blink. Choose 1 for Nivara or 2 for Rhaen.
 - `node verify.mjs` simulates four runs at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, wingtip clearance above river level and finish.

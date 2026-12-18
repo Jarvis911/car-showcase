@@ -333,7 +333,9 @@ export async function valley(parent, glow) {
   }
   batch(road);
 
+  woods.flush(road);
   const updateSites = landmarks(parent, {
+    flush: woods.flush,
     rock,
     red,
     dark,
@@ -348,7 +350,6 @@ export async function valley(parent, glow) {
     glow,
     streamTime: woods.streamTime,
   });
-  woods.flush(road);
   const air = weather(parent, sky, glow, rand);
   return {
     sky,

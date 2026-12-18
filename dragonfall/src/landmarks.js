@@ -7,6 +7,7 @@ import { east, height } from "./route";
 export function landmarks(
   parent,
   {
+    flush,
     rock,
     red,
     dark,
@@ -30,14 +31,14 @@ export function landmarks(
     sites.push({ g, d });
     return g;
   }
-  const bridge = site(1057),
-    bridgeX = east(1057);
+  const bridge = site(1182),
+    bridgeX = east(1182);
   const deck = (x) => 8 + 12 * (x / 59) ** 2;
   for (const s of [-1, 1]) {
     const x = bridgeX + 59 * s;
-    peak(bridge, x, 20, -1057, 15);
-    house(bridge, x, 20, -1057, 6, 3);
-    for (const z of [-1054, -1060]) {
+    peak(bridge, x, 20, -1182, 15);
+    house(bridge, x, 20, -1182, 6, 3);
+    for (const z of [-1179, -1185]) {
       box(bridge, red, [x, 25, z], [1, 16, 1]);
       box(bridge, gold, [x, 33, z], [1.4, 0.65, 1.4]);
     }
@@ -48,12 +49,12 @@ export function landmarks(
     box(
       bridge,
       dark,
-      [bridgeX + x, h, -1057],
+      [bridgeX + x, h, -1182],
       [1.5, 0.63, 6.45],
       [0, 0, Math.atan((x * 24) / (59 * 59))],
     );
     if (i % 2 === 0)
-      for (const z of [-1054, -1060]) {
+      for (const z of [-1179, -1185]) {
         const length = 3 + 8 * (x / 59) ** 2;
         box(
           bridge,
@@ -67,7 +68,7 @@ export function landmarks(
         }
       }
   }
-  for (const z of [-1054, -1060])
+  for (const z of [-1179, -1185])
     for (const sag of [0, 1]) {
       const path = Array.from({ length: 31 }, (_, j) => {
         const x = (j - 15) * 4;
@@ -80,7 +81,9 @@ export function landmarks(
       });
       sweep(bridge, dark, path, 7, 80);
     }
+  bridge.position.y = height(1182) + 25;
   batch(bridge);
+  flush(bridge);
   // Broken limestone lintel with clustered vertical fluting and a forested crown.
   const end = 1784,
     arch = site(end),
@@ -115,6 +118,7 @@ export function landmarks(
       );
   }
   batch(arch);
+  flush(arch);
   // Individual sheets accelerate over the rock lip into a shared pool of spray.
   const spray = new T.ShaderMaterial({
     transparent: true,
