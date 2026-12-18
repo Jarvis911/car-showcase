@@ -59,7 +59,9 @@ function normals(texture, strength) {
   const h = img.getContext("2d").getImageData(0, 0, w, w).data;
   for (let i = 0; i < w * w; i++) {
     const j = i * 4,
-      dx = h[j + 4 < w * w * 4 ? j + 4 : 0] - h[j >= 4 ? j - 4 : 0];
+      dx =
+        h[i % w === w - 1 ? j - 4 * (w - 1) : j + 4] -
+        h[i % w === 0 ? j + 4 * (w - 1) : j - 4];
     const dy = h[(j + 4 * w) % h.length] - h[(j + h.length - 4 * w) % h.length];
     const z = 1 / strength,
       d = 127 / Math.hypot(dx, dy, z);
@@ -130,10 +132,15 @@ function makeMaps() {
       0.11 + 1.28 * Math.pow(Math.sin(Math.PI * Math.pow(u, 1.9)), 0.64);
     const edge = 1 - Math.exp(-fold * 17);
     return (
-      (0.19 + edge * 0.81) *
+      (0.086 + edge * 0.91) *
         tissue *
-        (0.12 + silk * 0.76 + 0.38 * N(u, v, 7) + 0.19 * a) +
-      0.09 * Math.pow(sin(v * 27), 10) * u
+        (0.092 +
+          silk * 0.65 +
+          0.43 * N(u, v, 7) +
+          0.125 * a +
+          0.13 * N(u, v, 31, 19)) +
+      0.059 * Math.pow(sin(v * 27), 10) * u +
+      0.026 * N(u, v, 200, 97)
     );
   });
   // Arteries split into finer, tapering capillaries between the wing fingers.
@@ -187,9 +194,9 @@ function makeMaps() {
   };
   for (const [name, intensity] of Object.entries({
     skin: 0.0061,
-    shell: 0.012,
+    shell: 0.009,
     keratin: 0.008,
-    sail: 0.0055,
+    sail: 0.008,
   })) {
     const t = maps[name];
     t.relief = normals(t, intensity);
@@ -198,7 +205,7 @@ function makeMaps() {
 }
 let textures;
 export function materials(type, scale, armor, band, bone, web, glow) {
-  const { skin, shell, keratin, sail } = (textures ??= makeMaps());
+  const { skin, shell, keratin, sail: sailMap } = (textures ??= makeMaps());
   function organic(tint, map, bumpScale, metal, roughness, extra = {}) {
     return mat(tint, metal, roughness, {
       map,
@@ -207,18 +214,94 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       ...extra,
     });
   }
-  const hide = organic(scale, skin, 0.22, 0.19, 0.51);
-  const metal = organic(armor, shell, 0.171, 0.38, 0.401);
-  const bronze = organic(band, shell, 0.103, 0.42, 0.37);
-  const horn = organic(bone, keratin, 0.115, 0.28, 0.32);
-  const ridge = organic(scale, shell, 0.162, 0.34, 0.379);
+  const hide = organic(scale, skin, 0.242, 0.065, 0.55);
+  const metal = organic(armor, shell, 0.18, 0.106, 0.445);
+  const bronze = organic(band, shell, 0.142, 0.18, 0.443);
+  const horn = organic(bone, keratin, 0.135, 0.105, 0.39);
+  const ridge = organic(scale, shell, 0.179, 0.12, 0.421);
   const ivory = organic(0xe1c396, keratin, 0.058, 0.14, 0.32);
-  const membrane = organic(web, sail, 0.18, 0.08, 0.59, {
+  // The keratin lightens toward the worn tips. The fleck pattern lives
+  // in bind space, so it travels with the scales instead of swimming over them.
+  for (const material of [hide, metal, ridge, bronze, horn]) {
+    const point = material === horn;
+    material.customProgramCacheKey = () => (point ? "horn-tip" : "living-hide");
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        "varying vec3 pigment;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `
+       #include <begin_vertex>
+       vec3 pos=position*vec3(11.3,17.1,8.6);
+       float variation=sin(pos.x+cos(pos.z+pos.y))*.061+.071*sin(pos.y*.47+pos.z*.51);
+       float crest=smoothstep(.38,1.,uv.x);
+       pigment=${point ? "mix(vec3(.32,.22,.17),vec3(1.26,1.23,1.19),smoothstep(.04,.92,uv.x))" : "vec3(.87+variation,.83+variation*.9,.81+variation*.72)+crest*vec3(.28,.24,.17)"};
+      `,
+        );
+      shader.fragmentShader =
+        "varying vec3 pigment;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <color_fragment>",
+            `
+        #include <color_fragment>
+        diffuseColor.rgb*=pigment;
+      `,
+          )
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+.145-.21*texture2D(map,vMapUv).g,.26,.78);
+      `,
+          );
+    };
+  }
+  const sail = { time: { value: 0 }, load: { value: 0 } };
+  const membrane = organic(web, sailMap, 0.148, 0.018, 0.66, {
     side: T.DoubleSide,
-    emissive: web,
-    emissiveMap: sail,
-    emissiveIntensity: 0.48,
   });
+  membrane.forceSinglePass = true;
+  membrane.customProgramCacheKey = () => "vascular-sail-" + type;
+  membrane.onBeforeCompile = (shader) => {
+    shader.uniforms.airTime = sail.time;
+    shader.uniforms.pressure = sail.load;
+    shader.vertexShader =
+      "uniform float airTime, pressure; varying float thin;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+      #include <begin_vertex>
+      float panel=sin(uv.y*3.14159265);
+      float span=smoothstep(1.,4.,position.x+abs(position.z)*.37);
+      float trailing=uv.x*uv.x;
+      thin=.45+.55*panel;
+      float ripple=sin(uv.x*18.-airTime*10.+position.x)*.043+sin(uv.x*39.+uv.y*8.-airTime*17.+position.z)*.019;
+      transformed.y+=panel*span*trailing*(ripple+pressure*.24);
+    `,
+      );
+    shader.fragmentShader =
+      "varying float thin;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      // Light passes through the thin part between fingers, leaving veins dark.
+      vec3 tissue=texture2D(map,vMapUv).rgb;
+      float thickness=pow(max(.0,tissue.g),1.52)*thin;
+      vec3 trans=vec3(.0);
+      #if NUM_DIR_LIGHTS > 0
+        for(int k=0;k<NUM_DIR_LIGHTS;k++){
+          vec3 dir=directionalLights[k].direction;
+          float backLight=clamp(.24-.76*dot(normal,dir),.0,1.);
+          trans+=directionalLights[k].color*backLight*.21;
+        }
+      #endif
+      vec3 dye=${["vec3(1.,.119,.021)", "vec3(.21,.72,1.)", "vec3(.75,.35,.075)"][type]};
+      outgoingLight=outgoingLight*mix(.52,.98,thin)+dye*thickness*(trans+.048);
+      #include <opaque_fragment>
+    `,
+      );
+  };
   const hot = mat(0x481111, 0.06, 0.34, {
     map: skin,
     emissive: glow,
@@ -231,5 +314,5 @@ export function materials(type, scale, armor, band, bone, web, glow) {
     emissive: glow,
     emissiveIntensity: 0.06,
   });
-  return { hide, metal, bronze, horn, ridge, ivory, membrane, hot, gum };
+  return { hide, metal, bronze, horn, ridge, ivory, membrane, hot, gum, sail };
 }

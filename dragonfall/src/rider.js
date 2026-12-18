@@ -73,7 +73,7 @@ export function rider(body, type) {
   }
   const cape = mesh(
     knight,
-    surface(15, 7, (a, b) => [
+    surface(24, 12, (a, b) => [
       (b - 0.5) * (0.6 + a * 0.39),
       0.779 - 0.417 * a + 0.079 * Math.cos(b * 21) * a,
       -0.065 + a * (1.48 - 0.35 * Math.abs(b - 0.5)),
@@ -84,14 +84,32 @@ export function rider(body, type) {
   batch(knight);
   knight.add(cape);
   batch(saddle);
-  return (time, bank, flight) => {
+  const { position, uv } = cape.geometry.attributes;
+  const rest = position.array.slice();
+  return (time, bank, flight, phase, effort, pitch) => {
     saddle.visible = flight;
+    if (!flight) return;
     knight.rotation.set(
-      -0.183 + Math.sin(time * 4.42) * 0.053,
-      0,
-      -bank * 0.16,
+      -0.24 + 0.044 * Math.cos(phase - 0.54) * effort + 0.24 * pitch,
+      -0.14 * bank,
+      -0.29 * bank,
     );
-    cape.rotation.x = 0.103 * Math.sin(time * 13);
-    cape.rotation.y = bank * 0.26 + 0.07 * Math.cos(time * 7);
+    // Keep the collar fixed. Lift and deflect the hem in the wake.
+    for (let i = 0; i < position.count; i++) {
+      const u = uv.getX(i),
+        v = uv.getY(i);
+      const wave =
+        Math.sin(7 * u - time * 10 + v * 0.91) * 0.096 +
+        Math.cos(u * 15 - time * 13 + v * 4) * 0.041;
+      position.setXYZ(
+        i,
+        rest[3 * i] +
+          u * u * (0.29 * bank + 0.063 * Math.sin(8 * u - time * 6)),
+        rest[3 * i + 1] + u * (0.27 + wave + 0.069 * Math.sin(phase - 4 * u)),
+        rest[3 * i + 2] - 0.047 * u * Math.cos(v * 9 + time * 7),
+      );
+    }
+    position.needsUpdate = true;
+    cape.geometry.computeVertexNormals();
   };
 }

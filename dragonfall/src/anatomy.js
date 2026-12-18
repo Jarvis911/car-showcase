@@ -1,10 +1,10 @@
+import { reptileEye } from "./eyes";
 import * as T from "three";
 import {
   V,
   mesh,
   mat,
   group,
-  lit,
   oval,
   sweep,
   surface,
@@ -44,58 +44,12 @@ export function plate(g, m, x, y, z, w, l, roll = 0, yaw = 0, pitch = 0) {
   o.rotation.set(pitch, yaw, roll, "ZXY");
   return o;
 }
-function iris(type) {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 256;
-  const ctx = c.getContext("2d"),
-    pixels = ctx.createImageData(512, 256);
-  const colors = [
-    [255, 119, 9],
-    [65, 199, 255],
-    [255, 181, 27],
-  ][type];
-  for (let j = 0; j < 256; j++)
-    for (let i = 0; i < 512; i++) {
-      const x = (i / 512 - 0.44) * 4.6,
-        y = (j / 256 - 0.5) * 1.88;
-      const a = Math.atan2(y, x),
-        r = Math.hypot(x, y);
-      const spoke =
-        Math.sin(a * 53 + r * 3) +
-        Math.sin(a * 87 - r * 6) * 0.6 +
-        Math.sin(a * 146 + 0.5 * r);
-      const arc =
-        0.49 +
-        0.21 * spoke +
-        0.13 * Math.cos(r * 17) +
-        0.22 * (1 - r) +
-        0.1 * Math.sin(i * 11 + j * 9);
-      const edge =
-        clamp((1.31 - r) * 2.75, 0.09, 1) * clamp((1 - Math.abs(y)) * 2, 0, 1);
-      const pupil = clamp(
-        (Math.abs(x + 0.105 * y) - 0.15 * (1 - Math.abs(y) ** 1.19)) * 120,
-        0,
-        1,
-      );
-      const inner = Math.exp(-Math.abs(x + 0.1 * y) * 3.48);
-      for (let k = 0; k < 3; k++)
-        pixels.data[4 * (i + 512 * j) + k] =
-          pupil * edge * (colors[k] * (arc + 0.34) + inner * 187) + 6;
-      pixels.data[4 * (i + 512 * j) + 3] = 255;
-    }
-  ctx.putImageData(pixels, 0, 0);
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  return new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide });
-}
 export function face(head, jaw, type, M, spike) {
   const { hide, metal, ridge, bronze, horn, ivory, gum, hot } = M;
   const black = mat(0x0d0608, 0.05, 0.74),
     wet = mat(0x281116, 0.11, 0.19);
-  const white = lit(0xfffdda),
-    glass = iris(type),
-    eyes = [];
+  const eyes = [],
+    nares = [];
   // The deeply inset throat, palate ridges and split tongue move in separate jaw spaces.
   sweep(
     jaw,
@@ -135,35 +89,7 @@ export function face(head, jaw, type, M, spike) {
     eye.rotation.y = 0.45;
     eye.rotation.x = -0.335;
     oval(eye, black, [0.034, 0, 0], [0.079, 0.116, 0.232], undefined, 24);
-    const aperture = group(eye, 0.011, 0, -0.006);
-    eyes.push(aperture);
-    mesh(
-      aperture,
-      surface(36, 12, (u, v) => {
-        const k = u * 2 - 1,
-          h = (1 - k * k) ** 0.8,
-          f = 2 * v - 1;
-        return [
-          0.069 + 0.061 * h - 0.023 * f * f * h,
-          (f * 0.071 + 0.007) * h,
-          k * 0.181,
-        ];
-      }),
-      glass,
-    );
-    for (const [size, y, z] of [
-      [0.009, 0.033, -0.061],
-      [0.004, 0.027, -0.084],
-      [0.003, -0.044, 0.04],
-    ]) {
-      oval(
-        aperture,
-        white,
-        [0.124, y, z],
-        [0.006, size, size * 1.7],
-        [0, 0, 0.23],
-      );
-    }
+    eyes.push(reptileEye(eye, type, s, hide));
     for (const k of [-1, 1]) {
       const points = Array.from({ length: 9 }, (_, i) => {
         const a = i / 4 - 1,
@@ -175,7 +101,35 @@ export function face(head, jaw, type, M, spike) {
           0.021 + 0.012 * h,
         ];
       });
-      sweep(eye, k < 0 ? metal : ridge, points, 11, 21);
+      sweep(eye, k < 0 ? metal : ridge, points, 15, 36);
+      sweep(
+        eye,
+        wet,
+        points.map(([x, y, z, r]) => [
+          x + r * 0.81,
+          y - k * r * 0.56,
+          z,
+          r * 0.144,
+        ]),
+        8,
+        28,
+      );
+      for (let j = 1; j < 18; j++) {
+        const u = j / 18,
+          h = Math.sin(u * Math.PI);
+        plate(
+          eye,
+          j % 4 ? metal : ridge,
+          0.103 + 0.034 * h,
+          k * (0.043 + 0.053 * h),
+          -0.213 + u * 0.416,
+          0.015 + 0.009 * h,
+          0.064,
+          -1.54 + k * 0.42,
+          0.124,
+          -k * 0.37,
+        );
+      }
       for (let i = 0; i < 8; i++) {
         const u = i / 8,
           h = Math.sin(u * Math.PI);
@@ -223,6 +177,7 @@ export function face(head, jaw, type, M, spike) {
       );
     }
     const nostril = group(side, 0.222, 0.158, -1.555);
+    nares.push(nostril);
     nostril.rotation.set(0.23, 0.55, 0.73, "YXZ");
     oval(nostril, ridge, [0, 0, 0.014], [0.103, 0.117, 0.188], undefined, 22);
     oval(nostril, black, [0.086, 0, 0], [0.033, 0.061, 0.104], undefined, 22);
@@ -258,11 +213,13 @@ export function face(head, jaw, type, M, spike) {
       mandible.push([x - 0.009, -0.066, z, 0.055, 0.039]);
       if (i > 0) {
         const big = i === 2 || i === 6 || i === 15;
-        const length = big
-          ? 0.243
-          : i % 3 === 0
-            ? 0.176
-            : 0.113 + 0.028 * (1 + Math.sin(i * 4.2));
+        const length =
+          (0.89 + 0.145 * Math.sin(i * 5.73 + s * 0.19)) *
+          (big
+            ? 0.243
+            : i % 3 === 0
+              ? 0.176
+              : 0.113 + 0.028 * (1 + Math.sin(i * 4.2)));
         const w = big ? 0.055 : 0.038 + 0.005 * Math.sin(i);
         const root = x - 0.009;
         spike(
@@ -270,7 +227,27 @@ export function face(head, jaw, type, M, spike) {
           ivory,
           [root, top + 0.006, z, w],
           [root + 0.007, top - 0.58 * length, z + 0.019],
-          [root - 0.021, top - length, z + length * 0.34],
+          [
+            root - 0.021,
+            top - length,
+            z + length * (0.25 + 0.16 * Math.sin(i * 0.71)),
+          ],
+        );
+        oval(
+          side,
+          wet,
+          [root - 0.023, top - 0.017, z],
+          [w * 0.97, 0.032, w * 1.14],
+          undefined,
+          9,
+        );
+        oval(
+          chin,
+          wet,
+          [root - 0.039, -0.048, z + 0.045],
+          [0.032, 0.027, 0.038],
+          undefined,
+          8,
         );
         const lower =
           0.066 +
@@ -307,13 +284,17 @@ export function face(head, jaw, type, M, spike) {
           0.139,
           0.21,
         );
-        if (i % 2 === 0)
+        if (i % 2 === 0 && i !== 4)
           spike(
             chin,
             metal,
-            [x - 0.023, -0.173, z, 0.065],
+            [x - 0.023, -0.173, z, 0.049 + 0.014 * Math.sin(i)],
             [x + 0.034, -0.29, z + 0.037],
-            [x + 0.05, -0.368 - 0.063 * Math.sin(i), z + 0.175],
+            [
+              x + 0.05,
+              -0.31 - 0.071 * Math.sin(i * 0.64),
+              z + 0.117 + 0.06 * Math.sin(i * 2),
+            ],
           );
       }
     }
@@ -445,12 +426,19 @@ export function face(head, jaw, type, M, spike) {
       9,
     );
   }
-  return (t, breath) => {
-    const phase = t % 5.9;
+  return (t, breath, bank = 0, inhale = 0) => {
+    const phase = (t + 0.13 * Math.sin(t * 0.84)) % 5.9;
     const lid =
       Math.exp(-(((phase - 3.75) / 0.077) ** 2)) +
       0.73 * Math.exp(-(((phase - 4.06) / 0.059) ** 2));
-    for (const o of eyes) o.scale.y = Math.max(0.011, 1 - lid - 0.18 * breath);
+    for (const eye of eyes) eye(t, lid, breath, bank, inhale);
+    for (const nose of nares)
+      nose.scale.set(
+        1,
+        1 + 0.083 * inhale + 0.125 * breath,
+        1 + 0.029 * inhale,
+      );
+
     hot.emissiveIntensity = 0.78 + 0.13 * Math.sin(t * 4) + breath * 2.6;
     gum.emissiveIntensity = 0.028 + breath * 0.49;
   };

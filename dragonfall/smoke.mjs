@@ -10,6 +10,7 @@ try {
     viewport: { width: 393, height: 852 },
     hasTouch: true,
   });
+  p.setDefaultTimeout(80000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 240));
@@ -38,6 +39,12 @@ try {
   await click("[data-go=viewer]");
   await p.waitForSelector("body[data-view=viewer]");
   await shot("dragon");
+  const pressed = (id) => p.locator(id).getAttribute("aria-pressed");
+  const bounds = await p.locator(".bar").boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 393);
+  await click("#soar");
+  assert.equal(await pressed("#soar"), "true");
+  await shot("soar");
   await click("#eye");
   assert.equal(
     await p
@@ -54,11 +61,16 @@ try {
   );
   await click("#detail");
   await click("#wings");
+  assert.equal(await pressed("#soar"), "false");
+  assert.equal(await pressed("#wings"), "true");
   assert.equal(await p.locator("#wings span").innerText(), "Spread wings");
   await click("#breath");
   await p.waitForTimeout(1400);
   await shot("fold");
+  await click("#soar");
+  assert.equal(await pressed("#wings"), "false");
   await click("#reset");
+  assert.equal(await pressed("#soar"), "false");
   await click("#back");
   await p.waitForSelector("body[data-view=home]");
   console.log("Smoke test", errors);

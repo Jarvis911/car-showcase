@@ -1,0 +1,361 @@
+import * as T from "three";
+import { V, clamp, lerp } from "./forge";
+const { sin, cos } = Math;
+const ease = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
+
+// Bind the merged scale, skin and keratin meshes to the same palette. All
+// joint anchors are specified in the undeformed mesh's local coordinate frame.
+function palette(group) {
+  const bones = [],
+    rest = [];
+  function bone(name, p, parent) {
+    const b = new T.Bone();
+    b.name = name;
+    b.position.copy(p);
+    if (parent) b.position.sub(rest[parent.userData.index]);
+    (parent || group).add(b);
+    b.userData.index = bones.length;
+    rest.push(p);
+    bones.push(b);
+    return b;
+  }
+  function bind(weights) {
+    group.updateWorldMatrix(true, true);
+    const skeleton = new T.Skeleton(bones);
+    for (const item of [...group.children]) {
+      if (!item.isMesh) continue;
+      const geo = item.geometry,
+        points = geo.attributes.position;
+      const indices = new Uint16Array(points.count * 4),
+        influence = new Float32Array(points.count * 4);
+      for (let i = 0; i < points.count; i++) {
+        const blend = weights(
+          points.getX(i),
+          points.getY(i),
+          points.getZ(i),
+          geo.attributes,
+          i,
+        );
+        for (let j = 0; j < blend.length; j += 2) {
+          indices[4 * i + j / 2] = blend[j].userData.index;
+          influence[4 * i + j / 2] = blend[j + 1];
+        }
+      }
+      geo.deleteAttribute("panel");
+      geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(indices, 4));
+      geo.setAttribute(
+        "skinWeight",
+        new T.Float32BufferAttribute(influence, 4),
+      );
+      const skin = new T.SkinnedMesh(geo, item.material);
+      group.remove(item);
+      group.add(skin);
+      skin.bind(skeleton, group.matrixWorld);
+      skin.frustumCulled = false;
+    }
+  }
+  return { bone, bind };
+}
+const between = (a, b, t) => [a, 1 - t, b, t];
+
+export function spine(body, head) {
+  const { bone, bind } = palette(body);
+  const core = bone("Pelvis", V(0, 0, 1.45));
+  const chest = bone("Thorax", V(0, 0, 0), core);
+  const base = bone("Cervical base", V(0, 0.41, -1.74), chest);
+  const atlas = bone("Upper neck", V(0, 1.07, -2.81), base);
+  bind((x, y, z) => {
+    if (z > -0.94) return between(chest, core, ease(0.1, 1.58, z));
+    if (z > -2.25) return between(base, chest, ease(-2.18, -1.38, z));
+    return between(atlas, base, ease(-3.11, -2.43, z));
+  });
+  atlas.add(head);
+  head.position.sub(V(0, 1.07, -2.81));
+  return { chest, base, atlas };
+}
+export function limb(g, back) {
+  const { bone, bind } = palette(g);
+  const a = back ? -1 : 1;
+  const shoulder = bone(back ? "Hip" : "Shoulder", V());
+  const knee = bone(back ? "Knee" : "Elbow", V(0.37, -0.9, 0.46 * a), shoulder);
+  const ankle = bone(back ? "Hock" : "Carpus", V(0.42, -1.64, -0.16 * a), knee);
+  const toes = bone("Talons", V(0.42, -1.8, -0.3 * a), ankle);
+  bind((x, y, z) => {
+    if (y > -1.26) return between(knee, shoulder, ease(-1.12, -0.69, y));
+    if (y > -1.73) return between(ankle, knee, ease(-1.73, -1.48, y));
+    return between(ankle, toes, ease(-0.09, 0.25, -z - 0.3 * a));
+  });
+  return { shoulder, knee, ankle, toes, back, side: g.scale.x };
+}
+
+// Precompute a length coordinate along each arched digit. Vertices of the
+// sail interpolate between neighboring fingers; their roots stay on the arm.
+function ribSamples(path) {
+  const points = path.getPoints(16),
+    segments = [];
+  for (let i = 0; i < 16; i++) {
+    const a = points[i],
+      v = points[i + 1].clone().sub(a);
+    segments.push({ a, v, inv: 1 / v.lengthSq() });
+  }
+  return segments;
+}
+export function wingRig(group, curves, side) {
+  const { bone, bind } = palette(group);
+  const fixed = bone("Scapula", V());
+  const arm = bone("Humerus", V(), fixed);
+  const elbow = bone("Radius", V(1.69, 0.857, 0.432), arm);
+  const wrist = bone("Carpals", curves[0].getPoint(0), elbow);
+  const fingers = curves.slice(0, 5).map((path, i) => {
+    const base = bone("Metacarpal " + i, path.getPoint(0), wrist);
+    const mid = bone("Phalanx " + i, path.getPoint(0.38), base);
+    const end = bone("Distal " + i, path.getPoint(0.715), mid);
+    return { base, mid, end };
+  });
+  const ribs = curves.map(ribSamples);
+  function digit(i, u) {
+    if (i === 5) {
+      if (u < 0.3) return between(wrist, elbow, ease(0.018, 0.245, u));
+      if (u < 0.53) return between(elbow, arm, ease(0.32, 0.52, u));
+      return between(arm, fixed, ease(0.53, 0.88, u));
+    }
+    const { base, mid, end } = fingers[i];
+    if (u < 0.18) return between(wrist, base, ease(0, 0.15, u));
+    return u < 0.55
+      ? between(base, mid, ease(0.28, 0.5, u))
+      : between(mid, end, ease(0.61, 0.83, u));
+  }
+  bind((x, y, z, { panel, uv }, k) => {
+    if (panel) {
+      const i = panel.getX(k),
+        u = uv.getX(k),
+        w = uv.getY(k);
+      const a = digit(i, i === 5 ? (17 + u * 32) / 49 : u);
+      const b = i === 5 ? between(arm, fixed, 0.5) : digit(i + 1, u);
+      return [
+        a[0],
+        a[1] * (1 - w),
+        a[2],
+        a[3] * (1 - w),
+        b[0],
+        b[1] * w,
+        b[2],
+        b[3] * w,
+      ];
+    }
+    if (x < 0.38 && z < 1) return between(fixed, arm, ease(-0.28, 0.38, x));
+    if (x < 3.39 && z < 0.95 && z < 0.49 + (3.37 - x) * 1.2 - 1.57) {
+      return x < 2.42
+        ? between(arm, elbow, ease(1.39, 1.97, x))
+        : between(elbow, wrist, ease(3.0, 3.5, x));
+    }
+    let nearest = 0,
+      along = 0,
+      best = Infinity;
+    for (let i = 0; i < 6; i++) {
+      let dist = Infinity,
+        fraction = 0;
+      for (let j = 0; j < 16; j++) {
+        const { a, v, inv } = ribs[i][j],
+          dx = x - a.x,
+          dy = y - a.y,
+          dz = z - a.z;
+        const u = clamp((dx * v.x + dy * v.y + dz * v.z) * inv, 0, 1);
+        const r =
+          (dx - u * v.x) ** 2 + (dy - u * v.y) ** 2 + (dz - u * v.z) ** 2;
+        if (r < dist) {
+          dist = r;
+          fraction = (j + u) / 16;
+        }
+      }
+      if (dist < best) {
+        best = dist;
+        nearest = i;
+        along = fraction;
+      }
+    }
+    return digit(nearest, along);
+  });
+  return { side, arm, elbow, wrist, fingers };
+}
+
+// A powerful short downstroke and a longer recovery. The wrist trails the
+// shoulder, flexion reduces projected area only on recovery, and the
+// inner wing shortens in a turn. Fold sweeps the fingers along the flanks.
+function stroke(w, t, p, power, bank, fold, flight, ventilation) {
+  const side = w.side;
+  const tucked = fold,
+    open = 1 - fold;
+  const a = p - 0.245 * sin(p);
+  const drive = sin(a),
+    recovery = ease(-0.45, 0.93, cos(a - 0.36)) * power;
+  const inside = side * bank,
+    trim = 0.046 * sin(2.67 * t + side) * open;
+  const wave = flight ? power : 0;
+  const rest = lerp(0.19 + 0.059 * ventilation, 0.082, flight);
+  const stroke = rest + drive * 0.55 * wave + 0.068 * inside + trim;
+  const humerus = lerp(stroke, 0.165, tucked);
+  w.arm.rotation.set(
+    0.065 * wave * cos(a) - 0.092 * inside,
+    -0.89 * tucked + 0.085 * wave * cos(a),
+    humerus,
+    "YXZ",
+  );
+  w.elbow.rotation.set(
+    0.06 * tucked + 0.08 * recovery,
+    -0.22 * recovery + 1.18 * tucked,
+    -0.115 * recovery - 0.048 * tucked,
+    "YXZ",
+  );
+  w.wrist.rotation.set(
+    (-0.135 * cos(a - 0.41) * wave + 0.09 * inside) * open - 0.065 * tucked,
+    -0.195 * recovery * open - 0.34 * tucked - 0.035 * inside,
+    open * (-0.201 * cos(a - 0.15) * wave - 0.046 * inside) + 0.037 * tucked,
+    "YXZ",
+  );
+  const fan = [-1.01, -0.644, -0.277, 0.047, 0.386];
+  w.fingers.forEach(({ base, mid, end }, i) => {
+    const span = 1 - i * 0.19;
+    const lag = a - 0.35 - 0.09 * i;
+    const sweep = (0.24 + 0.093 * inside) * recovery * open;
+    base.rotation.y =
+      fan[i] * tucked - sweep * span + 0.065 * open * inside * (i - 2);
+    base.rotation.z = span * (-0.12 * wave * cos(lag) - 0.1 * recovery) * open;
+    base.rotation.x = -(1 - span) * 0.166 * cos(lag) * wave * open;
+    mid.rotation.z =
+      span * open * (-0.19 * cos(lag - 0.18) * wave - 0.051 * recovery + trim) +
+      0.12 * tucked;
+    mid.rotation.y = -0.12 * tucked - 0.075 * recovery * span * open;
+    mid.rotation.x = (1 - span) * open * 0.16 * wave * cos(lag - 0.2);
+    end.rotation.z =
+      span *
+        open *
+        (-0.195 * cos(lag - 0.55) * wave + 0.039 * sin(4.4 * t + i)) +
+      0.098 * tucked;
+    end.rotation.x = (1 - span) * open * 0.157 * cos(lag - 0.58) * wave;
+    end.rotation.y = -0.044 * tucked + 0.036 * open * sin(3.1 * t + i * 0.52);
+  });
+}
+export function animateRig({
+  body,
+  head,
+  jaw,
+  legs,
+  tail,
+  wings,
+  ride,
+  expression,
+  energy,
+  type,
+  neck,
+  sail,
+}) {
+  const history = Array.from({ length: 10 }, () => ({ yaw: 0, pitch: 0 }));
+  let previous = -1,
+    priorFlight = false;
+  return (
+    t,
+    f,
+    breath,
+    flight,
+    bank = 0,
+    phase = 4.42 * t,
+    power = 1,
+    pitch = 0,
+    preview = false,
+    blend = flight ? 1 : 0,
+  ) => {
+    const reset = previous < 0 || t < previous || flight !== priorFlight;
+    const dt = clamp(t - previous, 0, 0.1);
+    previous = t;
+    priorFlight = flight;
+    const air = flight ? power : 0;
+    const beat = sin(phase) * air;
+    const inhale = sin(t * 1.51 + 0.19 * sin(t * 0.74)) + 0.13 * sin(t * 2.94);
+    const glance = sin(t * 0.87 + type) * 0.065 + 0.035 * sin(t * 1.96);
+    const brace = breath * 0.82;
+    const steer = bank * (1 - 0.72 * breath);
+    ride(t, bank, flight && !preview, phase, air, pitch);
+    expression(t, breath, steer, inhale);
+    energy(t, breath, flight, bank);
+    sail.time.value = t;
+    sail.load.value = air * cos(phase) + f * 0.47;
+    for (const w of wings) stroke(w, t, phase, air, bank, f, blend, inhale);
+    body.position.y = flight ? -0.18 * beat + 0.059 * inhale : 0.064 * inhale;
+    body.rotation.x =
+      -0.037 * air * cos(phase) + 0.024 * inhale - 0.041 * brace;
+    body.rotation.z = flight
+      ? 0.026 * sin(phase - 0.47) * air
+      : 0.019 * sin(t * 0.96);
+    const breathScale = inhale * 0.026 + brace * 0.032;
+    neck.chest.scale.set(1 + breathScale, 1 + breathScale * 0.87, 1);
+    neck.base.rotation.set(
+      0.037 * inhale - 0.067 * brace + 0.041 * beat,
+      -steer * 0.121 + glance * 0.48,
+      bank * 0.059,
+    );
+    neck.atlas.rotation.set(
+      lerp(0.012, -0.145, blend) - pitch * 0.14 + 0.027 * sin(1.81 * t - 0.58),
+      -0.084 * steer + glance * 0.47,
+      0.07 * bank,
+    );
+    head.rotation.set(
+      lerp(-0.094, -0.14, blend) -
+        pitch * 0.32 -
+        0.045 * inhale +
+        0.018 * beat +
+        0.08 * brace,
+      -0.066 * steer + glance * (1 - breath),
+      0.19 * bank + 0.045 * sin(1.62 * t) * (1 - breath),
+      "YXZ",
+    );
+    jaw.rotation.x =
+      -0.059 - 0.39 * breath - 0.015 * inhale - 0.013 * (1 + sin(t * 2.281));
+    for (const { shoulder, knee, ankle, toes, back, side } of legs) {
+      const swing =
+        0.037 * sin(phase - 0.42 + side * 0.18) * air + 0.018 * inhale;
+      const tuck = blend;
+      shoulder.rotation.set(
+        (back ? -0.51 : -0.17) -
+          tuck * (back ? 0.61 : 0.64) +
+          swing +
+          0.084 * side * bank,
+        side * 0.02 * sin(t),
+        0.052 + 0.034 * inhale,
+      );
+      knee.rotation.x =
+        (back ? -0.35 : 0.11) * tuck -
+        swing * 0.76 +
+        0.034 * sin(1.7 * t + side);
+      ankle.rotation.x =
+        -0.47 * tuck -
+        0.082 +
+        0.053 * sin(phase - 1.23) * air +
+        0.071 * side * bank;
+      toes.rotation.x = lerp(0.06, 0.43, blend) + 0.052 * sin(t * 2.23 + side);
+    }
+    // A damped travelling wave through the tail, strongest near the fin.
+    let yaw = bank,
+      angle = pitch;
+    for (let i = 0; i < tail.length; i++) {
+      const h = history[i],
+        follow = reset ? 1 : 1 - Math.exp(-dt * (17 - 0.68 * i));
+      h.yaw += follow * (yaw - h.yaw);
+      h.pitch += follow * (angle - h.pitch);
+      yaw = h.yaw;
+      angle = h.pitch;
+      const u = i / (tail.length - 1);
+      tail[i].rotation.set(
+        (i === 0 ? 0.188 : -0.031) +
+          (0.035 + 0.034 * u) * cos(t * 1.74 - 0.48 * i) +
+          0.043 * air * sin(phase - 0.63 * i) -
+          0.092 * angle,
+        (0.047 + 0.071 * u) * sin(1.67 * t - 0.52 * i) -
+          yaw * 0.088 +
+          0.086 * (bank - yaw),
+        -0.052 * yaw - 0.026 * sin(t * 2.42 - i * 0.64),
+        "YXZ",
+      );
+    }
+  };
+}

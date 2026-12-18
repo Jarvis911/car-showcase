@@ -87,6 +87,9 @@ export async function engine(canvas, keys, update, ending) {
     last = 0,
     raf = 0,
     folded = false,
+    soaring = false,
+    flightMix = 0,
+    cycle = 0,
     fire = false,
     detail = false,
     macro = false,
@@ -166,15 +169,39 @@ export async function engine(canvas, keys, update, ending) {
       embers.rotation.y = t * 0.014;
       f = lerp(f, +folded, 1 - Math.exp(-4 * dt));
       b = lerp(b, +fire, 1 - Math.exp(-8 * dt));
-      const lastEye = macro ? eyePosition() : null;
-      d.animate(t, f, b, false);
-      if (macro) {
-        const delta = eyePosition().sub(lastEye);
+      const track = macro
+        ? eyePosition
+        : detail
+          ? () => d.head.localToWorld(V(0, 0.05, -0.38))
+          : null;
+      const lastPoint = track?.();
+      flightMix = lerp(flightMix, +soaring, 1 - Math.exp(-dt * 3.6));
+      const active = flightMix > 0.001;
+      const intensity =
+        flightMix *
+        (0.19 + 0.81 * T.MathUtils.smoothstep(Math.cos(t * 1.14), -0.83, 0.22));
+      cycle += dt * (2.74 + 1.59 * intensity);
+      const bank = flightMix * 0.29 * Math.sin(0.91 * t);
+      d.root.rotation.z = -bank * 0.55;
+      d.animate(
+        t,
+        f,
+        b,
+        active,
+        bank,
+        cycle,
+        intensity,
+        0.089 * Math.sin(1.15 * t) * flightMix,
+        true,
+        flightMix,
+      );
+      if (track) {
+        const delta = track().sub(lastPoint);
         controls.target.add(delta);
         camera.position.add(delta);
       }
       d.fx(t, b, false);
-      mix("viewer", 0, fire);
+      mix("viewer", 0, fire, 0, intensity * Math.max(0, -Math.cos(cycle)));
     } else trip.frame(dt, t);
     renderer.render(scene, camera);
     if (!paused && running) raf = requestAnimationFrame(frame);
@@ -203,7 +230,7 @@ export async function engine(canvas, keys, update, ending) {
     sun.castShadow = studio;
     d.root.traverse((o) => {
       if (o.isMesh && o.material.isMeshStandardMaterial) {
-        o.castShadow = !o.material.userData.movingWing;
+        o.castShadow = true;
         o.receiveShadow = true;
       }
     });
@@ -218,7 +245,8 @@ export async function engine(canvas, keys, update, ending) {
     side.intensity = studio ? 4.26 : 0.75;
     rim.intensity = studio ? 2.38 : 0.65;
     sky.intensity = studio ? 0.35 : 1.21;
-    folded = fire = detail = macro = focus = false;
+    soaring = folded = fire = detail = macro = focus = false;
+    flightMix = cycle = 0;
     f = b = 0;
     camera.fov = studio ? 40 : 62;
     camera.rotation.order = "YXZ";
@@ -241,7 +269,14 @@ export async function engine(canvas, keys, update, ending) {
     frame(last);
   }
   function inspect(id) {
-    if (id === "wings") return (folded = !folded);
+    if (id === "soar") {
+      folded = false;
+      return (soaring = !soaring);
+    }
+    if (id === "wings") {
+      soaring = false;
+      return (folded = !folded);
+    }
     if (id === "breath") {
       if (!fire) hit(155, 32, 0.38, 1);
       return (fire = !fire);
@@ -253,7 +288,7 @@ export async function engine(canvas, keys, update, ending) {
     }
     macro = false;
     if (id === "detail") return (detail = !detail);
-    folded = fire = detail = false;
+    soaring = folded = fire = detail = false;
     return false;
   }
   return {

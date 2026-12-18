@@ -1,6 +1,7 @@
+import { limb, spine, wingRig, animateRig } from "./rig";
 import { rider } from "./rider";
 import * as T from "three";
-import { V, lerp, group, mesh, oval, sweep, batch, surface } from "./forge";
+import { V, group, mesh, oval, sweep, batch, surface } from "./forge";
 
 import { crests } from "./crests";
 import { materials } from "./surfaces";
@@ -16,7 +17,7 @@ export function dragon(type) {
     head = group(body, 0, 1.25, -3.66),
     jaw = group(head, 0, -0.18, 0.03);
   const M = materials(type, scale, armor, band, bone, web, glow);
-  const { hide, metal, bronze, horn, ridge, membrane, gum } = M;
+  const { hide, metal, bronze, horn, ridge, membrane, gum, sail } = M;
   function spike(g, m, a, b, c, major = false) {
     const p = V(...a.slice(0, 3)),
       q = V(...b),
@@ -123,41 +124,81 @@ export function dragon(type) {
           [r * 1.58 * s, r * 0.87, 0.612],
         );
       if (i === 8) {
-        const fin = surface(16, 6, (u, v) => [
-          s *
-            Math.sin(Math.PI * u) ** 0.71 *
-            (0.54 + 0.11 * Math.sin(8 * u)) *
-            v,
-          0.118 + 0.082 * Math.sin(4 * u) - 0.129 * v,
-          u * 1.425,
-        ]);
-        mesh(g, fin, membrane);
-        sweep(
-          g,
-          bronze,
+        // A forked rudder, with three rays per side. The outer pair lead
+        // the trailing edge and the central spine protects the webbing.
+        const spread = [1.04, 0.93, 0.84][type];
+        const blades = [
           [
-            [0, 0.06, 0, 0.13],
-            [s * 0.466, -0.01, 0.329, 0.051],
-            [s * 0.425, -0.056, 0.854, 0.041],
-            [0, 0.064, 1.425, 0.001],
+            [0, 0.03, -0.14],
+            [0.4, 0.03, 0.15],
+            [0.71, 0.09, 0.54],
+            [spread, 0.18, 1.13],
           ],
-          9,
-          19,
+          [
+            [0, 0.04, -0.07],
+            [0.31, 0.015, 0.37],
+            [0.46, 0.022, 0.87],
+            [0.55, 0.02, 1.48],
+          ],
+          [
+            [0, 0.06, 0.05],
+            [0, 0.096, 0.47],
+            [0, 0.13, 1.05],
+            [0, 0.194, 1.75],
+          ],
+        ].map(
+          (path) =>
+            new T.CatmullRomCurve3(path.map(([x, y, z]) => V(s * x, y, z))),
         );
+        for (let ray = 0; ray < 2; ray++) {
+          mesh(
+            g,
+            surface(24, 13, (u, v) => {
+              const p = blades[ray]
+                .getPoint(u)
+                .lerp(blades[ray + 1].getPoint(u), v);
+              p.y += Math.sin(v * Math.PI) * u * 0.076;
+              p.z -= Math.sin(v * Math.PI) * u ** 4 * (ray ? 0.34 : 0.29);
+              return p.toArray();
+            }),
+            membrane,
+          );
+          sweep(
+            g,
+            ray ? ridge : bronze,
+            Array.from({ length: 7 }, (_, q) => [
+              ...blades[ray].getPoint(q / 6).toArray(),
+              (0.082 - 0.027 * ray) * (1 - q / 7),
+            ]),
+            10,
+            22,
+          );
+          const end = blades[ray].getPoint(1);
+          spike(
+            g,
+            horn,
+            [...blades[ray].getPoint(0.81).toArray(), 0.035],
+            end.toArray(),
+            end
+              .clone()
+              .addScaledVector(blades[ray].getTangent(1), 0.146)
+              .toArray(),
+          );
+        }
       }
     }
-    if (i >= 7)
+    if (i >= 5)
       for (const s of [-1, 1])
         spike(
           g,
           horn,
-          [0, 0, 0, 0.12],
+          [0, 0, 0, 0.076],
           [s * 0.23, 0.04, 0.36],
-          [s * 0.43, 0.09, 0.76],
+          [s * (0.16 + 0.035 * i), 0.09, 0.71],
         );
     batch(g);
   }
-  spike(parent, metal, [0, 0, 0.36, 0.21], [0, 0.16, 0.98], [0, 0.23, 1.72]);
+  spike(parent, metal, [0, 0, 0.12, 0.137], [0, 0.124, 0.98], [0, 0.215, 1.98]);
   // Cranium, hooked snout, articulated lower jaw.
   sweep(
     head,
@@ -321,7 +362,7 @@ export function dragon(type) {
     for (const back of [false, true]) {
       const g = group(body, s * (back ? 0.54 : 0.74), 0, back ? 1.42 : -0.99);
       g.scale.x = s;
-      legs.push({ g, back });
+
       const a = back ? -1 : 1;
       const leg = sweep(
         g,
@@ -342,11 +383,12 @@ export function dragon(type) {
       sheathe(g, leg, M, 9, 8, 0.14, 0.81, 0.185, 0.447);
       talons(g, a, M, spike);
       batch(g);
+      legs.push(limb(g, back));
     }
     const pivot = group(body, s * 0.65, 0.31, -0.73);
     pivot.scale.x = s;
     const wing = group(pivot);
-    wings.push(wing);
+
     const palm = [3.437, 2.039, -1.644];
     const arm = sweep(
       wing,
@@ -380,6 +422,18 @@ export function dragon(type) {
     const curves = ribs.map(
       (pts) => new T.CatmullRomCurve3(pts.map((p) => V(...p))),
     );
+    // Keep the panel number through batching so both sides of each seam
+    // follow the same digit, even when adjacent fingers overlap in a fold.
+    function panel(i, geometry) {
+      geometry.setAttribute(
+        "panel",
+        new T.Uint8BufferAttribute(
+          new Uint8Array(geometry.attributes.position.count).fill(i),
+          1,
+        ),
+      );
+      mesh(wing, geometry, membrane);
+    }
     for (let i = 0; i < 5; i++) {
       const tip = V(...ribs[i][3]);
       sweep(
@@ -389,8 +443,8 @@ export function dragon(type) {
         10,
         20,
       );
-      mesh(
-        wing,
+      panel(
+        i,
         surface(49, 27, (a, b) => {
           const p = curves[i].getPoint(a).lerp(curves[i + 1].getPoint(a), b);
           const billow = Math.sin(Math.PI * b) * a;
@@ -412,7 +466,6 @@ export function dragon(type) {
           );
           return p.toArray();
         }),
-        membrane,
       );
       const v = curves[i].getPoint(0.95);
       spike(
@@ -424,15 +477,14 @@ export function dragon(type) {
       );
     }
     // webbing between elbow and armpit
-    mesh(
-      wing,
-      surface(14, 10, (a, b) =>
+    panel(
+      5,
+      surface(32, 10, (a, b) =>
         curves[5]
-          .getPoint(0.333 + a * 0.667)
+          .getPoint((17 + a * 32) / 49)
           .lerp(V(0, 0, 0), b)
           .toArray(),
       ),
-      membrane,
     );
     fingers(wing, curves, M, spike);
     spike(
@@ -444,96 +496,23 @@ export function dragon(type) {
       true,
     );
     batch(wing);
+    wings.push(wingRig(wing, curves, s));
   }
   batch(body);
-  // All wing surfaces share the same bend field, including their spars and claws.
-  const flutter = { value: 0 },
-    bend = { value: 0 },
-    fold = { value: 0 };
-  const wingMaterials = new Map();
-  wings.forEach((w) =>
-    w.children.forEach((item) => {
-      if (!wingMaterials.has(item.material)) {
-        const m = item.material.clone();
-        const isWeb = item.material === membrane;
-        m.userData.movingWing = true;
-        m.onBeforeCompile = (shader) => {
-          shader.uniforms.flutter = flutter;
-          shader.uniforms.bend = bend;
-          shader.uniforms.fold = fold;
-          shader.vertexShader =
-            "uniform float flutter;uniform float bend;uniform float fold;\n" +
-            shader.vertexShader
-              .replace(
-                "#include <beginnormal_vertex>",
-                `
- #include <beginnormal_vertex>
- // Inverse transpose of the span-wise bend, for moving highlights.
- if(position.x>2.5){
- objectNormal.x=(objectNormal.x-objectNormal.y*(bend*(position.x-2.5)*.182-fold*.275)-objectNormal.z*fold*1.07)/(1.-fold*.74);
- }
- `,
-              )
-              .replace(
-                "#include <begin_vertex>",
-                `
- #include <begin_vertex>
- float reach=max(0.,position.x-2.5);
- transformed.y+=bend*reach*reach*.091;
- transformed.x-=reach*fold*.74;
- transformed.z+=reach*fold*1.07;
- transformed.y-=fold*reach*.275;
- ${isWeb ? "transformed.y+=flutter*sin(uv.y*3.14159265)*uv.x*uv.x*sin(uv.y*8.+uv.x*5.);" : ""}
- `,
-              );
-        };
-        m.customProgramCacheKey = () => (isWeb ? "sailFlex" : "wingBend");
-        wingMaterials.set(item.material, m);
-      }
-      item.material = wingMaterials.get(item.material);
-    }),
-  );
-  function animate(
-    t,
-    f,
-    breath,
-    flight,
-    bank = 0,
-    phase = 4.42 * t,
-    power = 1,
-  ) {
-    ride(t, bank, flight);
-    expression(t, breath);
-    energy(t, breath);
-    const beat = flight ? Math.sin(phase) * power : Math.sin(t * 1.36);
-    bend.value = flight ? -0.61 * Math.cos(phase) * power : beat * 0.12;
-    flutter.value =
-      (0.074 + Number(flight) * 0.173) *
-      Math.sin(flight ? phase * 2 : t * 2.72);
-    fold.value = f;
-    for (const w of wings) {
-      w.rotation.order = "YXZ";
-      w.rotation.z =
-        (flight ? 0.39 * beat + 0.045 : 0.253 + 0.076 * beat) * (1 - f) +
-        0.344 * f;
-      w.rotation.y = -0.31 * f;
-      w.scale.z = 1 - 0.44 * f;
-    }
-    for (let i = 0; i < tail.length; i++) {
-      tail[i].rotation.y = 0.11 * Math.sin(1.74 * t - i * 0.54) - bank * 0.08;
-      tail[i].rotation.x =
-        0.072 * Math.cos(2.28 * t - i * 0.56) + (i === 0 ? 0.28 : -0.044);
-    }
-    legs.forEach(
-      ({ g, back }) =>
-        (g.rotation.x =
-          (flight ? (back ? -1.33 : -1.05) : back ? -0.55 : -0.13) +
-          0.064 * beat),
-    );
-    head.rotation.y = breath ? 0 : 0.052 * Math.sin(1.4 * t);
-    head.rotation.x = (flight ? -0.21 : -0.086) + 0.046 * beat;
-    jaw.rotation.x = -0.069 - 0.38 * breath - 0.021 * (1 + beat);
-    body.position.y = flight ? 0.12 * beat : 0.09 * beat;
-  }
+  const neck = spine(body, head);
+  const animate = animateRig({
+    body,
+    head,
+    jaw,
+    legs,
+    tail,
+    wings,
+    ride,
+    expression,
+    energy,
+    type,
+    neck,
+    sail,
+  });
   return { root, head, animate, glow, type };
 }

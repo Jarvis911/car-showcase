@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Move,
   Bird,
+  Wind,
   Eye,
   Scan,
   RotateCcw,
@@ -47,6 +48,7 @@ const icons = {
   ChevronUp,
   Move,
   Bird,
+  Wind,
   Eye,
   Scan,
   RotateCcw,
@@ -247,8 +249,11 @@ async function go(v) {
   try {
     game ??= await engine($("#world"), keys, update, ending);
     const studio = v === "viewer";
-    for (const b of all(".bar button")) b.classList.remove("on");
-    $("#wings span").textContent = "Fold wings";
+    for (const b of all(".bar button")) {
+      b.classList.remove("on");
+      if (b.id !== "reset") b.setAttribute("aria-pressed", "false");
+    }
+    $("#wings").title = $("#wings span").textContent = "Fold wings";
     $("#detail span").textContent = "Head";
     $("#prompt").dataset.stage = "";
     await game.start(v, pick);
@@ -307,12 +312,22 @@ for (const button of all(".bar button"))
     if (button.id === "reset") {
       all(".bar button").forEach((b) => b.classList.remove("on"));
       $("#detail span").textContent = "Head";
-      $("#wings span").textContent = "Fold wings";
+      $("#wings").title = $("#wings span").textContent = "Fold wings";
     } else button.classList.toggle("on", on);
     if (button.id === "detail") $("#eye").classList.remove("on");
     if (button.id === "eye") $("#detail").classList.remove("on");
-    if (button.id === "wings")
-      $("#wings span").textContent = on ? "Spread wings" : "Fold wings";
+    if (button.id === "soar") {
+      $("#wings").classList.remove("on");
+      $("#wings").title = $("#wings span").textContent = "Fold wings";
+    }
+    if (button.id === "wings") {
+      $("#soar").classList.remove("on");
+      $("#wings").title = $("#wings span").textContent = on
+        ? "Spread wings"
+        : "Fold wings";
+    }
+    for (const item of all(".bar button:not(#reset)"))
+      item.setAttribute("aria-pressed", item.classList.contains("on"));
   };
 const alias = {
   KeyW: "ArrowUp",

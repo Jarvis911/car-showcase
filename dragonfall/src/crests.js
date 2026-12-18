@@ -11,7 +11,7 @@ export function crests(head, body, type, glow, M, spike) {
   });
   const veins = mat(glow, 0.24, 0.42, {
     emissive: glow,
-    emissiveIntensity: 0.46,
+    emissiveIntensity: 0.16,
   });
   const ears = [];
   for (const s of [-1, 1]) {
@@ -137,12 +137,19 @@ export function crests(head, body, type, glow, M, spike) {
         );
     }
   }
-  return (time, power) => {
-    veins.emissiveIntensity = 0.48 + 0.177 * Math.sin(time * 2.9) + power * 2.6;
+  return (time, power, flight, bank) => {
+    veins.emissiveIntensity = 0.16 + 0.112 * Math.sin(time * 2.9) + power * 2.6;
     ears.forEach((ear, j) => {
       ear.rotation.y =
-        (j ? 1 : -1) * (0.24 - 0.153 * power + 0.056 * Math.sin(time * 1.64));
-      ear.rotation.x = 0.031 * Math.sin(time * 2.67 + j);
+        (j ? 1 : -1) *
+        (0.167 +
+          0.177 * power +
+          0.056 * Math.sin(time * 1.64 + j * 0.51) -
+          (flight ? 0.19 : 0) +
+          0.065 * bank);
+      ear.rotation.x =
+        0.037 * Math.sin(time * 2.67 + j) +
+        0.14 * Math.exp(-((((time % 7.12) - 2.18 - j * 0.19) / 0.152) ** 2));
     });
   };
 }

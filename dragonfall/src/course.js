@@ -330,6 +330,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         bank,
         phase,
         effort,
+        drake.root.rotation.x,
       );
       drake.fx(t, fire, true);
     }

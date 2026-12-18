@@ -2,6 +2,12 @@
 
 A standalone Three.js game. Select Vaelor, Nivara or Rhaen. The viewer lets you rotate and zoom the model, inspect its head or eye, fold its wings and trigger its breath. Use the right mouse button to pan, or use two fingers on a touchscreen. Choose Eye again to return to the full-body view. Start Ride launches a silver Porsche on a fictional route inspired by Tianmen Mountain in Hunan, China.
 
+## Inspect the dragon
+
+Open 3D Viewer and choose Flight to see a sequence of wingbeats, glides and banks from any angle. Head and Eye follow the moving face. Fold wings stops flight and tucks the wings. Reset restores the resting pose and camera.
+
+Each dragon has 58 bones, including a shoulder, elbow, wrist and five three-joint fingers on each wing. Membranes share weights along the fingers. A separate nine-link tail responds to steering and pitch with a delay. The eyes have animated pupils and curved upper and lower lids.
+
 ## Play
 
 - The car moves forward automatically. Steer with A and D, accelerate with W, brake with S and boost with Space. Arrow keys work too.
@@ -22,8 +28,8 @@ Use Node.js 22.12+ or 24. Run `npm ci`, then `npm run dev` and visit http://loca
 
 With the development server running, set CHROME_PATH to a local Chromium executable if needed. The default is /usr/bin/chromium.
 
-- `node geometry.mjs` validates mesh indices and animated transforms across all three dragons.
-- `node inspect.mjs 0` captures model, eye and breath views. Choose 1 for Nivara or 2 for Rhaen.
+- `node geometry.mjs` checks mesh indices, bone weights, eyelid closure and animated vertex positions across all three dragons.
+- `node inspect.mjs 0` captures model, eye, breath and flight views. Set COUNT=6 to include a blink. Choose 1 for Nivara or 2 for Rhaen.
 - `node verify.mjs` simulates four runs at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, and finish.
 - `node smoke.mjs` checks the mobile menu, route, pause, resume, return, and 3D controls.
 - `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. This uses an instrumented development build.

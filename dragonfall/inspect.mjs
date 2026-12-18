@@ -20,12 +20,14 @@ try {
       /renderer\.render\(scene,\s*camera\)/,
       `
      window.checkPose=(a,pose,pos)=>{
+       const time = a==="blink" ? 3.75 : .41;
+       d.animate(time,0,a==="fire"?1:0,a==="flight",.09,1.8,1,0,true);
+       d.fx(time,a==="fire"?1:0,false)
        if(a!=='custom'){
-         macro=a==='eye';detail=a==='head'||a==='fire';const [target,loc]=homePose()
+         macro=a==='eye'||a==='blink';detail=a==='head'||a==='fire';const [target,loc]=homePose()
          controls.target.copy(target);camera.position.copy(loc)
        }else{controls.target.set(...pose);camera.position.set(...pos)}
        controls.update()
-       d.animate(.41,0,a==="fire"?1:0,false);d.fx(.41,a==="fire"?1:0,false)
        renderer.render(scene,camera)
        return renderer.info.render
      }
@@ -42,6 +44,8 @@ try {
     ["body"],
     ["eye"],
     ["fire"],
+    ["flight"],
+    ["blink"],
     ["custom", [0.46, 1.53, -4.12], [1.6, 1.72, -4.69]],
     ["custom", [2, 0.4, -1.9], [6, 4.9, -9]],
     ["custom", [0, -0.38, 0.5], [8, 0.19, 2.8]],

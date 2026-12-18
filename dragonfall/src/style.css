@@ -1014,3 +1014,28 @@ body[data-view="viewer"] {
 #hud[data-mode="fly"] {
   background: linear-gradient(#0005, transparent 16%);
 }
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .bar button {
+    padding-inline: 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 965px) {
+  .bar button {
+    padding-inline: 10px;
+  }
+  .bar span {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-aspect-ratio: 3/4) {
+  .bar button {
+    padding-inline: clamp(2px, 1.1vw, 7px);
+    min-width: 37px;
+  }
+  .bar span {
+    font-size: clamp(9px, 2.62vw, 11px);
+  }
+}
