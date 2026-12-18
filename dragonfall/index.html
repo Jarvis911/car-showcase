@@ -57,6 +57,15 @@
       <nav>
         <button
           class="tool"
+          id="tempo"
+          aria-pressed="false"
+          title="Quarter speed (T)"
+          aria-label="Quarter speed"
+        >
+          <i data-icon="Timer"></i><span>1×</span>
+        </button>
+        <button
+          class="tool"
           id="photo"
           title="Photo mode (P)"
           aria-label="Photo mode"
@@ -164,6 +173,14 @@
           </button>
           <button aria-label="Brake or dive" data-key="ArrowDown">
             <i data-icon="ChevronDown"></i>
+          </button>
+        </div>
+        <div class="rolls">
+          <button aria-label="Roll left" data-roll="-1">
+            <i data-icon="RotateCcw"></i>
+          </button>
+          <button aria-label="Roll right" data-roll="1">
+            <i data-icon="RotateCw"></i>
           </button>
         </div>
         <button aria-label="Boost or breath" data-key="Space" class="blast">

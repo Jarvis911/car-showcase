@@ -1,3 +1,4 @@
+import { rollControl } from "./roll";
 import { downwash } from "./wakes";
 import { ignitionFX } from "./ignition";
 import * as T from "three";
@@ -86,6 +87,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   ]);
   const fx = particles(world, map);
 
+  const trick = rollControl();
   const wake = downwash(world, map);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const transform = ignitionFX(world, vehicle, reduced);
@@ -145,6 +147,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     drake = model;
     transform.reset(drake);
     wake.reset();
+    trick.reset();
     rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
@@ -318,6 +321,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       fall = ease(cliff, cliff + 42, d),
       fly = mode === "fly",
       road = mode === "drive";
+    const arc = trick.step(dt, y + 132 - 1.75 * Math.cos(d * 0.0048), lift);
     const airborne = fly || mode === "change";
     vehicle.visible = d < ignition + 9;
     shadow.visible = road;
@@ -356,24 +360,26 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         3.4,
       );
       phase += dt * (2.56 + 1.96 * effort + 0.28 * pressure);
-      drake.root.position.set(x, y, -d);
+      drake.root.position.set(x + arc.x, y + arc.y, -d);
       drake.root.scale.setScalar(
         0.015 + 0.985 * Math.pow(ease(ignition, ignition + 42, d), 0.54),
       );
       drake.root.rotation.set(
-        0.84 * Math.atan2(vy, speed) + 0.18 * Math.sin(change * Math.PI),
+        0.84 * Math.atan2(vy, speed) +
+          0.18 * Math.sin(change * Math.PI) +
+          arc.pitch,
         -Math.atan2(vx, speed) * 0.86,
-        -bank * 0.72,
+        -bank * 0.72 + arc.roll,
         "YXZ",
       );
       drake.animate(
         t,
-        1 - change + change * dive * 0.22,
+        Math.max(arc.tuck, 1 - change + change * dive * 0.22),
         fire,
         true,
         bank,
         phase,
-        effort,
+        effort * (1 - arc.tuck),
         drake.root.rotation.x,
         false,
         1,
@@ -422,14 +428,30 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         x + direction * 6,
         y +
           lerp(
-            0.126 - fall * 1.22 - 1.65*ease(ignition,ignition+23,d),
+            0.126 - fall * 1.22 - 1.65 * ease(ignition, ignition + 23, d),
             1.34 + vy * 0.109 - 1.55 * ease(105, 123, -y),
             change,
           ),
         -d - lerp(8 - 4 * fall, 8, change),
       );
     }
-    if (airborne) wake.frame(t, drake, camera, d, x, y, bank, pressure);
+    if (airborne) {
+      cam.y += arc.y * 0.41;
+      cam.z += arc.tuck * 4.5;
+      look.y += arc.y * 0.85;
+      look.x += arc.x * 0.72;
+      wake.frame(
+        t,
+        drake,
+        camera,
+        d,
+        x + arc.x,
+        y + arc.y,
+        bank,
+        pressure,
+        arc.tuck,
+      );
+    }
     fx.frame(dt);
     flare.visible = flash > 0;
     flare.position.set(x, y + 1, -d + 2);
@@ -445,7 +467,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       ) + Math.min(20, (portrait - 1) * 21);
     camera.updateProjectionMatrix();
     camera.lookAt(look);
-    camera.rotateZ(-bank * (reduced ? 0.042 : 0.115));
+    camera.rotateZ(
+      -bank * (reduced ? 0.042 : 0.115) - (reduced ? 0 : arc.rate * 0.092),
+    );
     const velocity =
       Math.hypot(
         speed,
@@ -458,7 +482,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       velocity,
       fire > 0.24 || flash > 0.37 || boost > 0.72,
       weather,
-      fly ? effort * Math.max(0, -Math.cos(phase)) : 0,
+      fly ? Math.max(arc.tuck, effort * Math.max(0, -Math.cos(phase))) : 0,
     );
     update({
       speed: velocity,
@@ -473,6 +497,11 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   return {
     start,
     frame,
+    roll(side) {
+      if (mode !== "fly" || finished || !trick.begin(side, speed)) return false;
+      hit(114, 46, 0.19, 0.47);
+      return true;
+    },
     subject() {
       return vehicle.visible
         ? vehicle.position.clone().add(V(0, 0.79, 0))

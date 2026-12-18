@@ -26,6 +26,8 @@ import {
   Wind,
   Eye,
   Scan,
+  Timer,
+  RotateCw,
   RotateCcw,
   Pause,
   X,
@@ -57,6 +59,8 @@ const icons = {
   Wind,
   Eye,
   Scan,
+  Timer,
+  RotateCw,
   RotateCcw,
   Pause,
   X,
@@ -154,6 +158,7 @@ function setView(v) {
   document.body.dataset.view = v;
   keys.clear();
   if (v === "home") {
+    document.body.removeAttribute("data-clean");
     game?.stop();
     mix("home", 0, false);
     requestAnimationFrame(sparks);
@@ -196,6 +201,9 @@ function controls() {
       row("Accelerate / climb", "W", "↑") +
       row("Brake / dive", "S", "↓") +
       row("Boost / breath", "Space") +
+      row("Barrel roll", "Q", "E") +
+      row("Quarter speed", "T") +
+      row("Hide controls", "H") +
       row("Photo mode", "P") +
       row("Pause", "Esc") +
       '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
@@ -230,7 +238,7 @@ function update(s) {
       s.mode === "drive"
         ? "<kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd> Accelerate <kbd>Space</kbd> Boost"
         : s.mode === "fly"
-          ? "<kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd><kbd>S</kbd> Climb / dive <kbd>Space</kbd> Breath"
+          ? "<kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd><kbd>S</kbd> Climb / dive <kbd>Space</kbd> Breath <kbd>Q</kbd><kbd>E</kbd> Roll"
           : "";
   }
 }
@@ -264,6 +272,9 @@ async function go(v) {
     $("#detail span").textContent = "Head";
     $("#prompt").dataset.stage = "";
     await game.start(v, pick);
+    $("#tempo").setAttribute("aria-pressed", "false");
+    $("#tempo span").textContent = "1×";
+    document.body.removeAttribute("data-clean");
     setView(studio ? "viewer" : "ride");
   } catch (err) {
     console.error(err);
@@ -278,6 +289,18 @@ async function go(v) {
   }
 }
 all("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+function tempo() {
+  if (busy || modal || view === "home") return;
+  const on = game.slowMotion();
+  $("#tempo").setAttribute("aria-pressed", on);
+  $("#tempo span").textContent = on ? "¼×" : "1×";
+}
+$("#tempo").onclick = tempo;
+for (const button of all("[data-roll]"))
+  button.onclick = () => game.roll(Number(button.dataset.roll));
+$("#world").addEventListener("pointerdown", () =>
+  document.body.removeAttribute("data-clean"),
+);
 function togglePhoto() {
   if (busy || view === "home" || (modal && modal !== "photo")) return;
   keys.clear();
@@ -384,6 +407,14 @@ onkeydown = (e) => {
     return;
   }
   if (busy || modal) return;
+  if (view !== "home" && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (e.code === "KeyT") return tempo();
+    if (view === "ride") {
+      if (e.code === "KeyH") return document.body.toggleAttribute("data-clean");
+      if (e.code === "KeyQ" || e.code === "KeyE")
+        return game.roll(e.code === "KeyQ" ? -1 : 1);
+    }
+  }
   let k = alias[e.code] || e.code;
   if (k === "Escape") {
     e.preventDefault();

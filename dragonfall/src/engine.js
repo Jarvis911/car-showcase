@@ -133,7 +133,9 @@ export async function engine(canvas, keys, update, ending) {
         ),
     ];
   }
-  let photo;
+  let photo,
+    slow = false,
+    timeScale = 1;
   function resize(preserve = false) {
     if (photo) return photo.resize();
     camera.aspect = innerWidth / innerHeight;
@@ -157,7 +159,9 @@ export async function engine(canvas, keys, update, ending) {
   controls.addEventListener("start", () => (focus = false));
   function frame(now) {
     if (!running || paused) return;
-    const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.08);
+    const wall = T.MathUtils.clamp((now - last) / 1000, 0, 0.08);
+    timeScale = lerp(timeScale, slow ? 0.25 : 1, 1 - Math.exp(-wall * 14));
+    const dt = wall * timeScale;
     last = now;
     t += dt;
     if (studio) {
@@ -277,6 +281,8 @@ export async function engine(canvas, keys, update, ending) {
       trip.start(v, d);
     }
     t = 0;
+    slow = false;
+    timeScale = 1;
     last = performance.now();
     running = true;
     paused = false;
@@ -309,6 +315,12 @@ export async function engine(canvas, keys, update, ending) {
     start,
     stop,
     inspect,
+    slowMotion() {
+      return (slow = !slow);
+    },
+    roll(side) {
+      return !paused && !studio && trip.roll(side);
+    },
     openPhoto() {
       this.pause(true);
       const target = studio ? controls.target.clone() : trip.subject();

@@ -77,11 +77,12 @@ export function downwash(world, map) {
   reset();
   return {
     reset,
-    frame(t, drake, camera, d, x, y, bank, load) {
+    frame(t, drake, camera, d, x, y, bank, load, tuck = 0) {
       if (!drake.tips) return;
       const wet = moisture(d, y);
       humidity.value =
         0.033 +
+        0.88 * tuck +
         0.48 * wet +
         0.174 * storm(d) +
         0.089 * Math.abs(bank) +

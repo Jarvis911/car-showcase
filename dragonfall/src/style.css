@@ -1155,3 +1155,61 @@ body[data-photo] #world:active {
     display: none;
   }
 }
+[data-view="home"] #tempo,
+body[data-view="ride"][data-clean] :is(header, #hud),
+#hud:not([data-mode="fly"]) .rolls {
+  display: none;
+}
+#tempo {
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+}
+#tempo span {
+  width: 23px;
+  text-align: left;
+}
+#tempo[aria-pressed="true"] {
+  color: var(--gold);
+}
+#touch .rolls {
+  display: flex;
+  position: absolute;
+  right: 0;
+  bottom: 100px;
+  gap: 9px;
+}
+#touch .rolls button {
+  position: static;
+}
+@media (max-width: 495px) {
+  body:not([data-view="home"]) nav {
+    gap: 0;
+    margin-right: -4px;
+  }
+  body:not([data-view="home"]) header {
+    left: 12px;
+    right: 12px;
+  }
+  body:not([data-view="home"]) .tool {
+    min-width: 33px;
+    padding: 0 4px;
+  }
+  #tempo span {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  #help span,
+  .divider {
+    display: none;
+  }
+  #hud #prompt {
+    display: none;
+  }
+}
+@media (max-height: 435px) and (orientation: landscape) {
+  #touch .rolls {
+    right: 84px;
+    bottom: 34px;
+  }
+}
