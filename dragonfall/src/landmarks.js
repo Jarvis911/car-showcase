@@ -125,12 +125,14 @@ export function landmarks(
      void main(){ st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 st; uniform float clock;
     void main(){
-      float x=st.x,y=sqrt(max(st.y,.00001))-.52*clock;
+      float y=sqrt(max(st.y,.00001))-.39*clock;
+      float x=st.x+.029*sin(12.*y+st.x*5.)+.014*cos(53.*y+st.x*13.);
+      float spray=.72+.24*cos(27.*y+sin(21.*x))+ .09*sin(174.*y+7.*x);
       float broken=.5+.5*sin(47.*x+3.*sin(15.*x+4.*y)+sin(14.*y));
       float streak=.5+.5*sin(122.*x+sin(19.*y)+cos(32.*x));
       float froth=.5+.5*sin(279.*x+sin(35.*y)*2.+sin(11.*x));
-      float a=smoothstep(.0,.18,min(x,1.-x))*(.17+.48*broken+.16*streak+.19*froth);
-      gl_FragColor=vec4(mix(vec3(.18,.34,.47),vec3(.94,.97,1.),a),a);
+      float a=spray*smoothstep(.0,.25,min(x,1.-x))*(.29+.31*broken+.23*streak+.17*froth);
+      gl_FragColor=vec4(mix(vec3(.18,.34,.47),vec3(.73,.88,.94),a),a);
       #include <colorspace_fragment>
     }`,
   });
@@ -211,7 +213,8 @@ function paperLights(g, glow, rand) {
     n,
   );
   g.add(lanterns, light);
-  const matrix = new T.Matrix4();
+  const matrix = new T.Matrix4(),
+    scale = new T.Vector3();
   const lanternData = Array.from({ length: n }, (_, i) => {
     const d = 1650 + rand() * 291,
       s = i % 2 ? 1 : -1;
@@ -234,8 +237,7 @@ function paperLights(g, glow, rand) {
       const dx = x + 1.9 * Math.sin(phase * 0.74),
         dy = y + 2.3 * Math.sin(phase * 0.42) + 0.49 * Math.cos(phase);
       matrix.makeRotationZ(0.12 * Math.cos(phase));
-      matrix.multiplyScalar(size);
-      matrix.elements[15] = 1;
+      matrix.scale(scale.setScalar(size));
       matrix.setPosition(dx, dy, z);
       lanterns.setMatrixAt(i, matrix);
       const flash = size * (1 + 0.062 * Math.sin(phase * 9));

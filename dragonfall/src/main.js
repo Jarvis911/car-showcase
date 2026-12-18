@@ -6,6 +6,9 @@ import {
   Flame,
   Snowflake,
   Zap,
+  Camera,
+  Download,
+  Smartphone,
   Gamepad2,
   Volume2,
   VolumeX,
@@ -34,6 +37,9 @@ const icons = {
   Flame,
   Snowflake,
   Zap,
+  Camera,
+  Download,
+  Smartphone,
   Gamepad2,
   Volume2,
   VolumeX,
@@ -190,6 +196,7 @@ function controls() {
       row("Accelerate / climb", "W", "↑") +
       row("Brake / dive", "S", "↓") +
       row("Boost / breath", "Space") +
+      row("Photo mode", "P") +
       row("Pause", "Esc") +
       '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
   );
@@ -271,6 +278,37 @@ async function go(v) {
   }
 }
 all("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+function togglePhoto() {
+  if (busy || view === "home" || (modal && modal !== "photo")) return;
+  keys.clear();
+  if (modal === "photo") {
+    modal = "";
+    document.body.removeAttribute("data-photo");
+    $("#photolab").hidden = true;
+    game.closePhoto();
+    $("#photo").focus({ preventScroll: true });
+    return;
+  }
+  modal = "photo";
+  mix("pause", 0, false);
+  document.body.dataset.photo = "";
+  $("#photolab").hidden = false;
+  game.openPhoto();
+  $("#exitPhoto").focus({ preventScroll: true });
+}
+$("#photo").onclick = $("#exitPhoto").onclick = togglePhoto;
+$("#savePhoto").onclick = async () => {
+  const button = $("#savePhoto");
+  button.disabled = true;
+  try {
+    await game.savePhoto();
+  } catch (error) {
+    console.error(error);
+    alert("Couldn't save this photo. Please try again.");
+  } finally {
+    button.disabled = false;
+  }
+};
 $("#pause").onclick = pause;
 $("#help").onclick = controls;
 $("#back").onclick = () => go("home");
@@ -336,6 +374,15 @@ const alias = {
   KeyD: "ArrowRight",
 };
 onkeydown = (e) => {
+  if (
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    (e.code === "KeyP" || (modal === "photo" && e.code === "Escape"))
+  ) {
+    if (!e.repeat) togglePhoto();
+    return;
+  }
   if (busy || modal) return;
   let k = alias[e.code] || e.code;
   if (k === "Escape") {

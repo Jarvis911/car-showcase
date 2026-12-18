@@ -10,6 +10,14 @@ Each dragon has 58 bones, including a shoulder, elbow, wrist and five three-join
 
 For a close look, turn on Flight, choose Head, then toggle Breath. The chest and shoulder plates move together under load, and the jaw stretches the folds at the back of the mouth. In Eye view the dragon tracks the camera as you orbit. In the rain, the hide darkens and becomes more reflective.
 
+Vaelor has hooked leading edges, Nivara has longer swept fingers and Rhaen has a broad fan. The articulated ribs, wingtips and wake trails follow each model’s outline. The rider wears a trimmed cape that moves with each bank.
+
+## Photo mode
+
+Press **P** or tap the camera in the viewer or during a ride to freeze the scene. Drag to orbit, pinch or scroll to zoom, and change the field of view with the slider. **9:16** pulls the camera back on wide screens and frames a vertical shot. **Save PNG** exports a clean 1080 × 1920 image in portrait mode or an image with a 1920-pixel long edge in screen mode. Press **P**, **Escape** or **Return** to continue.
+
+For a sunset photo, wait for the mist to clear on the last climb and the first floating lanterns to appear. For a storm shot, watch for the suspension bridge after the first pair of waterfalls.
+
 ## Play
 
 - The car moves forward automatically. Steer with A and D, accelerate with W, brake with S and boost with Space. Arrow keys work too.

@@ -470,6 +470,11 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   return {
     start,
     frame,
+    subject() {
+      return vehicle.visible
+        ? vehicle.position.clone().add(V(0, 0.79, 0))
+        : drake.root.position.clone().add(V(0, 1, 0));
+    },
     hide() {
       world.visible = false;
     },

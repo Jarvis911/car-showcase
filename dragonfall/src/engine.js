@@ -1,3 +1,4 @@
+import { photoSession } from "./photo";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -132,7 +133,9 @@ export async function engine(canvas, keys, update, ending) {
         ),
     ];
   }
-  function resize() {
+  let photo;
+  function resize(preserve = false) {
+    if (photo) return photo.resize();
     camera.aspect = innerWidth / innerHeight;
     renderer.setPixelRatio(
       Math.min(
@@ -143,7 +146,7 @@ export async function engine(canvas, keys, update, ending) {
     );
     renderer.setSize(innerWidth, innerHeight, false);
     camera.updateProjectionMatrix();
-    if (studio) {
+    if (studio && preserve !== true) {
       const [target, pos] = homePose();
       controls.target.copy(target);
       camera.position.copy(pos);
@@ -305,6 +308,20 @@ export async function engine(canvas, keys, update, ending) {
     start,
     stop,
     inspect,
+    openPhoto() {
+      this.pause(true);
+      const target = studio ? controls.target.clone() : trip.subject();
+      photo = photoSession(renderer, scene, camera, target, studio);
+    },
+    savePhoto() {
+      return photo.save();
+    },
+    closePhoto() {
+      photo.close();
+      photo = null;
+      resize(true);
+      this.pause(false);
+    },
     pause(val) {
       if (val === paused || !running) return;
       paused = val;

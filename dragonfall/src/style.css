@@ -1039,3 +1039,119 @@ body[data-view="viewer"] {
     font-size: clamp(9px, 2.62vw, 11px);
   }
 }
+[data-view="home"] #photo,
+body[data-photo] :is(header, #hud, #studio) {
+  display: none;
+}
+body[data-photo] {
+  background: #05070a;
+}
+body[data-photo] #world {
+  inset: 0;
+  margin: auto;
+  cursor: grab;
+}
+body[data-photo] #world:active {
+  cursor: grabbing;
+}
+.photoTop,
+.photoDock {
+  display: flex;
+  position: fixed;
+  align-items: center;
+  z-index: 6;
+  font-size: 14px;
+}
+.photoTop {
+  top: max(16px, env(safe-area-inset-top), 4vh);
+  left: var(--edge);
+  right: var(--edge);
+  justify-content: space-between;
+  pointer-events: none;
+}
+.photoTop button,
+.photoDock {
+  pointer-events: auto;
+  background: #090f19cc;
+  border: 1px solid #ffffff36;
+  box-shadow: 0 4px 25px #0004;
+  border-radius: 14px;
+  backdrop-filter: blur(15px);
+}
+.photoTop button {
+  padding: 0 17px;
+  height: 44px;
+  font-weight: 600;
+  gap: 9px;
+}
+#savePhoto {
+  background: #ffdfaa;
+  color: #23150d;
+}
+#savePhoto:hover {
+  background: #fff2d7;
+}
+#savePhoto:disabled {
+  opacity: 0.65;
+}
+.photoDock {
+  gap: 9px;
+  bottom: max(4vh, env(safe-area-inset-bottom), 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px;
+}
+.photoDock label {
+  border-inline: 1px solid #ffffff30;
+  padding-inline: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.photoDock button {
+  padding: 0 13px;
+  height: 41px;
+  gap: 8px;
+  border-radius: 9px;
+}
+.photoDock button[aria-pressed="true"] {
+  background: #f7c88025;
+  color: var(--gold);
+}
+.photoDock button:hover {
+  color: var(--gold);
+}
+#lens {
+  width: min(26vw, 196px);
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+#degrees {
+  width: 31px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .photoTop {
+    left: 14px;
+    right: 14px;
+  }
+  .photoTop button {
+    padding-inline: 12px;
+  }
+  .photoDock {
+    gap: 2px;
+  }
+  .photoDock label {
+    padding-inline: 9px;
+  }
+  .photoDock button {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 360px) {
+  body:not([data-view="home"]) #help {
+    display: none;
+  }
+}

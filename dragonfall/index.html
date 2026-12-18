@@ -55,6 +55,14 @@
       <div class="brand"><img src="./crest.svg" alt="" />Dragonfall</div>
       <button id="back" class="tool"><i data-icon="ArrowLeft"></i>Back</button>
       <nav>
+        <button
+          class="tool"
+          id="photo"
+          title="Photo mode (P)"
+          aria-label="Photo mode"
+        >
+          <i data-icon="Camera"></i>
+        </button>
         <button id="help" class="tool" aria-label="Controls" title="Controls">
           <i data-icon="Gamepad2"></i><span>Controls</span>
         </button>
@@ -73,6 +81,33 @@
         </button>
       </nav>
     </header>
+    <section id="photolab" hidden aria-label="Photo mode">
+      <div class="photoTop">
+        <button id="exitPhoto" class="tool" title="Return (Esc)">
+          <i data-icon="ArrowLeft"></i>Return
+        </button>
+        <button id="savePhoto">
+          <i data-icon="Download"></i><span>Save PNG</span>
+        </button>
+      </div>
+      <div class="photoDock">
+        <button id="portrait" aria-pressed="false" title="Portrait 9:16">
+          <i data-icon="Smartphone"></i>9:16
+        </button>
+        <label
+          ><input
+            id="lens"
+            aria-label="Field of view"
+            type="range"
+            min="15"
+            max="90"
+            step="1" /><output id="degrees" for="lens"></output
+        ></label>
+        <button id="resetPhoto" aria-label="Reset camera" title="Reset camera">
+          <i data-icon="RotateCcw"></i>
+        </button>
+      </div>
+    </section>
     <section id="studio">
       <div id="caption">
         <small></small>

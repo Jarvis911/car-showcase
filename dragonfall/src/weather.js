@@ -133,8 +133,8 @@ const skyShader = `
     vec3 r=normalize(direction);
     vec2 uv=vec2(.542+atan(r.x,-r.z)*.376,.506+asin(clamp(r.y,-1.,1.))*.799);
     // Mirror the distant panorama behind the player for orbit shots.
-    uv.x=abs(mod(uv.x,2.)-1.);
-    uv.x=1.-uv.x;
+    uv.x=1.-abs(mod(uv.x,2.)-1.);
+    uv.x=mix(uv.x,.5,smoothstep(.83,1.,r.z));
     vec3 sky=texture2D(skyMap,clamp(uv,.001,.999)).rgb;
     float fog=1.-smoothstep(-.1,.22,uv.y);
     sky=mix(sky,vec3(.27,.36,.47),fog);
