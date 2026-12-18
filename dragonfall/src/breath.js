@@ -141,7 +141,11 @@ export function breathFX(d, map) {
     bolts.frustumCulled = false;
     g.add(bolts);
   }
-  return (t, power, flight) => {
+  g.traverse((o) => {
+    if (o.isMesh || o.isLine) o.layers.enable(1);
+  });
+  return (t, power, flight, angle = 0) => {
+    g.rotation.x = -angle;
     clock.value = t;
     const puff = Math.max(0, -Math.cos(t * 1.51 + 0.19 * Math.sin(t * 0.74)));
     nares.visible = !flight && (puff > 0.01 || power > 0.05);

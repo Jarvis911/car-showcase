@@ -1,6 +1,6 @@
 let context, master, osc, filter, rpm, wind, hiss, airGain, rumble;
 let enabled = false;
-let wash, thump, throat, breathing;
+let splash, wash, thump, throat, breathing;
 function layer(frequency, q) {
   const source = context.createBufferSource(),
     band = context.createBiquadFilter(),
@@ -47,6 +47,7 @@ export function sound(active) {
     gain.gain.value = 0.19;
     wind.connect(hiss).connect(gain).connect(master);
     wind.start();
+    splash = layer(2450, 0.68);
     wash = layer(390, 0.71);
     thump = layer(76, 1.6);
     throat = layer(124, 3.1);
@@ -101,7 +102,7 @@ export function thunder(side = 0) {
   noise.start();
   noise.stop(t + 2.97);
 }
-export function mix(stage, speed, flare, storm = 0, wing = 0) {
+export function mix(stage, speed, flare, storm = 0, wing = 0, water = 0) {
   if (!enabled) return;
   const t = context.currentTime;
   const drive = stage === "drive";
@@ -111,6 +112,16 @@ export function mix(stage, speed, flare, storm = 0, wing = 0) {
     rumble = null;
   }
   const breath = !drive && !quiet && flare;
+  splash.gain.setTargetAtTime(
+    quiet ? 0 : 0.34 * water,
+    t,
+    water ? 0.046 : 0.17,
+  );
+  splash.band.frequency.setTargetAtTime(
+    1390 + speed * 4.7 + 216 * Math.sin(t * 8.2),
+    t,
+    0.052,
+  );
   const beat = quiet ? 0 : wing * wing;
   wash.gain.setTargetAtTime(0.55 * beat, t, 0.108);
   wash.band.frequency.setTargetAtTime(686 - 432 * wing, t, 0.08);

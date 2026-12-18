@@ -1,3 +1,5 @@
+import { riverBreath, surfaceReaction } from "./elements";
+import { waterLevel, waterCenter } from "./skim";
 import { maples, leafDrift } from "./maples";
 import { riverMirror } from "./reflection";
 import { riverbanks } from "./understory";
@@ -62,7 +64,7 @@ function needles(rand) {
     forceSinglePass: true,
   });
 }
-export function forestBuilder(rand, turf, soil) {
+export function forestBuilder(rand, turf, soil, track, parent) {
   const fir = needles(rand);
   let positions = [],
     uv = [],
@@ -111,8 +113,8 @@ export function forestBuilder(rand, turf, soil) {
   }
   // The channel bends beneath the route. Heights are measured from its
   // banks, leaving a clear path even when diving at full steering lock.
-  const center = (d) => east(d) + 3 * Math.sin(0.04 * d);
-  const bed = (d) => -132 + 1.75 * Math.cos(d * 0.0048);
+  const center = waterCenter,
+    bed = waterLevel;
   function ground(x, d) {
     const timber = forest(d),
       r = Math.abs(x - center(d));
@@ -182,6 +184,7 @@ export function forestBuilder(rand, turf, soil) {
     dragon.fin.getWorldPosition(joints[3]);
   }
   const streamTime = { value: 0 };
+  const jet = riverBreath(parent, streamTime);
   const rider = { value: new T.Vector3(0, 200, 0) };
   // The trunks stay rooted while the crowns bend in passing gusts.
   fir.onBeforeCompile = (shader) => {
@@ -215,6 +218,8 @@ export function forestBuilder(rand, turf, soil) {
   };
   river.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, mirror.uniforms);
+    Object.assign(shader.uniforms, jet.uniforms);
+    shader.uniforms.track = track;
     shader.uniforms.tide = streamTime;
     shader.uniforms.chop = { value: smoke() };
     shader.uniforms.joints = { value: joints };
@@ -229,7 +234,7 @@ export function forestBuilder(rand, turf, soil) {
    `,
       );
     shader.fragmentShader =
-      `uniform sampler2D pool; uniform mat4 reflectedView; uniform float reflectionWeight;
+      `uniform vec4 strike[17], track[24];uniform float element, jetActive; uniform sampler2D pool; uniform mat4 reflectedView; uniform float reflectionWeight;
       uniform sampler2D chop; uniform float tide,discharge; uniform vec3 rider,joints[4],forks[2]; varying vec3 flow;
       float stroke(vec2 p,vec2 a,vec2 b,float w,float tip){
         vec2 d=b-a;
@@ -273,6 +278,26 @@ export function forestBuilder(rand, turf, soil) {
     float push=(1.-smoothstep(8.,20.,altitude))*smoothstep(-4.,5.,trail)*(1.-smoothstep(8.,33.,trail));
     float bow=abs(lateral+.21*b+.33*swirl)-1.55-max(0.,trail)*.36;
     float foam=exp(-.65*bow*bow)*push*smoothstep(-1.08,1.67,.5*b+.7*a+.79*swirl)*(.43+.45*eddy);
+    // Trace the fin through the bent channel, keeping foam attached to
+    // its original contact point after a bank or a pull-up.
+    float waveFront=0.;
+    if(flow.y>=track[0].y && flow.y<track[23].y && track[0].z>tide-.55){
+      for(int j=0;j<23;j++){
+        vec4 start=track[j],end=track[j+1];
+        if(flow.y<start.y||flow.y>=end.y) continue;
+        vec4 contact=mix(start,end,(flow.y-start.y)/max(.0001,end.y-start.y));
+        float age=max(.0,tide-contact.z);
+        float force=contact.w*(1.-smoothstep(.21,.51,age));
+        float fromFin=abs(flow.z-contact.x+.095*swirl+.12*b);
+        float front=fromFin-.31-13.7*age;
+        float middle=exp(-fromFin*fromFin/(.24+age*6.));
+        waveFront=force*(exp(-1.72*front*front)+.39*middle);
+        float bubble=smoothstep(.33,.68,wave+.11*swirl+.18*eddy);
+        foam=max(foam,clamp(waveFront*(.56+.74*bubble)+.71*middle*force*bubble,0.,1.));
+        b+=waveFront*1.17*sin(front*6.3);
+        break;
+      }
+    }
     float reflectivity=1.-smoothstep(0.,12.,abs(x)+b+.87*sin(x*4.+a));
     vec3 reflection=mix(vec3(.021,.056,.048),mix(vec3(.32,.51,.64),vec3(.109,.19,.32),cloud),reflectivity);
     float fresnel=pow(1.-clamp(abs(normalize(sight).y),0.,1.),3.);
@@ -335,8 +360,10 @@ export function forestBuilder(rand, turf, soil) {
     float bodyShade=exp(-lateral*lateral*.28-trail*trail*.032);
     float wingShade=exp(-lateral*lateral*.014-(trail-.72)* (trail-.72)*.23);
     water*=1.-.45*max(bodyShade,wingShade)*(1.-smoothstep(11.,28.,altitude));
-    water=mix(water,vec3(.72,.91,.99),foam);
+    water=mix(water,vec3(.53,.75,.82),foam);
+    water+=vec3(.13,.17,.22)*waveFront*(.26+.79*eddy);
     water+=vec3(.18,.27,.3)*pow(max(0.,.5*b),4.)*smoothstep(6.,9.,abs(x))*.57;
+    ${surfaceReaction}
     diffuseColor.rgb=water;
    `,
       );
@@ -428,6 +455,7 @@ export function forestBuilder(rand, turf, soil) {
     }
   }
   return {
+    jet,
     reflect: mirror.reflect,
     tree,
     flush,

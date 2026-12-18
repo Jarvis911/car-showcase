@@ -12,6 +12,12 @@ For a close look, turn on Flight, choose Head, then toggle Breath. The chest and
 
 Vaelor has hooked leading edges, Nivara has longer swept fingers and Rhaen has a broad fan. The articulated ribs, wingtips and wake trails follow each model’s outline. The rider wears a trimmed cape that moves with each bank.
 
+## Skim the river
+
+Open [Fly the river](https://dragonfall-tianmen.vercel.app/?river) or choose **Fly the river** from the pause menu. Red-crowned cranes rise at the first bend. Release the controls to level out above the water. Hold **S** or the down arrow to extend the skim. Pull up with **W**, bank toward the shore or roll to break away.
+
+Hold **Space** or touch the breath button during the glide. Vaelor sends steam up from the surface, Nivara leaves a trail of cracked frost and Rhaen charges the ripples. Look for another low pass at the second lightning crossing. Press **T** to watch at quarter speed.
+
 ## Photo mode
 
 Press **P** or tap the camera in the viewer or during a ride to freeze the scene. Drag to orbit, pinch or scroll to zoom, and change the field of view with the slider. **9:16** pulls the camera back on wide screens and frames a vertical shot. **Save PNG** exports a clean 1080 × 1920 image in portrait mode or an image with a 1920-pixel long edge in screen mode. Press **P**, **Escape** or **Return** to continue.

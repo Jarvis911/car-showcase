@@ -1,3 +1,4 @@
+import { riverRun, waterLevel } from "./skim";
 import { rollControl } from "./roll";
 import { downwash } from "./wakes";
 import { ignitionFX } from "./ignition";
@@ -88,7 +89,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   const fx = particles(world, map);
 
   const trick = rollControl();
-  const wake = downwash(world, map, land.charge);
+  const wake = downwash(world, land.charge);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const transform = ignitionFX(world, vehicle, reduced);
   let anticipation = 0,
@@ -124,6 +125,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     if (o.isLight) o.layers.enable(1);
   });
   const lighting = lights && { ...lights, radiance };
+  let glide = 0,
+    impact = 0;
+  const tip = V();
   let mode,
     d,
     x,
@@ -153,6 +157,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     transform.reset(drake);
     wake.reset();
     trick.reset();
+    glide = impact = 0;
+    land.wash.reset();
+    land.jet.reset();
     anticipation = rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
@@ -300,6 +307,11 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
           (0.62 * Math.sin(t * 1.87) +
             0.39 * Math.sin(phase - 0.9) * effort +
             0.36 * pressure);
+      // The river supplies the low point of the manoeuvre. Pitch levels
+      // before the fin brushes the surface, then the exit trades speed for lift.
+      glide = riverRun(d, x, lift);
+      const clearance = 4.44 + 0.23 * Math.sin(t * 3.09) + 0.49 * climb;
+      y = lerp(y, Math.max(y - 16, waterLevel(d) + clearance), glide);
       if (dt > 0) {
         vx = smooth(vx, (x - prevX) / dt, 6.2);
         vy = smooth(vy, (y - prevY) / dt, 6.2);
@@ -390,11 +402,11 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         0.015 + 0.985 * Math.pow(ease(ignition, ignition + 42, d), 0.54),
       );
       drake.root.rotation.set(
-        0.84 * Math.atan2(vy, speed) +
+        (0.84 - 0.57 * glide) * Math.atan2(vy, speed) +
           0.18 * Math.sin(change * Math.PI) +
           arc.pitch,
         -Math.atan2(vx, speed) * 0.86,
-        -bank * 0.72 + arc.roll,
+        -bank * (0.72 - 0.56 * glide) + arc.roll,
         "YXZ",
       );
       drake.animate(
@@ -404,7 +416,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         true,
         bank,
         phase,
-        effort * (1 - arc.tuck),
+        effort * (1 - arc.tuck) * (1 - 0.91 * glide),
         drake.root.rotation.x,
         false,
         1,
@@ -414,7 +426,26 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         anticipation,
         land.reaction(d),
       );
-      drake.fx(t, fire, true);
+      if (fly) {
+        // Clearance follows the loaded wing, including barrel rolls.
+        if (glide > 0) {
+          let low = Infinity;
+          for (const joint of drake.tips) {
+            joint.getWorldPosition(tip);
+            low = Math.min(low, tip.y - waterLevel(-tip.z));
+          }
+          drake.root.position.y += Math.max(0, 0.68 - low);
+        }
+        const reach = glide * (1 - ease(0, 0.39, arc.tuck));
+        const fin = drake.trailPoint(reach);
+        const level = land.wash.update(t, fin, reach, drake);
+        if (level > 0.38 && impact <= 0.38) hit(95, 34, 0.19, 0.32);
+        impact = level;
+      }
+      const angle = 0.43 * glide * fire * (1 - ease(0, 0.38, arc.tuck));
+      drake.head.rotation.x -= angle * 0.38;
+      drake.fx(t, fire, true, angle);
+      land.jet.update(t, drake, angle, fire);
     }
     transform.update(d, drake);
     if (road) {
@@ -463,7 +494,10 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       );
     }
     if (airborne) {
-      cam.y += arc.y * 0.41;
+      // Keep the water line and the tail in frame, even in portrait.
+      cam.y += arc.y * 0.41 - (reduced ? 0 : glide * 1.1);
+      look.y -= glide * 2.64;
+      if (!reduced) cam.z += glide * 0.48;
       cam.z += arc.tuck * 4.5;
       look.y += arc.y * 0.85;
       look.x += arc.x * 0.72;
@@ -518,7 +552,13 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       velocity,
       fire > 0.24 || flash > 0.37 || boost > 0.72,
       weather,
-      fly ? Math.max(arc.tuck, effort * Math.max(0, -Math.cos(phase))) : 0,
+      fly
+        ? Math.max(
+            arc.tuck,
+            (1 - 0.91 * glide) * effort * Math.max(0, -Math.cos(phase)),
+          )
+        : 0,
+      impact,
     );
     update({
       speed: velocity,

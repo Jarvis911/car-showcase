@@ -1,3 +1,4 @@
+import { finControl, rudderLength } from "./skim";
 import { cavity } from "./hide";
 import { limb, spine, wingRig, animateRig } from "./rig";
 import { rider } from "./rider";
@@ -149,7 +150,7 @@ export function dragon(type) {
             [0, 0.06, 0.05],
             [0, 0.096, 0.47],
             [0, 0.13, 1.05],
-            [0, 0.194, [1.93, 2.5, 1.37][type]],
+            [0, 0.194, rudderLength[type]],
           ],
         ].map(
           (path) =>
@@ -599,6 +600,7 @@ export function dragon(type) {
     type,
     ignition: sail.ignition,
     fin: tail.at(-1),
+    trailPoint: finControl(tail, type),
     tips: wings.map((w) => w.tip),
   };
 }

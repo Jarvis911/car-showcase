@@ -1,3 +1,5 @@
+import { cranes } from "./cranes";
+import { riverWake } from "./skim";
 import { landmarks } from "./landmarks";
 import { limestone } from "./cliff";
 import * as T from "three";
@@ -54,7 +56,8 @@ export async function valley(parent, glow) {
     normalScale: new T.Vector2(0.69, 0.69),
     side: T.DoubleSide,
   });
-  const woods = forestBuilder(rand, turf, soil);
+  const wash = riverWake(parent);
+  const woods = forestBuilder(rand, turf, soil, wash.track, parent);
   const shrub = new T.MeshLambertMaterial({
     color: 0x25413b,
     flatShading: true,
@@ -430,15 +433,19 @@ export async function valley(parent, glow) {
   parent.traverse((o) => {
     if (o.material === rock) o.layers.enable(1);
   });
+  const flock = cranes(parent, woods.streamTime);
   const air = weather(parent, sky, glow, rand);
   return {
     sky,
+    wash,
+    jet: woods.jet,
     reflect: woods.reflect,
     reset: air.reset,
     charge: air.charge,
     reaction: air.reaction,
     frame(d, t, camera, scene, lights, x, y, dragon) {
       updateSites(d, t);
+      flock(d, x);
       road.visible = d < 264;
       for (const c of clusters) c.g.visible = c.d > d - 188 && c.d < d + 480;
       woods.streamTime.value = t;

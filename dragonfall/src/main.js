@@ -128,7 +128,7 @@ function select(n) {
   $("#breath svg").replaceWith(shape(symbol));
   $("#synopsis").textContent =
     startPoint === "river"
-      ? "Skim the water beneath the falls and follow the autumn leaves into the storm."
+      ? "Trail your tail through the water below the falls. Hold dive for a longer skim or climb to break away."
       : startPoint === "storm"
         ? "Dive into the gorge and roll between the lightning forks above the river."
         : "Race off the edge of Tianmen Mountain and take flight as " +
@@ -225,7 +225,7 @@ function controls() {
       row("Hide controls", "H") +
       row("Photo mode", "P") +
       row("Pause", "Esc") +
-      '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
+      '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley. At the falls, hold dive to skim longer or climb to lift off. Use breath while skimming to strike the river.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
   );
 }
 $("#map").onclick = () =>

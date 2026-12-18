@@ -1,11 +1,11 @@
 import * as T from "three";
 import { V, mesh, surface } from "./forge";
-import { ease, moisture, storm, east } from "./route";
+import { moisture, storm } from "./route";
 import { smoke } from "./breath";
 
 // Sample the actual outermost finger bones. Keep old samples in world space
 // as the rider turns. Use elapsed time rather than frame count for the fade.
-export function downwash(world, map, charge) {
+export function downwash(world, charge) {
   const clock = { value: 0 },
     humidity = { value: 0 };
   const ribbon = new T.ShaderMaterial({
@@ -46,32 +46,11 @@ export function downwash(world, map, charge) {
     const points = Array.from({ length: 40 }, () => ({ p: V(), time: -10 }));
     return { sheet, side, points };
   });
-  const trail = new T.BufferGeometry();
-  const drops = new T.Float32BufferAttribute(new Float32Array(384 * 3), 3);
-  trail.setAttribute("position", drops);
-  let seed = 171;
-  const seeds = Array.from({ length: drops.count }, () => {
-    const sample = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    return [sample(), sample(), sample(), sample()];
-  });
-  const spray = new T.Points(
-    trail,
-    new T.PointsMaterial({
-      map,
-      size: 0.34,
-      color: 0xc5e7ff,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  spray.frustumCulled = false;
-  world.add(spray);
   const center = V(),
     edge = V(),
     axis = V(),
     sight = V();
   function reset() {
-    spray.visible = false;
     for (const { sheet, points } of wakes) {
       sheet.visible = false;
       for (const q of points) q.time = -10;
@@ -134,32 +113,6 @@ export function downwash(world, map, charge) {
           );
         }
         pos.needsUpdate = true;
-      }
-      const altitude = y + 132 - 1.75 * Math.cos(d * 0.0048);
-      const channel = east(d) + 3 * Math.sin(0.04 * d);
-      const wash =
-        (1 - ease(9, 19, altitude)) * (1 - ease(5, 14, Math.abs(x - channel)));
-      spray.visible = wash > 0.015;
-      if (spray.visible) {
-        spray.material.opacity = 0.77 * wash;
-        for (let j = 0; j < drops.count; j++) {
-          const [start, q, spreadSeed, rate] = seeds[j];
-          const u = (start + t * (1.61 + rate * 0.58)) % 1,
-            sign = j % 2 ? 1 : -1;
-          const dist = d - u * 15 - 0.2,
-            bed = -132 + 1.75 * Math.cos(dist * 0.0048);
-          const spread = sign * (1.05 + 4.26 * u + spreadSeed * 2.56);
-          drops.setXYZ(
-            j,
-            east(dist) +
-              3 * Math.sin(0.04 * dist) +
-              spread +
-              0.63 * (x - channel),
-            bed + 0.12 + u * (1 - u) * q * 11.5 * wash,
-            -dist,
-          );
-        }
-        drops.needsUpdate = true;
       }
     },
   };
