@@ -1,3 +1,4 @@
+import { landmarks } from "./landmarks";
 import { limestone } from "./cliff";
 import * as T from "three";
 import {
@@ -332,12 +333,28 @@ export async function valley(parent, glow) {
   }
   batch(road);
 
+  const updateSites = landmarks(parent, {
+    rock,
+    red,
+    dark,
+    gold,
+    warm,
+    halo,
+    mist,
+    aura,
+    house,
+    peak,
+    tree,
+    glow,
+    streamTime: woods.streamTime,
+  });
   woods.flush(road);
   const air = weather(parent, sky, glow, rand);
   return {
     sky,
     reset: air.reset,
     frame(d, t, camera, scene, lights, x, y) {
+      updateSites(d, t);
       road.visible = d < 264;
       for (const c of clusters) c.g.visible = c.d > d - 188 && c.d < d + 480;
       woods.streamTime.value = t;

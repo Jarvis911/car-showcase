@@ -132,6 +132,9 @@ const skyShader = `
    vec3 horizon(vec3 direction){
     vec3 r=normalize(direction);
     vec2 uv=vec2(.542+atan(r.x,-r.z)*.376,.506+asin(clamp(r.y,-1.,1.))*.799);
+    // Mirror the distant panorama behind the player for orbit shots.
+    uv.x=abs(mod(uv.x,2.)-1.);
+    uv.x=1.-uv.x;
     vec3 sky=texture2D(skyMap,clamp(uv,.001,.999)).rgb;
     float fog=1.-smoothstep(-.1,.22,uv.y);
     sky=mix(sky,vec3(.27,.36,.47),fog);
@@ -264,7 +267,8 @@ export function weather(parent, sky, map, rand) {
   const sunFog = new T.Color(0x95a8b6),
     stormFog = new T.Color(0x485c78),
     white = new T.Color(0xdcebff);
-  const sunset = new T.Color(0xffd9b2),
+  const afterglow = new T.Color(0xffac65),
+    sunset = new T.Color(0xffd9b2),
     cool = new T.Color(0xa6cfff);
   function frame(d, t, camera, scene, lights, x, y) {
     const squall = storm(d),
@@ -318,8 +322,11 @@ export function weather(parent, sky, map, rand) {
       .lerp(white, wet * 0.47 + flash * 0.34);
     scene.fog.density = 0.00395 + 0.00153 * squall + 0.0093 * wet;
     if (lights) {
-      lights.sun.color.copy(sunset).lerp(cool, squall);
-      lights.sun.intensity = 2.67 - 1.82 * squall - 0.49 * wet + flash * 4.3;
+      const dusk = ease(1510, 1720, d);
+      lights.sun.position.set(6 - 2 * dusk, 9 - 5.7 * dusk, -7);
+      lights.sun.color.copy(sunset).lerp(cool, squall).lerp(afterglow, dusk);
+      lights.sun.intensity =
+        2.67 + dusk * 1.46 - 1.82 * squall - 0.49 * wet + flash * 4.3;
       lights.side.intensity = 0.78 - 0.29 * squall + flash * 1.66;
       lights.rim.intensity = 0.58 * (1 - squall);
       lights.sky.intensity = 1.21 - 0.28 * squall + flash * 1.48;

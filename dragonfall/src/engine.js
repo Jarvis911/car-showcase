@@ -237,6 +237,7 @@ export async function engine(canvas, keys, update, ending) {
     studio = v === "viewer";
     renderer.shadowMap.enabled = studio;
     sun.castShadow = studio;
+    sun.position.set(6, 9, -7);
     d.root.traverse((o) => {
       if (o.isMesh && o.material.isMeshStandardMaterial) {
         o.castShadow = true;
