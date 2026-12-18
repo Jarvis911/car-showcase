@@ -1,3 +1,4 @@
+import { valleyReflections } from "./weather";
 import { photoSession } from "./photo";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -21,6 +22,8 @@ export async function engine(canvas, keys, update, ending) {
   const pm = new T.PMREMGenerator(renderer),
     room = new RoomEnvironment();
   scene.environment = pm.fromScene(room, 0.04).texture;
+  const studioMap = scene.environment;
+  let outside;
   room.dispose();
   pm.dispose();
   const controls = new OrbitControls(camera, canvas);
@@ -245,6 +248,10 @@ export async function engine(canvas, keys, update, ending) {
     studio = v === "viewer";
     renderer.shadowMap.enabled = studio;
     sun.castShadow = studio;
+    scene.environment = studioMap;
+    sky.color.set(0xdbe8ff);
+    side.position.set(-5, 4, 4);
+    side.color.set(0x9bd5ff);
     sun.position.set(6, 9, -7);
     d.root.traverse((o) => {
       if (o.isMesh && o.material.isMeshStandardMaterial) {
@@ -278,6 +285,8 @@ export async function engine(canvas, keys, update, ending) {
         side,
         rim,
       });
+      outside ??= valleyReflections(renderer, trip.sky);
+      scene.environment = outside;
       trip.start(v, d);
     }
     t = 0;

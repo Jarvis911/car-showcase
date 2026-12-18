@@ -19,7 +19,7 @@ export function rollControl() {
     time = 0;
     return true;
   }
-  function step(dt, altitude, lift) {
+  function step(dt, altitude, lift, room) {
     if (!sign) return pose;
     time += dt;
     if (time >= duration) {
@@ -32,8 +32,10 @@ export function rollControl() {
     const theta = tau * ease(0.077, 0.947, u);
     const low = 1 - ease(8, 24, altitude);
     const radius = (1.99 + 1.59 * low) * (1 - 0.39 * Math.max(0, lift));
-    pose.y = radius * (1 - Math.cos(theta)) + 0.91 * envelope;
-    pose.x = -sign * radius * 0.88 * Math.sin(theta);
+    // Ease into an axial roll when the rider is already at a boundary.
+    const ceiling = 1 - 0.92 * ease(0.61, 1, lift);
+    pose.y = ceiling * (radius * (1 - Math.cos(theta)) + 0.91 * envelope);
+    pose.x = -sign * radius * 0.88 * Math.sin(theta) * ease(0, 4.6, room);
     pose.roll = -sign * theta;
     pose.pitch = 0.217 * Math.sin(theta);
     pose.tuck = (0.49 + 0.21 * low) * envelope;

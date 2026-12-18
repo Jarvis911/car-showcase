@@ -321,7 +321,12 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       fall = ease(cliff, cliff + 42, d),
       fly = mode === "fly",
       road = mode === "drive";
-    const arc = trick.step(dt, y + 132 - 1.75 * Math.cos(d * 0.0048), lift);
+    const arc = trick.step(
+      dt,
+      y + 132 - 1.75 * Math.cos(d * 0.0048),
+      lift,
+      width(d) - Math.abs(offset),
+    );
     const airborne = fly || mode === "change";
     vehicle.visible = d < ignition + 9;
     shadow.visible = road;
@@ -476,7 +481,16 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         vx,
         mode === "fall" ? -1.8 - (12.8 * (d - cliff)) / entry : vy,
       ) * 3.6;
-    const weather = land.frame(d, t, camera, scene, lights, x, y);
+    const weather = land.frame(
+      d,
+      t,
+      camera,
+      scene,
+      lights,
+      x + arc.x,
+      y + arc.y,
+      drake,
+    );
     mix(
       mode,
       velocity,
@@ -495,6 +509,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     }
   }
   return {
+    sky: land.sky,
     start,
     frame,
     roll(side) {

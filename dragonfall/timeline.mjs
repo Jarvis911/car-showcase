@@ -16,7 +16,7 @@ try {
       ? { width: 393, height: 852 }
       : { width: 900, height: 580 },
   });
-  p.setDefaultTimeout(60000);
+  p.setDefaultTimeout(160000);
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
     if (["warning", "error"].includes(m.type()))
@@ -38,14 +38,35 @@ try {
   await p.locator(".intro .primary").click();
   await p.waitForSelector("body[data-view=ride]");
   await p.waitForFunction(() => window.step !== undefined);
+  const stunts = process.env.STUNTS === "1";
+  if (stunts) {
+    await p.keyboard.press("t");
+    if ((await p.locator("#tempo").getAttribute("aria-pressed")) !== "true")
+      throw Error("Quarter speed was not enabled");
+    await p.keyboard.press("t");
+    await p.keyboard.press("h");
+    if (await p.locator("header").isVisible())
+      throw Error("Controls still visible");
+  }
   let prev = 0;
   for (const f of process.argv.length > 2
     ? process.argv.slice(2).map(Number)
-    : [
-        21, 352, 392, 441, 467, 523, 636, 825, 939, 1175, 1330, 1525, 1786,
-        1942, 2170, 2370, 2760,
-      ]) {
+    : stunts
+      ? [360, 457, 480, 506, 760, 781, 805, 835, 952, 1488, 2325, 2368, 2448]
+      : [
+          21, 352, 392, 441, 467, 523, 636, 825, 939, 1175, 1330, 1525, 1786,
+          1942, 2170, 2370, 2760,
+        ]) {
     await p.evaluate((n) => window.step(n), f - prev);
+    if (stunts && (f === 760 || f === 2325)) {
+      if (mobile) {
+        await p.keyboard.press("h");
+        await p
+          .locator(f === 760 ? '[data-roll="1"]' : '[data-roll="-1"]')
+          .tap();
+        await p.keyboard.press("h");
+      } else await p.keyboard.press(f === 760 ? "e" : "q");
+    }
     prev = f;
     await p.waitForTimeout(100);
     console.log(

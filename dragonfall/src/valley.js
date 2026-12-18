@@ -227,11 +227,54 @@ export async function valley(parent, glow) {
       }),
       m,
     );
-  const roadmat = mat(0xdddddd, 0.14, 0.5, {
+  const roadmat = mat(0xdddddd, 0.05, 0.65, {
     map: asphalt,
     normalMap: stone,
     normalScale: new T.Vector2(0.55, 0.55),
   });
+  // Project the rail sections and the car onto the sloping pavement along
+  // the measured sun direction, without rendering an entire shadow map.
+  roadmat.onBeforeCompile = (shader) => {
+    shader.uniforms.driver = woods.rider;
+    shader.vertexShader =
+      "varying vec3 roadPoint;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n roadPoint=position;",
+      );
+    shader.fragmentShader =
+      `
+      varying vec3 roadPoint;
+      uniform vec3 driver;
+      float pathX(float d){return 3.4*(1.-cos((d-228.)*.05511566));}
+      float rail(vec2 p,float h){
+        float d=p.y+4.78*h;
+        float dx=abs(abs(p.x+1.07*h-pathX(d))-5.32);
+        return (1.-smoothstep(.082,.21,dx))*(1.-smoothstep(227.8,228.,d));
+      }
+    ` +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      vec2 p=vec2(roadPoint.x,-roadPoint.z);
+      float d=ceil(p.y/3.)*3.;
+      float offset=d-p.y;
+      float dx=abs(abs(p.x+.224*offset-pathX(d))-5.32);
+      float post=1.-smoothstep(.135,.25,dx);
+      float rails=max(max(rail(p,.31),rail(p,.83)),post);
+      vec2 delta=roadPoint.xz-driver.xz;
+      float body=1.-smoothstep(1.95,2.7,abs(delta.y-1.7));
+      float width=abs(delta.x+.221*delta.y);
+      float chassis=body*(1.-smoothstep(.73,1.04,width));
+      float shoulder=smoothstep(3.91,5.45,abs(p.x-pathX(p.y)));
+      outgoingLight*=1.-.29*shoulder;
+      outgoingLight*=1.-.51*rails;
+      outgoingLight*=1.-.67*chassis;
+      outgoingLight=outgoingLight/(1.+.37*outgoingLight);
+      #include <opaque_fragment>
+    `,
+      );
+  };
   strip(0, 11, 0, roadmat);
   for (const s of [-1, 1]) {
     strip(0.101 * s, 0.091, 0.013, gold);
@@ -354,12 +397,13 @@ export async function valley(parent, glow) {
   return {
     sky,
     reset: air.reset,
-    frame(d, t, camera, scene, lights, x, y) {
+    frame(d, t, camera, scene, lights, x, y, dragon) {
       updateSites(d, t);
       road.visible = d < 264;
       for (const c of clusters) c.g.visible = c.d > d - 188 && c.d < d + 480;
       woods.streamTime.value = t;
       woods.rider.value.set(x, y, -d);
+      if (y < -97) woods.pose(dragon);
       return air.frame(d, t, camera, scene, lights, x, y);
     },
   };

@@ -23,6 +23,8 @@ For a sunset photo, wait for the mist to clear on the last climb and the first f
 - The car moves forward automatically. Steer with A and D, accelerate with W, brake with S and boost with Space. Arrow keys work too.
 - Drive past the final gateway. The car tumbles for about 1.6 seconds, transforms in open air and spreads its wings to pull out of the dive.
 - Use W and S to climb and dive, A and D to bank, and Space to use your dragon’s breath. Let go to follow the river automatically. The flight crosses low clouds and two wooded ravines, passes through a thunderstorm, then climbs above the peaks. Turning on reduced motion in your device settings dims the lightning and ignition flash and reduces camera motion.
+- Tap **Q** to roll left or **E** to roll right in flight. Touchscreens have two curved arrow buttons. The dragon tucks its wings as it turns and spreads them to brake. Near a wall or the upper flight limit, the roll tightens automatically.
+- Press **T** or tap the timer to switch between normal and quarter speed. This works in the viewer and throughout the ride. Use **H** to hide the ride interface. Press **H** again or click the scene to bring it back. You can still use the keyboard while the interface is hidden.
 - Use Escape to pause and the speaker icon for sound. On a touchscreen use the on-screen direction pad and lightning button.
 - After finishing, choose Fly again to skip the drive and crash.
 
@@ -30,7 +32,9 @@ For a sunset photo, wait for the mist to clear on the last climb and the first f
 
 The route guides the player through the gorge. Thrust peaks on the downstroke, drag rises with speed and dives trade height for speed. The roll rate responds gradually to steering. The camera follows the turn with a short delay.
 
-During the transformation, 880 fragments connect samples on the moving chassis to vertices on the skinned dragon. The outer wing joints leave short condensation trails in humid air. Low passes disturb the surface of the river, push mist aside and sway nearby tree crowns. These are real-time visual effects with a guided flight model. The water, atmosphere and muscles use procedural approximations.
+The two wrists carry independent spring loads. In a bank the outside wing bears more weight, and the shoulder plates shift with the muscles below them. Airflow flexes the finger joints, camber changes with each stroke, and the throat expands with breath. A filtered map of the mountain sky lights the car and dragon. During the storm, the direction of each lightning flash follows the strike. The river approximates a broken reflection from four points on the moving skeleton.
+
+During the transformation, the chassis heats and cracks. A wave of light sweeps out to the wingtips as 880 fragments connect samples on the moving chassis to vertices on the skinned dragon. The outer wing joints leave short condensation trails in humid air. Low passes disturb the surface of the river, push mist aside and sway nearby tree crowns. These are real-time visual effects with a guided flight model. The water, atmosphere and muscles use procedural approximations.
 
 ## Run locally
 
@@ -47,9 +51,9 @@ With the development server running, set CHROME_PATH to a local Chromium executa
 - `node photo-test.mjs` tests photo mode in the viewer and on a touch viewport, including a 1080 × 1920 PNG download. Set URL to test the standalone HTML served over HTTP.
 - `node geometry.mjs` checks mesh indices, bone weights, eyelid closure, chest deformation and animated vertex positions across all three dragons.
 - `node inspect.mjs 0` captures model, eye, breath and flight views. Set COUNT=6 to include a blink. Choose 1 for Nivara or 2 for Rhaen.
-- `node verify.mjs` simulates four runs at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, wingtip clearance above river level and finish.
+- `node verify.mjs` simulates seven runs including repeated barrel rolls at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, wingtip clearance above river level and finish.
 - `node smoke.mjs` checks the mobile menu, route, pause, resume, return and 3D controls with audio enabled.
-- `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. This uses an instrumented development build.
+- `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. Set STUNTS=1 to check the speed toggle, clean view and barrel rolls. This uses an instrumented development build.
 - `node test.mjs viewer` captures the viewer and head detail. Test screenshots go to /tmp.
 
 ## Art and attribution

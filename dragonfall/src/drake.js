@@ -580,6 +580,7 @@ export function dragon(type) {
     glow,
     type,
     ignition: sail.ignition,
+    fin: tail.at(-1),
     tips: wings.map((w) => w.tip),
   };
 }

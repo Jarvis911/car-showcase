@@ -42,12 +42,16 @@ try {
       [1 / 60, 1],
       [0.08, -1],
       [1 / 60, 2],
+      [1 / 30, 3],
+      [0.08, 4],
+      [1 / 60, 5],
     ]) {
       finished = false;
       keys.clear();
       status = null;
       ride.start(control === 2 ? "fly" : "ride", dragon);
       let air = 0,
+        rolls = 0,
         prev = Infinity,
         progress = -1,
         clearance = Infinity,
@@ -63,6 +67,14 @@ try {
         if (control === 1 || control === -1) {
           keys.add(control === 1 ? "ArrowLeft" : "ArrowRight");
           keys.add(control === 1 ? "ArrowDown" : "ArrowUp");
+        }
+        if (control >= 3) {
+          keys.add(control === 4 ? "ArrowUp" : "ArrowDown");
+          if (control === 5) keys.add("ArrowLeft");
+          if (ride.roll(rolls % 2 ? 1 : -1)) {
+            if (ride.roll(-1)) throw Error("Two rolls on one frame");
+            rolls++;
+          }
         }
         ride.frame(dt, i * dt);
         modes.add(status.mode);
@@ -107,6 +119,7 @@ try {
       }
       result.push({
         dt,
+        rolls,
         control,
         air,
         bad,
@@ -128,6 +141,7 @@ try {
     assert.ok(r.clearance > 0);
     assert.ok(r.finished && r.lightning && r.trees);
     assert.ok(r.fog > 0.011 && r.bank > 0.1 && r.descent > 78);
+    if (r.control >= 3) assert.ok(r.rolls > 12 && r.bank > 5.6);
     if (r.control === 2) assert.deepEqual(r.modes, ["fly"]);
     else {
       assert.deepEqual(r.modes, ["drive", "fall", "fly"]);

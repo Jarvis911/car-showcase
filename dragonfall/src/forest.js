@@ -134,6 +134,15 @@ export function forestBuilder(rand, rock) {
     flatShading: true,
   });
   const river = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  // Four joint positions drive the broken reflection in the water. The
+  // camera ray is mirrored about the local water level in the shader.
+  const joints = Array.from({ length: 4 }, () => new T.Vector3());
+  function pose(dragon) {
+    dragon.head.getWorldPosition(joints[0]);
+    dragon.tips[0].getWorldPosition(joints[1]);
+    dragon.tips[1].getWorldPosition(joints[2]);
+    dragon.fin.getWorldPosition(joints[3]);
+  }
   const streamTime = { value: 0 };
   const rider = { value: new T.Vector3(0, 200, 0) };
   // The trunks stay rooted while the crowns bend in passing gusts.
@@ -168,6 +177,7 @@ export function forestBuilder(rand, rock) {
   };
   river.onBeforeCompile = (shader) => {
     shader.uniforms.tide = streamTime;
+    shader.uniforms.joints = { value: joints };
     shader.uniforms.rider = rider;
     shader.vertexShader =
       "varying vec3 flow;\n" +
@@ -179,7 +189,19 @@ export function forestBuilder(rand, rock) {
    `,
       );
     shader.fragmentShader =
-      "uniform float tide; uniform vec3 rider; varying vec3 flow;\n" +
+      `uniform float tide; uniform vec3 rider,joints[4]; varying vec3 flow;
+      float stroke(vec2 p,vec2 a,vec2 b,float w,float tip){
+        vec2 d=b-a;
+        float s=clamp(dot(p-a,d)/max(.001,dot(d,d)),0.,1.);
+        vec2 delta=p-a-s*d;
+        float radius=mix(w,tip,s);
+        return 1.-smoothstep(.25,1.45,dot(delta,delta)/(radius*radius));
+      }
+      vec2 mirrorPoint(vec3 q,float level){
+        float u=(cameraPosition.y-level)/max(.1,cameraPosition.y+q.y-2.*level);
+        return mix(cameraPosition.xz,q.xz,clamp(u,.0,1.));
+      }
+      ` +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
@@ -210,9 +232,28 @@ export function forestBuilder(rand, rock) {
     water=mix(water,reflection,.44+.15*g);
     water+=vec3(.92,.81,.61)*pow(max(0.,.5*b),12.)*(.18+.72*eddy)*reflectivity;
     water*=1.-.51*push*exp(-.035*lateral*lateral);
+    if(altitude<31.&&trail>-9.&&trail<26.){
+       float level=rider.y-altitude;
+       vec2 sampleP=vec2(flow.z,flow.y)+vec2(.22*swirl+.39*a,.43*b+.37*g);
+       vec2 center=mirrorPoint(rider,level);
+       float size=clamp(1.-(cameraPosition.y-level)/max(.5,cameraPosition.y+altitude-level),.23,.77);
+       vec2 u=mirrorPoint(joints[0],level),v=mirrorPoint(joints[3],level);
+       float shade=max(stroke(sampleP,u,center,.34,.85),stroke(sampleP,center,v,.68,.19));
+       for(int i=1;i<=2;i++){
+          vec2 end=mirrorPoint(joints[i],level);
+          float silk=stroke(sampleP,center,end,size*2.96,.19);
+          shade=max(shade,silk*.79);
+       }
+       float strength=(1.-smoothstep(14.,31.,altitude))*(.67+.24*swirl);
+       water=mix(water,vec3(.032,.029,.038),shade*strength);
+       vec3 ray=normalize(sight);
+       vec3 reflected=reflect(ray,normalize(vec3(.047*a,1.,.036*b)));
+       vec3 glint=horizon(reflected);
+       water+=glint*(.052+.24*pow(1.-abs(ray.y),4.))*reflectivity;
+    }
     float bodyShade=exp(-lateral*lateral*.28-trail*trail*.032);
     float wingShade=exp(-lateral*lateral*.014-(trail-.72)* (trail-.72)*.23);
-    water*=1.-.66*max(bodyShade,wingShade)*(1.-smoothstep(11.,28.,altitude));
+    water*=1.-.45*max(bodyShade,wingShade)*(1.-smoothstep(11.,28.,altitude));
     water=mix(water,vec3(.72,.91,.99),foam);
     water+=vec3(.18,.27,.3)*pow(max(0.,.5*b),4.)*smoothstep(6.,9.,abs(x))*.57;
     diffuseColor.rgb=water;
@@ -282,5 +323,5 @@ export function forestBuilder(rand, rock) {
       tree(x, ground(x, d) - 0.98, -d, crown);
     }
   }
-  return { tree, flush, gorge, streamTime, rider };
+  return { tree, flush, gorge, streamTime, rider, pose };
 }

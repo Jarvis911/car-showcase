@@ -142,6 +142,43 @@ const skyShader = `
     sky=mix(sky,vec3(.027,.05,.098)+vec3(.147,.215,.32)*l,cloud*.97);
     return sky+bolt*vec3(.19,.28,.48);
    }`;
+// Bake one filtered environment per course. The same ray mapping places
+// the brightest part of the clouds in the car's clearcoat and in the sky.
+export function valleyReflections(renderer, texture) {
+  const capture = new T.Scene();
+  const shader = new T.ShaderMaterial({
+    side: T.BackSide,
+    uniforms: {
+      skyMap: { value: texture },
+      cloud: { value: 0 },
+      bolt: { value: 0 },
+    },
+    vertexShader: `varying vec3 ray;
+      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:
+      skyShader +
+      `
+      varying vec3 ray;
+      void main(){
+        vec3 r=normalize(ray);
+        vec3 sky=horizon(r);
+        vec3 sunDir=normalize(vec3(.219,.163,-.976));
+        float core=pow(max(0.,dot(r,sunDir)),1320.);
+        float field=smoothstep(-.48,.18,r.y);
+        vec3 ground=vec3(.094,.112,.14);
+        vec3 radiance=mix(ground,sky*(1.28+.87*field),field);
+        gl_FragColor=vec4(radiance+vec3(7.3,4.6,1.98)*core,1.);
+      }`,
+  });
+  const sphere = new T.SphereGeometry(30, 32, 20);
+  capture.add(new T.Mesh(sphere, shader));
+  const gen = new T.PMREMGenerator(renderer);
+  const env = gen.fromScene(capture, 0.01, 0.1, 70, { size: 128 });
+  gen.dispose();
+  sphere.dispose();
+  shader.dispose();
+  return env.texture;
+}
 // Blend distant silhouettes into the very same patch of sky behind them.
 // This also hides the far end of each terrain section as it comes into view.
 function distanceHaze(parent, uniforms) {
@@ -323,14 +360,40 @@ export function weather(parent, sky, map, rand) {
     scene.fog.density = 0.00395 + 0.00153 * squall + 0.0093 * wet;
     if (lights) {
       const dusk = ease(1510, 1720, d);
-      lights.sun.position.set(6 - 2 * dusk, 9 - 5.7 * dusk, -7);
+      // A warm, low source at the visible sun and skylight scattered by
+      // the cloud deck. The ravine interrupts the direct light in bands.
+      const ridge = 1 - ease(16, 81, -y);
+      const shade =
+        0.38 +
+        0.62 *
+          ease(-0.74, 0.56, Math.sin(0.056 * d) + 0.47 * Math.sin(0.141 * d));
+      const transmission = ridge + (1 - ridge) * shade;
+      lights.sun.position.set(2.19, 1.63 + 1.7 * squall, -9.76);
+      lights.sky.color.set(0xdbe8ff).lerp(cool, squall);
+      lights.side.position.set(-5, 4, 4);
+      lights.side.color.set(0x9bd5ff);
+      if (flash > 0.002) {
+        const strike = strikes.find((s) => s.object.visible);
+        if (strike) {
+          const source = strike.object.children.at(-1).position;
+          lights.side.position.set(
+            source.x - x,
+            source.y - y + 28,
+            source.z + d,
+          );
+          lights.side.color.set(0xc7dcff);
+        }
+      }
       lights.sun.color.copy(sunset).lerp(cool, squall).lerp(afterglow, dusk);
       lights.sun.intensity =
-        2.67 + dusk * 1.46 - 1.82 * squall - 0.49 * wet + flash * 4.3;
-      lights.side.intensity = 0.78 - 0.29 * squall + flash * 1.66;
-      lights.rim.intensity = 0.58 * (1 - squall);
-      lights.sky.intensity = 1.21 - 0.28 * squall + flash * 1.48;
-      scene.environmentIntensity = 0.66 - 0.4 * squall;
+        (3.34 + 1.47 * dusk - 2.28 * squall - 0.62 * wet) * transmission +
+        flash * 1.18;
+      lights.side.intensity = 1.02 - 0.41 * squall + flash * 6.8;
+      lights.rim.intensity = (0.43 + 0.43 * ridge) * (1 - squall);
+      lights.sky.intensity =
+        1.38 - 0.23 * squall + 0.21 * (1 - ridge) + flash * 0.91;
+      scene.environmentIntensity =
+        (0.85 - 0.59 * squall) * (0.71 + 0.29 * transmission);
     }
     rain.visible = squall > 0.18;
     if (rain.visible) {
