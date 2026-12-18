@@ -315,7 +315,11 @@ export function materials(type, scale, armor, band, bone, web, glow) {
         float crust=smoothstep(.36,.81,relief+.14*(fleck-.5));
         vec3 mineral=vec3(.192,.102,.056)*(.36+.64*crust);
         diffuseColor.rgb=mix(diffuseColor.rgb,mineral,.14*keratin*crust);
-        diffuseColor.rgb*=(.79+.27*crust+.13*keratin)*(1.-.25*damp);
+        float chips=smoothstep(.67,.84,pore)*smoothstep(.37,.68,keratin);
+        diffuseColor.rgb*=(.77+.29*crust+.16*keratin)*(1.-.25*damp);
+        diffuseColor.rgb+=vec3(.16,.094,.044)*chips;
+        float fissure=abs(sin(32.*p.x+15.*p.y-9.*p.z+2.7*fleck+.52*pore));
+        diffuseColor.rgb*=1.-.34*(1.-smoothstep(.013,.089,fissure))*smoothstep(.5,.72,cell);
       `,
           )
           .replace(
@@ -344,12 +348,12 @@ export function materials(type, scale, armor, band, bone, web, glow) {
     shader.uniforms.wetness = sail.damp;
     shader.uniforms.unfold = sail.ignition;
     shader.vertexShader =
-      "uniform float airTime; uniform vec2 wingLoad; varying float thin; varying vec3 rest;\n" +
+      "uniform float airTime; uniform vec2 wingLoad; varying float thin,wingSide; varying vec3 rest;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
-      rest=position;
+      rest=position;wingSide=sign(determinant(mat3(modelMatrix)));
       float pressure=determinant(mat3(modelMatrix))<0.?wingLoad.x:wingLoad.y;
       float panel=sin(uv.y*3.14159265);
       float span=smoothstep(1.,4.,position.x+abs(position.z)*.37);
@@ -358,12 +362,14 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       float wrinkle=sin(uv.y*32.+sin(uv.x*17.+position.z)*.65-airTime*1.2);
       float ripple=sin(uv.x*18.-airTime*10.+position.x)*.043+sin(uv.x*39.+uv.y*8.-airTime*17.+position.z)*.019;
       float flutter=1.-.57*smoothstep(.09,.92,abs(pressure));
-      transformed.y+=panel*span*trailing*((ripple+.051*wrinkle)*flutter+pressure*.41);
+      float flexion=sin(uv.x*3.14159)*panel*span;
+      transformed.y+=flexion*(pressure*.173+.051*sin(13.*uv.x-5.1*airTime));
+      transformed.y+=panel*span*trailing*((ripple+.068*wrinkle)*flutter+pressure*.46);
       transformed.z+=.068*panel*span*trailing*cos(uv.x*13.-airTime*9.+position.z);
     `,
       );
     shader.fragmentShader =
-      "uniform float wetness,unfold; varying float thin; varying vec3 rest;\n" +
+      "uniform float wetness,unfold; varying float thin,wingSide; varying vec3 rest;\n" +
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
@@ -402,6 +408,19 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       vec3 scatter=transmitted*thickness*(.03+.85*trans)*capillary;
       outgoingLight=(dermis+scatter)*dyeDepth*(.81+.24*pore)*shadow;
       outgoingLight+=dye*distal*.085*(.23+marrow)*thin;
+      // Pale healed margins on asymmetric, interrupted slashes.
+      float side=wingSide;
+      vec2 patchP=rest.xz-vec2(6.28+.59*side,1.08-.62*side);
+      float scar=0.;
+      for(int j=0;j<3;j++){
+        float k=float(j)-1.;
+        float seam=patchP.y+.48*patchP.x+.29*k+.061*sin(6.*patchP.x+2.*k)+.053*(pore-.5);
+        float extent=1.-smoothstep(.25,.99,abs(patchP.x+.26*k));
+        scar+=extent*exp(-37.*abs(seam))*(.32+.75*pore);
+      }
+      outgoingLight=mix(outgoingLight,vec3(.66,.365,.184)+dye*.22,min(.68,scar*.87));
+      outgoingLight*=.89+.19*smoothstep(.09,.84,vessels);
+      outgoingLight+=dye*.13*back*pow(max(.0,1.-tension),4.);
       // The ignition wave follows the membrane UV from knuckle to tip.
       if(unfold<1.){
         float front=unfold*1.89-.28;

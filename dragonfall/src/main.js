@@ -101,19 +101,34 @@ dragons.forEach(([name], i) => {
   $("#choices").append(btn);
 });
 const query = new URLSearchParams(location.search);
-const startPoint = query.has("storm")
-  ? "storm"
-  : query.has("river")
-    ? "river"
-    : "ride";
+const shortcuts = {
+  ignition: [
+    "Zap",
+    "Replay ignition",
+    "Drift off Tianmen Mountain and watch the 911 break apart as your wings unfold.",
+  ],
+  gate: [
+    "Zap",
+    "Break the seal",
+    "Approach the golden gate. Hold breath to shatter its stone seal early.",
+  ],
+  storm: [
+    "Zap",
+    "Fly the storm",
+    "Dive into the gorge and roll between the lightning forks above the river.",
+  ],
+  river: [
+    "Wind",
+    "Fly the river",
+    "Trail your tail through the water below the falls. Hold dive for a longer skim or climb to break away.",
+  ],
+};
+const startPoint = Object.keys(shortcuts).find((k) => query.has(k)) ?? "ride";
 if (startPoint !== "ride") {
   const launch = $(".intro .primary");
   launch.dataset.go = startPoint;
-  const storm = startPoint === "storm";
-  launch.replaceChildren(
-    shape(storm ? "Zap" : "Wind"),
-    storm ? "Fly the storm" : "Fly the river",
-  );
+  const [icon, label] = shortcuts[startPoint];
+  launch.replaceChildren(shape(icon), label);
 }
 function select(n) {
   pick = (n + dragons.length) % dragons.length;
@@ -127,13 +142,10 @@ function select(n) {
   $(".eyebrow svg").replaceWith(shape(symbol));
   $("#breath svg").replaceWith(shape(symbol));
   $("#synopsis").textContent =
-    startPoint === "river"
-      ? "Trail your tail through the water below the falls. Hold dive for a longer skim or climb to break away."
-      : startPoint === "storm"
-        ? "Dive into the gorge and roll between the lightning forks above the river."
-        : "Race off the edge of Tianmen Mountain and take flight as " +
-          description +
-          ".";
+    shortcuts[startPoint]?.[2] ??
+    "Race off the edge of Tianmen Mountain and take flight as " +
+      description +
+      ".";
   intro.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 380 });
   hit(154, 44, 0.18);
 }
@@ -200,10 +212,21 @@ function popup(id, body) {
     .querySelectorAll("[data-go]")
     .forEach((btn) => (btn.onclick = () => go(btn.dataset.go)));
 }
+const jumps =
+  '<div class="jumps">' +
+  ["ignition", "river", "storm", "gate"]
+    .map(
+      (k) =>
+        `<button class="secondary" data-go="${k}">${shortcuts[k][1]}</button>`,
+    )
+    .join("") +
+  "</div>";
 function pause() {
   popup(
     "paused",
-    '<small>Tianmen Mountain</small><h2>Paused</h2><button class="primary" data-go="resume">Resume</button><button class="secondary" data-go="river">Fly the river</button><button class="secondary" data-go="storm">Fly the storm</button><button class="secondary" data-go="ride">Restart ride</button><button class="secondary" data-go="home">Main menu</button>',
+    '<small>Tianmen Mountain</small><h2>Paused</h2><button class="primary" data-go="resume">Resume</button>' +
+      jumps +
+      '<button class="secondary" data-go="ride">Restart ride</button><button class="secondary" data-go="home">Main menu</button>',
   );
 }
 function controls() {
@@ -225,7 +248,7 @@ function controls() {
       row("Hide controls", "H") +
       row("Photo mode", "P") +
       row("Pause", "Esc") +
-      '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley. At the falls, hold dive to skim longer or climb to lift off. Use breath while skimming to strike the river.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
+      '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley. At the falls, hold dive to skim longer or climb to lift off. Hold breath to strike the water or shatter the golden seal before the final ascent.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
   );
 }
 $("#map").onclick = () =>
@@ -238,7 +261,9 @@ $("#map").onclick = () =>
 function ending() {
   popup(
     "end",
-    '<small>Tianmen Mountain</small><h2>Flight complete</h2><button class="primary" data-go="fly">Fly again</button><button class="secondary" data-go="ride">Ride again</button><button class="secondary" data-go="home">Main menu</button>',
+    '<small>Tianmen Mountain</small><h2>Flight complete</h2><button class="primary" data-go="fly">Fly again</button>' +
+      jumps +
+      '<button class="secondary" data-go="ride">Ride again</button><button class="secondary" data-go="home">Main menu</button>',
   );
 }
 function update(s) {

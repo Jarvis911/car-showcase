@@ -1,3 +1,4 @@
+import { bodywork, shockFront } from "./breakout";
 import { embers } from "./embers";
 import * as T from "three";
 import { V, clamp } from "./forge";
@@ -7,10 +8,12 @@ import { ease, ignition } from "./route";
 // Measure the cut in chassis coordinates so the boundary rolls with the car.
 export function ignitionFX(world, vehicle, reduced) {
   const cut = { value: -1 },
-    tint = { value: new T.Color() },
-    chassis = { value: new T.Matrix4() };
+    tint = { value: new T.Color() };
   const plume = embers(world, tint, reduced);
-  const heat = { value: 0 };
+  const heat = { value: 0 },
+    tear = { value: -35 };
+  const parts = bodywork(vehicle),
+    front = shockFront(world, tint);
   const paint = new Set(),
     sources = [];
   vehicle.updateMatrixWorld(true);
@@ -25,34 +28,36 @@ export function ignitionFX(world, vehicle, reduced) {
     m.customProgramCacheKey = () => key + "-ignition";
     m.onBeforeCompile = (shader, renderer) => {
       prepare.call(m, shader, renderer);
-      Object.assign(shader.uniforms, { cut, tint, chassis, heat });
+      Object.assign(shader.uniforms, { cut, tint, heat, tear });
       shader.vertexShader =
-        "varying vec3 shellP; uniform mat4 chassis;\n" +
+        "attribute vec4 chassisPoint;varying vec3 shellP; varying float metalPart; \n" +
         shader.vertexShader.replace(
           "#include <project_vertex>",
           `
         #include <project_vertex>
-        shellP=(chassis*modelMatrix*vec4(transformed,1.)).xyz;
+        shellP=chassisPoint.xyz;metalPart=chassisPoint.w;
       `,
         );
       shader.fragmentShader =
-        "varying vec3 shellP; uniform float cut,heat; uniform vec3 tint;\n" +
+        "varying vec3 shellP; varying float metalPart; uniform float cut,heat,tear; uniform vec3 tint;\n" +
         shader.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
         if(heat>0.){
-          vec3 q=shellP*vec3(7.,8.,5.);
-          vec3 f=sin(q+sin(q.yzx*1.89)+.44*sin(q.zxy*3.2));
-          float seam=abs(dot(f,vec3(.54,.39,.27))+.28);
-          float wave=heat-.32*shellP.z-.24*sin(q.x+q.z);
-          float fracture=exp(-28.*seam)*smoothstep(.32,1.,wave);
-          outgoingLight+=heat*tint*(.19*wave*wave+.82*exp(-5.*seam)*heat+3.4*fracture);
-          outgoingLight+=vec3(.97,.82,.54)*fracture*heat;
+          vec3 q=shellP*vec3(6.,7.,4.);
+          vec3 f=sin(q+.79*sin(q.yzx*1.89)+.22*sin(q.zxy*3.2)+.07*sin(q*10.));
+          float seam=abs(dot(f,vec3(.54,.39,.27))+.18);
+          float wave=heat*1.35-.19*shellP.z-.18*sin(q.x+q.z);
+          float fracture=exp(-35.*seam)*smoothstep(.25,1.,wave);
+          float strength=heat*(1.-.69*smoothstep(2.,18.,tear));
+          outgoingLight+=strength*tint*(.019+.41*exp(-6.*seam)+4.3*fracture);
+          outgoingLight+=vec3(1.,.86,.55)*fracture*strength;
         }
         if(cut>0.){
           vec3 p=shellP;
           float ripple=sin(11.*p.x+sin(p.y*12.)+p.z*15.)*.073+sin(29.*p.y+p.x*19.)*.038;
-          float dist=.5+.164*p.z+ripple-cut;
+          float progress=metalPart>0.?smoothstep(9.,37.,tear+(1.-metalPart)*17.):cut;
+          float dist=.46+.153*p.z+ripple-progress;
           if(dist<0.) discard;
           outgoingLight+=tint*(.47*exp(-abs(dist)*7.)+2.85*exp(-abs(dist)*43.));
           outgoingLight+=vec3(1.,.67,.38)*(1.-smoothstep(.0,.015,dist));
@@ -92,6 +97,9 @@ export function ignitionFX(world, vehicle, reduced) {
   });
   function reset(drake) {
     seed = 3953;
+    parts.reset();
+    front(-50, drake.root);
+    tear.value = -35;
     tint.value.set(drake.glow);
     cut.value = -1;
     heat.value = 0;
@@ -116,16 +124,16 @@ export function ignitionFX(world, vehicle, reduced) {
     hot = new T.Color(0xfff8d8);
   function update(d, drake) {
     const distance = d - ignition;
-    cut.value = ease(-7, 9, distance);
-    heat.value = ease(-27, -2, distance);
+    tear.value = distance;
+    parts.update(distance, drake);
+    if (!reduced) front(distance, drake.root);
+    cut.value = ease(-3, 14, distance);
+    heat.value = ease(-41, -8, distance) * (reduced ? 0.57 : 1);
     plume(distance, vehicle, drake);
     drake.ignition.value = distance >= 0 && distance < 48 ? distance / 48 : 1;
     tiles.visible = distance > -7 && distance < 46 && links.length > 0;
-    if (!tiles.visible && distance <= -27) return;
-    if (distance >= 46) return;
-    vehicle.updateWorldMatrix(true, false);
-    chassis.value.copy(vehicle.matrixWorld).invert();
     if (!tiles.visible) return;
+    vehicle.updateWorldMatrix(true, false);
     drake.root.updateMatrixWorld(true);
     for (let i = 0; i < count; i++) {
       const p = pieces[i],

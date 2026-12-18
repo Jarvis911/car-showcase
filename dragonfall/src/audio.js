@@ -107,6 +107,7 @@ export function mix(stage, speed, flare, storm = 0, wing = 0, water = 0) {
   const t = context.currentTime;
   const drive = stage === "drive";
   const quiet = stage === "pause" || stage === "home";
+  if (quiet) for (const source of playing) source.stop();
   if (quiet && rumble) {
     rumble.stop();
     rumble = null;
@@ -146,4 +147,88 @@ export function mix(stage, speed, flare, storm = 0, wing = 0, water = 0) {
     t,
     0.15,
   );
+}
+
+// Short events are scheduled against the audio clock so that fast transients
+// keep their rhythm even when the renderer drops frames.
+const playing = new Set();
+export function rupture(kind) {
+  if (!enabled) return;
+  const now = context.currentTime;
+  function sweep(
+    delay,
+    length,
+    from,
+    to,
+    level,
+    q,
+    side = 0,
+    pitch = 0,
+    attack = 0.012,
+  ) {
+    const at = now + delay,
+      end = at + length;
+    const src = pitch
+      ? context.createOscillator()
+      : context.createBufferSource();
+    if (pitch) {
+      src.type = "sawtooth";
+      src.frequency.setValueAtTime(pitch, at);
+      src.frequency.linearRampToValueAtTime(pitch * 1.28, at + length * 0.23);
+      src.frequency.exponentialRampToValueAtTime(pitch * 0.61, end);
+    } else src.buffer = wind.buffer;
+    const band = context.createBiquadFilter(),
+      gain = context.createGain(),
+      pan = context.createStereoPanner();
+    band.type = "bandpass";
+    band.Q.value = q;
+    band.frequency.setValueAtTime(from, at);
+    band.frequency.exponentialRampToValueAtTime(to, end);
+    pan.pan.setValueAtTime(side * 0.15, at);
+    pan.pan.linearRampToValueAtTime(side, end);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + attack);
+    gain.gain.exponentialRampToValueAtTime(level * 0.31, at + length * 0.62);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    src.connect(band).connect(gain).connect(pan).connect(master);
+    playing.add(src);
+    src.onended = () => playing.delete(src);
+    if (pitch) src.start(at);
+    else src.start(at, Math.random() * 0.5);
+    src.stop(end);
+  }
+  if (kind === "skid") {
+    sweep(0, 1.9, 1870, 670, 0.47, 9, -0.54, 0, 0.39);
+    sweep(0.1, 1.57, 370, 217, 0.44, 1.1, 0.35, 0, 0.32);
+  } else if (kind === "metal") {
+    for (let k = 0; k < 7; k++) {
+      const side = k % 2 ? 0.84 : -0.84;
+      sweep(k * 0.053, 0.18, 4100 - 310 * k, 710, 0.43, 2.6, side);
+      sweep(k * 0.053, 0.35, 2500 - k * 230, 450, 0.47, 21, side);
+    }
+    sweep(0, 0.6, 270, 81, 1.44, 0.82);
+  } else if (kind === "wings") {
+    for (const s of [-1, 1]) sweep(0, 0.85, 980, 82, 0.95, 0.8, s, 0, 0.1);
+    hit(128, 36, 0.26, 0.68);
+  } else if (kind === "roar") {
+    hit(81, 29, 0.34, 1.06);
+    for (const s of [-1, 1]) {
+      sweep(0.028, 1.59, 416, 67, 0.32, 1.8, 0.45 * s, 59 + 4 * s, 0.13);
+      sweep(0.067, 1.28, 1070, 250, 0.19, 2.7, 0.38 * s, 79 + 2 * s, 0.19);
+    }
+    sweep(0.06, 1.85, 810, 148, 1.17, 1.27, 0, 0, 0.17);
+  } else if (kind === "stone") {
+    hit(154, 29, 0.36, 1);
+    sweep(0, 1.52, 475, 59, 2.17, 0.88);
+    for (let i = 0; i < 13; i++)
+      sweep(
+        i * 0.067,
+        0.28,
+        Math.random() * 2200 + 490,
+        182,
+        0.43,
+        1.09,
+        Math.sin(i * 5),
+      );
+  }
 }

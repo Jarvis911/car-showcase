@@ -1,3 +1,4 @@
+import { driftFX } from "./drift";
 import { riverRun, waterLevel } from "./skim";
 import { rollControl } from "./roll";
 import { downwash } from "./wakes";
@@ -21,7 +22,7 @@ import {
   ease,
 } from "./route";
 import { car } from "./car";
-import { hit, mix } from "./audio";
+import { hit, mix, rupture } from "./audio";
 function particles(world, map) {
   const sparks = Array.from({ length: 3 }, () => {
     const geo = new T.BufferGeometry();
@@ -86,6 +87,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     valley(group(world), map),
     car(vehicle),
   ]);
+  const drift = driftFX(world);
   const fx = particles(world, map);
 
   const trick = rollControl();
@@ -125,6 +127,8 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     if (o.isLight) o.layers.enable(1);
   });
   const lighting = lights && { ...lights, radiance };
+  let slide = 0,
+    surge = 0;
   let glide = 0,
     impact = 0;
   const tip = V();
@@ -156,16 +160,25 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     drake = model;
     transform.reset(drake);
     wake.reset();
+    drift.reset();
     trick.reset();
+    slide = surge = 0;
     glide = impact = 0;
+    land.gate.reset();
     land.wash.reset();
     land.jet.reset();
     anticipation = rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
-    const starts = { fly: launch, river: 587, storm: 738 };
+    const starts = {
+      ignition: 145,
+      gate: 1534,
+      fly: launch,
+      river: 587,
+      storm: 738,
+    };
     d = starts[view] ?? 0;
-    mode = d ? "fly" : "drive";
+    mode = d >= launch ? "fly" : "drive";
     x =
       vx =
       vy =
@@ -180,13 +193,13 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       entry =
       flightTime =
         0;
-    if (mode === "fly") x = east(d);
+    x = mode === "fly" ? east(d) : roadX(d);
     roll = 0;
     pitch = -0.042;
     phase = 0;
     effort = 1;
-    y = mode === "fly" ? height(d) : slope(0) + 0.644;
-    speed = mode === "fly" ? 43 : 30;
+    y = mode === "fly" ? height(d) : slope(d) + 0.644;
+    speed = mode === "fly" ? 43 : d ? 37 : 30;
     fx.frame(2);
     finished = false;
     flare.material.color.set(drake.glow);
@@ -206,6 +219,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       cam = camera.position;
     flash = Math.max(0, flash - dt * 1.76);
     boost = smooth(boost, mode === "drive" && action ? 1 : 0, 5);
+    const previous = d;
     const alreadyFlying = mode === "fly";
     if (mode === "drive") {
       speed = smooth(
@@ -217,7 +231,13 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       offset = clamp(offset + steering * dt, -3.92, 3.92);
       if (Math.abs(offset) >= 3.92) steering = 0;
       d += speed * dt;
-      x = roadX(d) + offset;
+      if (previous < 152 && d >= 152) rupture("skid");
+      slide = ease(142, 174, d) * (1 - ease(194, 227, d));
+      const driftRoom = 1 - ease(1.2, 3.7, Math.abs(offset));
+      x =
+        roadX(d) +
+        offset +
+        slide * driftRoom * (1.48 * Math.sin(0.06 * (d - 136)));
       y = slope(d) + 0.644;
       if (d >= cliff) {
         mode = "fall";
@@ -238,9 +258,12 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       steering = smooth(steering, 0, 3.6);
       offset += steering * dt;
       x = offset;
+      if (previous < ignition - 15 && d >= ignition - 15) rupture("metal");
+      if (previous < ignition + 23 && d >= ignition + 23) rupture("wings");
       if (d >= ignition) {
         if (mode === "fall") {
           mode = "change";
+          rupture("roar");
           flash = 1;
           hit(49, 240, 0.36, 1.06);
           fx.burst(V(x, y, -d), drake.glow, 1.16);
@@ -360,25 +383,28 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       width(d) - Math.abs(offset),
     );
     const airborne = fly || mode === "change";
-    vehicle.visible = d < ignition + 9;
+    vehicle.visible = d < ignition + 38;
     shadow.visible = road;
     drake.root.visible = airborne;
     if (vehicle.visible || mode === "change") {
       vehicle.position.set(x, y, -d);
-      const yaw = -Math.atan(
-        (road ? (roadX(d + 1) - roadX(d - 1)) * 0.5 : 0) + steering * 0.021,
-      );
+      const yaw =
+        -slide * 0.47 -
+        Math.atan(
+          (road ? (roadX(d + 1) - roadX(d - 1)) * 0.5 : 0) + steering * 0.021,
+        );
       vehicle.rotation.set(
         road ? -0.042 : pitch,
         yaw,
         road ? -steering * 0.005 : roll,
         "YXZ",
       );
-      vehicle.scale.setScalar(1 - 0.83 * ease(ignition - 2, ignition + 9, d));
+      vehicle.scale.setScalar(1);
       shadow.position.set(x, slope(d) + 0.024, -d);
       shadow.rotation.z = yaw;
       wheels(d);
     }
+    if (d < cliff + 21) drift.update(d, vehicle);
     if (airborne) {
       const dive = ease(2, 21, -vy);
       effort = smooth(
@@ -399,7 +425,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       phase += dt * (2.56 + 1.96 * effort + 0.28 * pressure);
       drake.root.position.set(x + arc.x, y + arc.y, -d);
       drake.root.scale.setScalar(
-        0.015 + 0.985 * Math.pow(ease(ignition, ignition + 42, d), 0.54),
+        0.13 + 0.87 * Math.pow(ease(ignition, ignition + 38, d), 0.57),
       );
       drake.root.rotation.set(
         (0.84 - 0.57 * glide) * Math.atan2(vy, speed) +
@@ -411,7 +437,10 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       );
       drake.animate(
         t,
-        Math.max(arc.tuck, 1 - change + change * dive * 0.22),
+        Math.max(
+          arc.tuck,
+          1 - ease(ignition + 8, ignition + 34, d) + change * dive * 0.08,
+        ),
         fire,
         true,
         bank,
@@ -450,11 +479,17 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     transform.update(d, drake);
     if (road) {
       cam.set(
-        roadX(d - 6.2) + offset * 0.84,
+        roadX(d - 6.2) + offset * 0.84 + slide * 1.36,
         slope(d) + 2.46 + portrait * 0.33,
         -d + 6.1 + portrait * 0.76 + boost * 0.36,
       );
-      look.set(roadX(d + 8) + offset * 0.58, slope(d) + 0.77, -d - 8);
+      look.set(
+        lerp(roadX(d + 8) + offset * 0.58, x - 0.67, slide),
+        slope(d) + 0.77,
+        -d - 8,
+      );
+      cam.y -= 0.36 * slide;
+      cam.z -= 0.56 * slide;
     } else {
       const dist = lerp(
         6.1 + portrait * 0.76 + boost * 0.36 + fall * 1.5,
@@ -462,7 +497,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
           (portrait - 1) * 10.4 -
           (reduced ? 0 : 0.68 * pressure) +
           2.4 * ease(105, 123, -y),
-        ease(ignition - 1, launch - 15, d),
+        ease(ignition - 10, ignition + 40, d),
       );
       const direction = clamp(
         (0.34 * vx) / speed + 0.66 * pursuit,
@@ -493,6 +528,15 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         -d - lerp(8 - 4 * fall, 8, change),
       );
     }
+    if (!road && d < launch) {
+      const rush =
+        ease(cliff, cliff + 31, d) * (1 - ease(ignition - 7, ignition + 24, d));
+      if (!reduced) {
+        cam.z -= rush * 1.85;
+        cam.x += rush * 1.17;
+        cam.y -= rush * 1.03;
+      }
+    }
     if (airborne) {
       // Keep the water line and the tail in frame, even in portrait.
       cam.y += arc.y * 0.41 - (reduced ? 0 : glide * 1.1);
@@ -516,16 +560,48 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     fx.frame(dt);
     flare.visible = flash > 0;
     flare.position.set(x, y + 1, -d + 2);
-    flare.scale.setScalar((reduced ? 4 : 8.2) * flash);
-    flare.material.opacity = flash * (reduced ? 0.33 : 0.69);
+    flare.scale.setScalar((reduced ? 2.5 : 5.1) * flash);
+    flare.material.opacity = flash * (reduced ? 0.2 : 0.39);
     radiance.position.copy(flare.position);
-    radiance.intensity = flash * (reduced ? 13 : 26);
+    radiance.intensity = flash * (reduced ? 8 : 14);
+    const shock = land.gate.update(d, fire, drake, radiance, t);
+    const plunge = fly ? ease(2, 24, -vy) : fall;
+    const burst =
+      ease(ignition + 7, ignition + 20, d) *
+      (1 - ease(ignition + 23, launch + 5, d));
+    surge = smooth(
+      surge,
+      clamp(
+        0.46 * plunge +
+          0.34 * arc.tuck +
+          0.3 * boost +
+          0.28 * glide +
+          0.86 * burst,
+        0,
+        1,
+      ),
+      7.6,
+    );
+    const motion = reduced ? 0 : Math.min(1, surge + shock * 0.64);
+    const recoil = reduced ? 0 : flash * flash + shock * 1.45;
+    cam.x +=
+      recoil * 0.105 * Math.sin(t * 75) + motion * 0.025 * Math.sin(t * 28);
+    cam.y +=
+      recoil * 0.077 * Math.cos(t * 49) + motion * 0.036 * Math.sin(t * 16);
+    camera.userData ??= {};
+    camera.userData.current = motion;
+    camera.userData.wet = reduced
+      ? 0
+      : Math.max(storm(d) * 0.81, impact * 0.62, moisture(d, y) * 0.44);
+    camera.userData.clock = t;
     camera.fov =
+      motion * 5.4 +
       lerp(
         56 + boost * 6 + fall * 4,
         56 + clamp((speed - 40) * 0.46, 0, 8),
         change,
-      ) + Math.min(20, (portrait - 1) * 21);
+      ) +
+      Math.min(20, (portrait - 1) * 21);
     camera.updateProjectionMatrix();
     camera.lookAt(look);
     camera.rotateZ(
@@ -573,6 +649,15 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   return {
     sky: land.sky,
     reflect: land.reflect,
+    // Briefly hold the reveal between the panel release and first downstroke.
+    // Keep physics, rig, atmospheric effects and camera on one clock.
+    playbackRate() {
+      if (reduced) return 1;
+      const open =
+        ease(ignition - 27, ignition - 8, d) *
+        (1 - ease(ignition + 22, ignition + 43, d));
+      return 1 - 0.52 * open;
+    },
     start,
     frame,
     roll(side) {

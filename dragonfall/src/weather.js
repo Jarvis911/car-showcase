@@ -427,12 +427,12 @@ export function weather(parent, sky, map, rand) {
       }
       lights.sun.color.copy(sunset).lerp(cool, squall).lerp(afterglow, dusk);
       lights.sun.intensity =
-        (3.34 + 1.47 * dusk - 2.28 * squall - 0.62 * wet) * transmission +
+        (3.52 + 2.05 * dusk - 2.28 * squall - 0.62 * wet) * transmission +
         flash * 1.18;
       lights.side.intensity = 1.02 - 0.41 * squall + flash * 6.8;
-      lights.rim.intensity = (0.43 + 0.43 * ridge) * (1 - squall);
+      lights.rim.intensity = (0.5 + 0.53 * ridge + 0.49 * dusk) * (1 - squall);
       lights.sky.intensity =
-        1.38 - 0.23 * squall + 0.21 * (1 - ridge) + flash * 0.91;
+        1.22 - 0.23 * squall + 0.21 * (1 - ridge) + flash * 0.91;
       scene.environmentIntensity =
         (0.85 - 0.59 * squall) * (0.71 + 0.29 * transmission);
     }

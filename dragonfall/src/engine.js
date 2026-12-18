@@ -207,7 +207,11 @@ export async function engine(canvas, keys, update, ending) {
   function frame(now) {
     if (!running || paused) return;
     const wall = T.MathUtils.clamp((now - last) / 1000, 0, 0.08);
-    timeScale = lerp(timeScale, slow ? 0.25 : 1, 1 - Math.exp(-wall * 14));
+    timeScale = lerp(
+      timeScale,
+      slow ? 0.25 : studio ? 1 : trip.playbackRate(),
+      1 - Math.exp(-wall * 14),
+    );
     const dt = wall * timeScale;
     last = now;
     t += dt;

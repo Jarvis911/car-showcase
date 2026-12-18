@@ -1,3 +1,4 @@
+import { mountainGate } from "./gate";
 import { cranes } from "./cranes";
 import { riverWake } from "./skim";
 import { landmarks } from "./landmarks";
@@ -435,7 +436,14 @@ export async function valley(parent, glow) {
   });
   const flock = cranes(parent, woods.streamTime);
   const air = weather(parent, sky, glow, rand);
+  const gate = mountainGate(
+    parent,
+    rock,
+    glow,
+    matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   return {
+    gate,
     sky,
     wash,
     jet: woods.jet,

@@ -40,6 +40,18 @@ try {
       (o) => o.name === "Forked lightning",
     );
     if (crossings.length !== 2) throw Error("Missing storm crossings");
+    const gate = world.getObjectByName("Gate of the sun");
+    const panels = car.children.filter((o) =>
+      o.children.some(
+        (c) =>
+          c.userData.fracture || c.children.some((m) => m.userData.fracture),
+      ),
+    );
+    if (panels.length !== 14)
+      throw Error("Missing chassis assemblies: " + panels.length);
+    const rest = panels.map((p) => p.position.clone());
+    const seal = gate.children.find((o) => o.children.length === 72);
+    if (!seal) throw Error("Missing gate segments");
     const result = [];
     for (const [dt, control] of [
       [1 / 30, 0],
@@ -65,6 +77,18 @@ try {
               : "ride",
         dragon,
       );
+      if (
+        gate.visible ||
+        panels.some(
+          (p, j) =>
+            p.position.distanceTo(rest[j]) > 1e-6 ||
+            p.scale.x !== 1 ||
+            p.quaternion.w !== 1,
+        )
+      )
+        throw Error("Replay did not reset");
+      let released = false,
+        brokenAt = 0;
       const anchors = new Map();
       const joined = new Set();
       let air = 0,
@@ -95,6 +119,14 @@ try {
         }
         ride.frame(dt, i * dt);
         modes.add(status.mode);
+        if (
+          car.visible &&
+          dragon.root.visible &&
+          panels.every((p, j) => p.position.distanceTo(rest[j]) > 0.2)
+        )
+          released = true;
+        if (gate.visible && seal.visible && !brokenAt)
+          brokenAt = -dragon.root.position.z;
         const { x, y, z } = dragon.root.position;
         if (
           ![x, y, z, ...camera.position.toArray(), status.speed].every(
@@ -155,7 +187,16 @@ try {
           descent = Math.max(descent, -y);
         }
       }
+      if ((control < 2 || (control >= 3 && control <= 5)) && !released)
+        throw Error("Car did not separate during reveal");
+      if (
+        !(brokenAt >= 1608 && brokenAt < 1636) ||
+        (control === 1) !== brokenAt < 1625
+      )
+        throw Error("Unexpected gate timing " + control + " " + brokenAt);
       result.push({
+        brokenAt,
+        released,
         dt,
         rolls,
         control,
@@ -171,6 +212,15 @@ try {
         descent,
         clearance,
       });
+    }
+    keys.clear();
+    for (const view of ["ignition", "gate"]) {
+      ride.start(view, dragon);
+      ride.frame(0.01, 0);
+      const location =
+        view === "gate" ? -dragon.root.position.z : -car.position.z;
+      if (Math.abs(location - (view === "gate" ? 1534 : 145)) > 1)
+        throw Error("Incorrect shortcut " + view);
     }
     return result;
   });

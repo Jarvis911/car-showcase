@@ -411,7 +411,55 @@ export function dragon(type) {
       16,
       30,
     );
-    sheathe(wing, arm, M, 14, 7, 0.167, 0.847, 0.193, 0.537);
+    sheathe(wing, arm, M, 17, 8, 0.167, 0.847, 0.177, 0.479);
+    // Separate deltoid and triceps bundles meet the wing elbow, with
+    // a paired tendon that narrows into the wrist as the fingers sweep.
+    for (const side of [-1, 1]) {
+      sweep(
+        wing,
+        hide,
+        [
+          [-0.21, 0.014, 0.073, 0.061],
+          [0.31, 0.216, 0.23 * side, 0.246, 0.286],
+          [0.83, 0.48, 0.269 * side + 0.08, 0.243, 0.186],
+          [1.4, 0.74, 0.34 + 0.18 * side, 0.136, 0.112],
+          [1.72, 0.83, 0.429, 0.038],
+        ],
+        14,
+        23,
+        0.012,
+      );
+      sweep(
+        wing,
+        ridge,
+        [
+          [1.43, 0.77, 0.42 + 0.11 * side, 0.034],
+          [1.86, 1.025, 0.36 + 0.118 * side, 0.105],
+          [2.175, 1.26, 0.17 * side, 0.116],
+          [2.93, 1.76, -0.81 + 0.141 * side, 0.084],
+          [...palm, 0.032],
+        ],
+        11,
+        22,
+        0.009,
+      );
+    }
+    // A staggered row of overlapping shields guards the shoulder.
+    for (let j = 0; j < 15; j++) {
+      const u = j / 14;
+      plate(
+        wing,
+        j % 4 ? ridge : bronze,
+        0.073 + u * 1.42,
+        0.37 + 0.61 * u,
+        0.13 + 0.4 * u * u,
+        0.163 - 0.08 * u,
+        0.54 - 0.21 * u,
+        0.51,
+        -0.53,
+        -0.31,
+      );
+    }
     const ribs = [
       [palm, [5.857, 1.78, -1.68], [8.08, 0.978, -1.036], [9.76, -0.24, -0.34]],
       [palm, [5.47, 1.47, -0.32], [7.52, 0.45, 1.18], [8.81, -1.306, 2.72]],

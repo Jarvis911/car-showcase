@@ -43,7 +43,7 @@ const finish = `
 varying vec2 st;
 uniform sampler2D frame, haze, rangeMap;
 uniform vec2 px;
-uniform float nearClip;
+uniform float nearClip, current, wet, clock;
 float distanceAt(vec2 uv){
   return nearClip/max(.00005,1.-texture2D(rangeMap,uv).r);
 }
@@ -55,7 +55,34 @@ float valley(vec2 u,float z){
   return clamp(dot(w,clamp(-d*42.,-1.,1.))-.08,0.,1.5);
 }
 void main(){
-  vec3 c=texture2D(frame,st).rgb;
+  vec2 sampleUV=st;
+  vec2 radial=st-.5;
+  float bead=0.;
+  // Refraction is strongest around the edge of each travelling droplet.
+  if(wet>.02){
+    vec2 grid=vec2(14.*px.y/px.x,14.);
+    vec2 cell=st*grid;
+    cell.y+=clock*.57;
+    vec2 tile=floor(cell);
+    float seed=fract(sin(dot(tile,vec2(52.7,17.3)))*712.42);
+    vec2 q=fract(cell)-.5+.24*sin(vec2(seed*75.,seed*41.));
+    q.y*=.73;
+    float r=length(q);
+    float area=(.038+.069*seed)*wet;
+    float mask=smoothstep(.52,.81,seed)*smoothstep(.18,.53,length(radial));
+    float drop=mask*(1.-smoothstep(.76*area,area,r));
+    bead=drop*(smoothstep(.32*area,.73*area,r)*.51+.23)*clamp(q.y*16.+.3,0.,1.);
+    sampleUV-=drop*q*.18;
+  }
+  vec3 c=texture2D(frame,sampleUV).rgb+vec3(.48,.57,.69)*bead;
+  // Keep the centered subject sharp. Give nearby scenery the most travel.
+  float rush=current*smoothstep(.21,.61,length(radial));
+  if(rush>.003){
+    vec2 stepUV=radial*rush*(.002+.012*(1.-smoothstep(18.,135.,distanceAt(st))));
+    vec3 trail=vec3(0.);
+    for(int j=1;j<6;j++)trail+=texture2D(frame,sampleUV-stepUV*float(j)).rgb;
+    c=mix(c,.2*trail,rush*.74);
+  }
   float z=distanceAt(st);
   if(z<230.){
     vec2 r=px*clamp(.0048/px.y,2.,8.);
@@ -71,7 +98,9 @@ void main(){
     diffusion+=texture2D(haze,st+dir*(12.+float(i)*2.75))*.027;
   }
   c+=diffusion.rgb*.16;
-  c+=vec3(1.,.52,.21)*diffusion.a*(.064+.23*smoothstep(14.,115.,z));
+  c+=vec3(1.,.55,.26)*diffusion.a*(.084+.42*smoothstep(14.,115.,z));
+
+
   // Gentle highlight shoulder and cool fill, preserving the reds in the wings.
   float l=dot(c,vec3(.2126,.7152,.0722));
   c=mix(vec3(l),c,.96);
@@ -119,6 +148,9 @@ export function optics(renderer, scene, sun) {
     sun: { value: new T.Vector2() },
     sunlight: { value: 0 },
     nearClip: { value: 0 },
+    current: { value: 0 },
+    clock: { value: 0 },
+    wet: { value: 0 },
   };
   const quad = new T.PlaneGeometry(2, 2);
   function pass(fragmentShader) {
@@ -143,6 +175,8 @@ export function optics(renderer, scene, sun) {
     frame.setSize(size.x, size.y);
     haze.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
     uniforms.nearClip.value = camera.near;
+    for (const name of ["current", "wet", "clock"])
+      uniforms[name].value = camera.userData[name] ?? 0;
     uniforms.px.value.set(1 / size.x, 1 / size.y);
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);

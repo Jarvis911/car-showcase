@@ -2,6 +2,12 @@
 
 A standalone Three.js game. Select Vaelor, Nivara or Rhaen. The viewer lets you rotate and zoom the model, inspect its head or eye, fold its wings and trigger its breath. Use the right mouse button to pan, or use two fingers on a touchscreen. Choose Eye again to return to the full-body view. Start Ride launches a silver Porsche on a fictional route inspired by Tianmen Mountain in Hunan, China.
 
+## Replay the transformation
+
+Open [Replay ignition](https://dragonfall-tianmen.vercel.app/?ignition) to start at the final drift. Tire smoke and rubber follow the rear wheels. The chassis glows and splits along its seams as the Porsche rolls over the cliff. Fourteen assemblies, including the wheels, rear wing, roof and doors, detach in sequence and follow the unfolding wings. The game slows briefly at the reveal unless reduced motion is enabled. Turn on sound to hear the metal tear, roar and first downstroke. Press **T** for quarter speed or **P** to freeze and orbit the moment.
+
+At [the last gate](https://dragonfall-tianmen.vercel.app/?gate), hold **Space** or the breath button as you approach the golden seal. The stream tracks the jaw and breaks 72 sections of the seal away from the center. Without input the seal opens later to allow hands-free flight. Pause or finish a run to jump to any of the four highlights.
+
 ## Inspect the dragon
 
 Open 3D Viewer and choose Flight to see a sequence of wingbeats, glides and banks from any angle. Head and Eye follow the moving face. Fold wings stops flight and tucks the wings. Reset restores the resting pose and camera.
@@ -69,7 +75,8 @@ With the development server running, set CHROME_PATH to a local Chromium executa
 - `node photo-test.mjs` tests photo mode in the viewer and on a touch viewport, including a 1080 × 1920 PNG download. Set URL to test the standalone HTML served over HTTP.
 - `node geometry.mjs` checks mesh indices, bone weights, eyelid closure, chest deformation and animated vertex positions across all three dragons.
 - `node inspect.mjs 0` captures model, eye, breath and flight views. Set COUNT=6 to include a blink. Choose 1 for Nivara or 2 for Rhaen.
-- `node verify.mjs` simulates eight runs including the storm shortcut and repeated barrel rolls at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, both world-locked lightning strikes, wing arc alignment, wingtip clearance above river level and finish.
+- `node verify.mjs` simulates nine runs including river and storm shortcuts and repeated barrel rolls at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, both world-locked lightning strikes, wing arc alignment, wingtip clearance above river level, panel separation and reset, gate timing, finish and both new replay shortcuts.
+- `node river-test.mjs` checks river skims, element reactions and clearance across dragon variants.
 - `node smoke.mjs` checks the mobile menu, route, pause, resume, return and 3D controls with audio enabled.
 - `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. Set STUNTS=1 to check the speed toggle, clean view and barrel rolls. This uses an instrumented development build.
 - `node test.mjs viewer` captures the viewer and head detail. Test screenshots go to /tmp.
