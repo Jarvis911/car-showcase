@@ -189,7 +189,7 @@ function controls() {
       row("Brake / dive", "S", "↓") +
       row("Boost / breath", "Space") +
       row("Pause", "Esc") +
-      '<p>The car moves automatically. Drive past the broken road to transform. Fly through the golden rings and use your breath on the floating crystals.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
+      '<p>The car accelerates toward the cliff. After the fall, steer between the peaks and dive through the clouds. Release the controls to follow the valley.</p><p>On touchscreens, hold the arrows and the lightning button.</p><button data-go="resume" class="primary">Got it</button>',
   );
 }
 $("#map").onclick = () =>
@@ -197,27 +197,26 @@ $("#map").onclick = () =>
     "map",
     '<small>Hunan, China</small><h2>Tianmen Mountain</h2><img alt="Tianmen peaks at dusk" src="' +
       asset("tianmen.webp") +
-      '"><p>Take the silver 911 GT3 RS down the mountain road. Beyond the last gate, the road gives way. Survive the fall and spread your wings above the valley.</p><p>Fly through 12 rings and shatter the crystals to earn a perfect score.</p><button class="primary" data-go="ride">Start Ride</button><button class="secondary" data-go="credits">Credits</button>',
+      '"><p>Take the silver 911 GT3 RS down the mountain road. Beyond the last gate, the road gives way. Tumble into open air and spread your wings.</p><p>Follow the river through the pines, cross the storm and climb into the sunset.</p><button class="primary" data-go="ride">Start Ride</button><button class="secondary" data-go="credits">Credits</button>',
   );
-function ending(data) {
+function ending() {
   popup(
     "end",
-    '<small>Tianmen Mountain</small><h2>Flight complete</h2><div class="row">Rings <b>' +
-      data.rings +
-      ' / 12</b></div><div class="row">Crystals <b>' +
-      data.crystals +
-      ' / 6</b></div><div class="row">Score <b>' +
-      (data.rings * 100 + data.crystals * 50) +
-      ' / 1500</b></div><button class="primary" data-go="ride">Ride again</button><button class="secondary" data-go="fly">Fly again</button><button class="secondary" data-go="home">Main menu</button>',
+    '<small>Tianmen Mountain</small><h2>Flight complete</h2><button class="primary" data-go="fly">Fly again</button><button class="secondary" data-go="ride">Ride again</button><button class="secondary" data-go="home">Main menu</button>',
   );
 }
 function update(s) {
-  $("#chapter").textContent = s.label;
-  $("#goal").textContent = s.goal;
-  $("#meter div").style.width = s.progress * 100 + "%";
+  if ($("#hud").dataset.mode !== s.mode) $("#hud").dataset.mode = s.mode;
   $("#speed").textContent = Math.round(s.speed);
   if ($("#prompt").dataset.stage !== s.mode) {
     $("#prompt").dataset.stage = s.mode;
+    $("#prompt")
+      .getAnimations()
+      .forEach((a) => a.cancel());
+    $("#prompt").animate(
+      [{ opacity: 1 }, { opacity: 1, offset: 0.76 }, { opacity: 0 }],
+      { duration: 4800, fill: "forwards" },
+    );
     $("#prompt").innerHTML =
       s.mode === "drive"
         ? "<kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd> Accelerate <kbd>Space</kbd> Boost"
@@ -251,6 +250,7 @@ async function go(v) {
     for (const b of all(".bar button")) b.classList.remove("on");
     $("#wings span").textContent = "Fold wings";
     $("#detail span").textContent = "Head";
+    $("#prompt").dataset.stage = "";
     await game.start(v, pick);
     setView(studio ? "viewer" : "ride");
   } catch (err) {

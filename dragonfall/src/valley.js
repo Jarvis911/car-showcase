@@ -12,14 +12,9 @@ import {
   surface,
   batch,
 } from "./forge";
-export const cliff = 228;
-export const roadX = (d) => 3.4 * (1 - Math.cos(((d - cliff) * tau) / 114));
-export const slope = (d) => 0.042 * (cliff - d);
-export const falls = [
-  [268, -9],
-  [317, -21],
-  [369, -36],
-];
+import { cliff, roadX, slope, east, forest, height } from "./route";
+import { forestBuilder } from "./forest";
+import { weather } from "./weather";
 export async function valley(parent, glow) {
   let seed = 23;
   function rand() {
@@ -45,6 +40,7 @@ export async function valley(parent, glow) {
     flatShading: true,
     side: T.DoubleSide,
   });
+  const woods = forestBuilder(rand, rock);
   const shrub = new T.MeshLambertMaterial({
     color: 0x25413b,
     flatShading: true,
@@ -60,7 +56,7 @@ export async function valley(parent, glow) {
       "varying float level;\n" +
       shader.fragmentShader.replace(
         "#include <fog_fragment>",
-        "#include <fog_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.44,.57,.68),.95*smoothstep(55.,123.,-level));",
+        "#include <fog_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.35,.48,.59),.89*smoothstep(107.,181.,-level));",
       );
   };
   const moss = new T.MeshLambertMaterial({
@@ -75,8 +71,7 @@ export async function valley(parent, glow) {
     emissive: 0xff1900,
     emissiveIntensity: 0.68,
   });
-  const dark = mat(0x232432),
-    pine = new T.MeshLambertMaterial({ color: 0x152f30, flatShading: true });
+  const dark = mat(0x232432);
   const mist = new T.SpriteMaterial({
     color: 0xc4dedf,
     map: glow,
@@ -98,26 +93,7 @@ export async function valley(parent, glow) {
     a.position.set(...p);
     a.scale.set(w, h, 1);
   }
-  function tree(g, x, y, z, h) {
-    mesh(
-      g,
-      new T.CylinderGeometry(0.02, h * 0.038, h, 5),
-      dark,
-      [x, y + h * 0.45, z],
-      [0, 0, rand() * 0.27 - 0.135],
-    );
-    for (let j = 0; j < 5; j++) {
-      const a = j * 2.3 + x,
-        r = h * 0.128 * (1 - j / 5);
-      mesh(
-        g,
-        new T.IcosahedronGeometry(h * (0.292 - 0.032 * j), 0),
-        j % 2 ? pine : shrub,
-        [x + Math.sin(a) * r, y + h * (0.55 + j * 0.116), z + Math.cos(a) * r],
-        [0.2, j, 0.13],
-      ).scale.y = 0.61;
-    }
-  }
+  const tree = (g, x, y, z, h) => woods.tree(x, y, z, h);
   function peak(g, x, y, z, r, top = true) {
     let corr = Array.from({ length: 28 }, () => rand() * 0.42 + 0.69);
     corr.push(corr[0]);
@@ -129,9 +105,9 @@ export async function valley(parent, glow) {
           (1.38 - v * 0.49 + Math.sin(v * 47 + i) * 0.054 + rand() * 0.061) *
           (j === 25 ? 0.76 : 1);
       return [
-        Math.cos(a) * R,
+        Math.cos(a) * R + Math.sin(5 * v + x) * r * 0.061,
         -v * 160 + Math.sin((i % 28) * 12 + j * 0.5) * r * 0.065,
-        Math.sin(a) * R,
+        Math.sin(a) * R + Math.sin(8 * v + z) * r * 0.046,
       ];
     });
     mesh(g, geo, rock, [x, y - 160, z], [Math.PI, 0, 0]);
@@ -157,14 +133,14 @@ export async function valley(parent, glow) {
         ).scale.y = 0.68;
       }
     if (top)
-      for (let j = 0; j < 11; j++) {
+      for (let j = 0; j < 46; j++) {
         const a = j * 2.41;
         tree(
           g,
-          x + Math.cos(a) * r * 0.55,
+          x + Math.cos(a) * r * (0.22 + rand() * 0.44),
           y,
-          z + Math.sin(a) * r * 0.55,
-          3 + rand() * 6,
+          z + Math.sin(a) * r * (0.22 + rand() * 0.44),
+          3 + rand() * 11,
         );
       }
   }
@@ -207,26 +183,37 @@ export async function valley(parent, glow) {
       z,
     ]);
   }
+
   const clusters = [];
-  for (let i = -1; i < 24; i++) {
+  for (let i = -1; i < 27; i++) {
     const g = group(parent),
       d = i * 85;
     clusters.push({ g, d });
     for (const s of [-1, 1]) {
-      const y = (d < 250 ? 8 : -32) + rand() * 81 - 42,
-        x = s * (59 + rand() * 37),
-        r = 13 + rand() * 15;
+      const y = (d < 250 ? 8 : height(d)) + rand() * 78 - 21;
+      const r = 11 + rand() * 13,
+        X = east(d);
+      const x = X + s * (r * 1.4 + 42 + rand() * 22);
       peak(g, x, y, -d, r);
-      if ((i + (s === 1 ? 1 : 0)) % 3 === 0)
-        house(g, x, y + 1, -d, 7, 3 + Math.floor(rand() * 3));
-      peak(g, s * (124 + rand() * 61), y + rand() * 44, -d - 40, r * 1.44);
-      peak(g, x * 0.85, y - 32, -d - 47, r * 0.62);
-      halo(g, [s * (32 + rand() * 65), -67 + rand() * 36, -d], mist, 225, 49);
-      halo(g, [s * 32, -88, -d], mist, 292, 70);
-      halo(g, [s * 52, -119, -d], mist, 380, 109);
+      if (i % 6 === (s === 1 ? 1 : 4))
+        house(g, x, y + 1, -d, 5.9, 3 + Math.floor(rand() * 3));
+      peak(g, X + s * (134 + rand() * 65), y + rand() * 74, -d - 40, r * 1.72);
+      const nearD = d + 34 + rand() * 25;
+      peak(
+        g,
+        east(nearD) + s * (48 + r * 0.92 - forest(nearD) * 12),
+        y - rand() * 55,
+        -nearD,
+        r * 0.62,
+      );
+      for (let j = 0; j < 3; j++) {
+        const h = height(d) - 48 - 25 * j;
+        halo(g, [X + s * (35 + rand() * 55), h, -d], mist, 236, 53 + 17 * j);
+      }
     }
-    if (i > 4 && i < 21) peak(g, rand() * 52 - 26, -77 - rand() * 24, -d, 24);
+    woods.gorge(g, d);
     batch(g);
+    woods.flush(g);
   }
   // Ridge road and gateways
   const road = group(parent);
@@ -344,35 +331,17 @@ export async function valley(parent, glow) {
       );
   }
   batch(road);
-  const ledges = group(parent);
-  falls.forEach(([d, y], i) => {
-    peak(ledges, 0, y - 3, -d, 15, false);
-    mesh(ledges, new T.CylinderGeometry(14, 17, 3, 13), rock, [0, y - 1.5, -d]);
-    for (let j = 0; j < 14; j++) {
-      const x = (j % 2 ? 1 : -1) * (8 + rand() * 5);
-      mesh(ledges, new T.DodecahedronGeometry(rand() * 2), rock, [
-        x,
-        y,
-        -d + rand() * 12 - 6,
-      ]);
-      if (j % 4 === 0) tree(ledges, x, y, -d + rand() * 12 - 6, 5);
-    }
-  });
-  batch(ledges);
 
+  woods.flush(road);
+  const air = weather(parent, sky, glow, rand);
   return {
     sky,
-    frame(d, aspect, tilt, x) {
-      road.visible = d < 260;
-      ledges.visible = d < 414;
-      for (const c of clusters) c.g.visible = c.d > d - 125 && c.d < d + 430;
-      const w = Math.min(1, aspect / 2.35),
-        h = Math.min(0.89, 2.35 / aspect);
-      sky.repeat.set(w, h);
-      sky.offset.set(
-        (1 - w) * (0.6 + x * 0.002),
-        (1 - h) * (0.69 - tilt * 0.69),
-      );
+    reset: air.reset,
+    frame(d, t, camera, scene, lights, x, y) {
+      road.visible = d < 264;
+      for (const c of clusters) c.g.visible = c.d > d - 188 && c.d < d + 480;
+      woods.streamTime.value = t;
+      return air.frame(d, t, camera, scene, lights, x, y);
     },
   };
 }

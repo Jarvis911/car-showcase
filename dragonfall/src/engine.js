@@ -134,7 +134,7 @@ export async function engine(canvas, keys, update, ending) {
       Math.min(
         devicePixelRatio,
         1.75,
-        Math.sqrt(2100000 / (innerWidth * innerHeight)),
+        Math.sqrt((studio ? 2100000 : 1590000) / (innerWidth * innerHeight)),
       ),
     );
     renderer.setSize(innerWidth, innerHeight, false);
@@ -150,7 +150,7 @@ export async function engine(canvas, keys, update, ending) {
   controls.addEventListener("start", () => (focus = false));
   function frame(now) {
     if (!running || paused) return;
-    const dt = Math.min(0.08, (now - last) / 1000);
+    const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.08);
     last = now;
     t += dt;
     if (studio) {
@@ -226,7 +226,12 @@ export async function engine(canvas, keys, update, ending) {
     if (trip) trip.hide();
     resize();
     if (!studio) {
-      trip ??= await course(scene, camera, keys, update, ending, glowMap);
+      trip ??= await course(scene, camera, keys, update, ending, glowMap, {
+        sun,
+        sky,
+        side,
+        rim,
+      });
       trip.start(v, d);
     }
     t = 0;

@@ -1,0 +1,224 @@
+import * as T from "three";
+import { mesh, surface } from "./forge";
+import { east, height, forest } from "./route";
+
+// Paint four individual fir silhouettes once. Each bough carries its own
+// sprays, including lighter tips on the sunward side of the crown.
+function needles(rand) {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  for (let j = 0; j < 4; j++) {
+    const x = 128 + j * 256;
+    ctx.fillStyle = "#503e2b";
+    ctx.beginPath();
+    ctx.moveTo(x - 6, 512);
+    ctx.lineTo(x, 7);
+    ctx.lineTo(x + 6, 512);
+    ctx.fill();
+    for (let b = 0; b < 182; b++) {
+      const v = 1 - b / 183,
+        y = 8 + v * 448,
+        a = b * 2.399;
+      const w =
+        (0.52 + 0.46 * rand()) *
+        Math.sin(a) *
+        107 *
+        (0.03 + v ** (0.58 + j * 0.14));
+      const hue = 111 + rand() * 42;
+      const l = 9 + rand() * 17 + 11 * (1 - v) + Math.sin(a) * 4;
+      ctx.strokeStyle = "hsl(" + hue + ",24%," + l + "%)";
+      ctx.lineWidth = 1.2 + v * 1.8;
+      ctx.beginPath();
+      for (let k = 0; k < 34; k++) {
+        const u = k / 34,
+          xx = x + u * w,
+          yy = y + (Math.sin(u * 2.4) * 24 + u * 12) * v - u * 9;
+        const length = (1.4 - u) * (0.42 + rand() * 0.88) * (5 + v * 16);
+        ctx.moveTo(xx, yy);
+        ctx.lineTo(
+          xx + (rand() - 0.43) * length,
+          yy + length * (rand() - 0.23),
+        );
+        ctx.moveTo(xx, yy);
+        ctx.lineTo(xx + Math.sign(w) * length * 0.6, yy - length * 0.48);
+      }
+      ctx.stroke();
+    }
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return new T.MeshBasicMaterial({
+    map: tex,
+    side: T.DoubleSide,
+    alphaTest: 0.36,
+    vertexColors: true,
+    forceSinglePass: true,
+  });
+}
+export function forestBuilder(rand, rock) {
+  const fir = needles(rand);
+  let positions = [],
+    uv = [],
+    colors = [],
+    faces = [];
+  function tree(x, y, z, h) {
+    const tile = Math.floor(rand() * 4),
+      theta = rand() * 0.95 - 0.48;
+    const w = h * (0.175 + 0.12 * rand()),
+      bend = (rand() - 0.5) * h * 0.16;
+    const shade = 0.43 + rand() * 0.74;
+    for (const angle of [theta, theta + Math.PI * 0.5]) {
+      const dx = Math.cos(angle) * w,
+        dz = Math.sin(angle) * w,
+        b = positions.length / 3;
+      for (const k of [0, 1])
+        for (const s of [-1, 1]) {
+          positions.push(x + s * dx + bend * k, y + h * k, z + s * dz);
+          uv.push((tile + (s + 1) * 0.49 + 0.01) / 4, k);
+          const light = shade * (k ? 1.35 : 0.27);
+          colors.push(light * 0.96, light * 0.86, light);
+        }
+      faces.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+    }
+  }
+  function flush(g) {
+    if (!positions.length) return;
+    const geo = new T.BufferGeometry();
+    for (const [name, data, n] of [
+      ["position", positions, 3],
+      ["color", colors, 3],
+      ["uv", uv, 2],
+    ])
+      geo.setAttribute(name, new T.Float32BufferAttribute(data, n));
+    geo.setIndex(faces);
+    geo.computeBoundingSphere();
+    mesh(g, geo, fir);
+    positions = [];
+    colors = [];
+    uv = [];
+    faces = [];
+  }
+  // The channel bends beneath the route. Heights are measured from its
+  // banks, leaving a clear path even when diving at full steering lock.
+  const center = (d) => east(d) + 3 * Math.sin(0.04 * d);
+  const bed = (d) => -132 + 1.75 * Math.cos(d * 0.0048);
+  function ground(x, d) {
+    const timber = forest(d),
+      r = Math.abs(x - center(d));
+    const slope = Math.max(0, r - 5);
+    const noise =
+      Math.sin(0.44 * x + 0.06 * d) +
+      Math.cos(0.19 * d + 0.2 * x) +
+      Math.sin(0.36 * x + 0.55 * d) * 0.4;
+    const ridge = Math.max(0, r - 24);
+    return (
+      bed(d) -
+      1.9 +
+      Math.min(slope, 22) * 0.29 +
+      Math.min(1, slope * 0.16) * noise +
+      ridge * (0.61 + timber * 0.24 + 0.18 * Math.sin(d * 0.044)) +
+      Math.min(1, ridge / 46) * Math.max(0, height(d) + 68) * 0.76
+    );
+  }
+  const moss = rock.clone();
+  moss.color.set(0x648064);
+  moss.side = T.DoubleSide;
+  const river = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  const streamTime = { value: 0 };
+  // The trunks stay rooted while the crowns bend in passing gusts.
+  fir.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = streamTime;
+    shader.vertexShader =
+      "uniform float windTime;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+      #include <begin_vertex>
+      float gust = sin(position.z*.087+windTime*1.44+position.x*.021);
+      transformed.x+=uv.y*uv.y*(.115*gust+.066*sin(position.z*.29+windTime*3.));
+    `,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+      #include <color_fragment>
+      vec3 light=mix(vec3(1.09,1.,.90),vec3(.41,.58,.81),cloud);
+      diffuseColor.rgb*=light+bolt*vec3(.42,.86,1.5);
+    `,
+    );
+  };
+  river.onBeforeCompile = (shader) => {
+    shader.uniforms.tide = streamTime;
+    shader.vertexShader =
+      "varying vec3 flow;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+     #include <begin_vertex>
+     flow=vec3((uv.x-.5)*30.,position.z,position.x);
+   `,
+      );
+    shader.fragmentShader =
+      "uniform float tide; varying vec3 flow;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+    #include <color_fragment>
+    float x=flow.x,z=flow.y+tide*1.8;
+    float a=sin(.8*x+sin(z*.97)+sin(2.8*z));
+    float b=sin(.63*x+z*8.7+a*3.1)+sin(x*1.6+z*17.7+sin(z*2.6)*4.6);
+    float g=sin(x*.9+z*.16+a*.68);
+    float edge=smoothstep(2.3,10.,abs(x)+.9*a+.38*b+1.4*g);
+    float scatter=smoothstep(.2,2.,b)*(.25+.75*g*g);
+    vec3 water=mix(vec3(.045,.147,.188),vec3(.008,.048,.045),edge);
+    water+=vec3(.079,.14,.19)*scatter*(1.-edge);
+    water+=vec3(.32,.204,.083)*pow(scatter,4.)*(1.-edge)*max(0.,1.-abs(x-1.6)*.24);
+    diffuseColor.rgb=water;
+   `,
+      );
+  };
+  function gorge(g, z) {
+    if (z < 0) return;
+    const length = 85;
+    const terrain = surface(54, 48, (u, v) => {
+      const d = z + length * v,
+        x =
+          center(d) +
+          Math.sign(u - 0.5) * Math.pow(Math.abs(u * 2 - 1), 1.5) * 83;
+      return [x, ground(x, d), -d];
+    });
+    const tex = terrain.attributes.uv;
+    for (let i = 0; i < tex.count; i++)
+      tex.setXY(i, tex.getX(i) * 3, tex.getY(i) * 2);
+    mesh(g, terrain, moss);
+    mesh(
+      g,
+      surface(5, 64, (u, v) => {
+        const d = z + length * v;
+        return [
+          center(d) + (u - 0.5) * 30,
+          bed(d) + 0.029 * Math.sin(d * 3.25 + u * 19),
+          -d,
+        ];
+      }),
+      river,
+    );
+    for (let i = 0; i < 850; i++) {
+      const d = z + rand() * length,
+        timber = forest(d),
+        s = rand() < 0.5 ? -1 : 1;
+      const r = 7 + rand() * 58,
+        x = center(d) + s * r;
+      if (rand() > 0.18 + 0.81 * timber || ground(x, d) < bed(d) - 0.24)
+        continue;
+      const room = Math.abs(x - east(d)),
+        high = room > 25 && timber > 0.68;
+      const h = high ? 13 + rand() * 17 : 3 + rand() * 9;
+      tree(x, ground(x, d) - 0.98, -d, h);
+    }
+  }
+  return { tree, flush, gorge, streamTime };
+}

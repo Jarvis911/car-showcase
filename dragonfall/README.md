@@ -5,8 +5,8 @@ A standalone Three.js game. Select Vaelor, Nivara or Rhaen. The viewer lets you 
 ## Play
 
 - The car moves forward automatically. Steer with A and D, accelerate with W, brake with S and boost with Space. Arrow keys work too.
-- Drive past the final gateway. The roll, three bounces, and transformation are automatic. The rider takes control in flight.
-- Fly through the center of each ring for 100 points. Use W and S to climb and dive. Hold Space to hit blue crystals within range for 50 points each. A perfect run earns 1,500 points.
+- Drive past the final gateway. The car tumbles for about 1.6 seconds, transforms in open air and spreads its wings to pull out of the dive.
+- Use W and S to climb and dive, A and D to bank, and Space to use your dragon’s breath. Let go to follow the river automatically. The flight crosses low clouds and two wooded ravines, passes through a thunderstorm, then climbs above the peaks. Turning on reduced motion in your device settings dims the lightning.
 - Use Escape to pause and the speaker icon for sound. On a touchscreen use the on-screen direction pad and lightning button.
 - After finishing, choose Fly again to skip the drive and crash.
 
@@ -24,9 +24,9 @@ With the development server running, set CHROME_PATH to a local Chromium executa
 
 - `node geometry.mjs` validates mesh indices and animated transforms across all three dragons.
 - `node inspect.mjs 0` captures model, eye and breath views. Choose 1 for Nivara or 2 for Rhaen.
-- `node verify.mjs` simulates three runs with different time steps and validates every checkpoint and crystal.
+- `node verify.mjs` simulates four runs at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, and finish.
 - `node smoke.mjs` checks the mobile menu, route, pause, resume, return, and 3D controls.
-- `node timeline.mjs` records test screenshots for the drive, impacts, flight and finish. This uses an instrumented development build.
+- `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. This uses an instrumented development build.
 - `node test.mjs viewer` captures the viewer and head detail. Test screenshots go to /tmp.
 
 ## Art and attribution

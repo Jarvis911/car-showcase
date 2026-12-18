@@ -5,12 +5,12 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
 });
 try {
-  const p = await browser.newPage();
-  p.on("pageerror", console.error);
-  await p.goto("http://localhost:5174/");
-  const scores = await p.evaluate(async () => {
+  const page = await browser.newPage();
+  await page.goto("http://localhost:5174/");
+  const runs = await page.evaluate(async () => {
     const { course } = await import("/src/course.js");
-    const { V, group, radial } = await import("/src/forge.js");
+    const { group, V, radial } = await import("/src/forge.js");
+    const { east, height, forest, width } = await import("/src/route.js");
     const keys = new Set(),
       scene = group();
     const dragon = {
@@ -26,59 +26,104 @@ try {
       rotateZ() {},
       updateProjectionMatrix() {},
     };
-    let result, status;
-    const courseRun = await course(
+    let status, finished;
+    const ride = await course(
       scene,
       camera,
       keys,
       (v) => (status = v),
-      (r) => (result = r),
+      () => (finished = true),
       radial(),
     );
-    const scores = [];
-    const goals = [
-      [0, 0],
-      [15, 3],
-      [22, 11],
-      [3, 6],
-      [-18, -4],
-      [-24, -12],
-      [-8, 0],
-      [17, 13],
-      [24, 2],
-      [5, -11],
-      [-15, -1],
-      [0, 10],
-    ];
-    for (const dt of [1 / 30, 1 / 60, 0.08]) {
-      let ring = 0,
-        stages = new Set();
-      result = null;
+    const world = scene.children[1],
+      car = world.children[0];
+    const result = [];
+    for (const [dt, control] of [
+      [1 / 30, 0],
+      [1 / 60, 1],
+      [0.08, -1],
+      [1 / 60, 2],
+    ]) {
+      finished = false;
+      keys.clear();
       status = null;
-      courseRun.start("ride", dragon);
-      for (let i = 0; i < Math.ceil(60 / dt) && !result; i++) {
-        keys.clear();
-        keys.add("Space");
-        const { x, y, z } = dragon.root.position;
-        if (status?.mode === "fly" && -z > 500 + 100 * ring) ring++;
-        if (status?.mode === "fly" && ring < 12) {
-          const [tx, ty] = goals[ring];
-          if (Math.abs(tx - x) > 2)
-            keys.add(tx > x ? "ArrowRight" : "ArrowLeft");
-          if (Math.abs(ty - 30 - y) > 2)
-            keys.add(ty - 30 > y ? "ArrowUp" : "ArrowDown");
+      ride.start(control === 2 ? "fly" : "ride", dragon);
+      let air = 0,
+        prev = Infinity,
+        progress = -1,
+        bad = 0,
+        fog = 0,
+        bank = 0,
+        lightning = false,
+        trees = false,
+        descent = 0;
+      const modes = new Set();
+      for (let i = 0; i < Math.ceil(60 / dt) && !finished; i++) {
+        if (control === 1) keys.add("Space");
+        if (control === 1 || control === -1) {
+          keys.add(control === 1 ? "ArrowLeft" : "ArrowRight");
+          keys.add(control === 1 ? "ArrowDown" : "ArrowUp");
         }
-        courseRun.frame(dt, i * dt);
-        stages.add(status.mode);
+        ride.frame(dt, i * dt);
+        modes.add(status.mode);
+        const { x, y, z } = dragon.root.position;
+        if (
+          ![x, y, z, ...camera.position.toArray(), status.speed].every(
+            Number.isFinite,
+          ) ||
+          status.progress < progress
+        )
+          bad++;
+        progress = status.progress;
+        if (status.mode === "fall" && !dragon.root.visible) {
+          air += dt;
+          if (car.position.y >= prev) bad++;
+          prev = car.position.y;
+        }
+        if (status.mode === "fly") {
+          if (
+            Math.abs(x - east(-z)) > width(-z) + 2 ||
+            Math.abs(y - height(-z)) > 23
+          )
+            bad++;
+          bank = Math.max(bank, Math.abs(dragon.root.rotation.z));
+          fog = Math.max(fog, scene.fog.density);
+          if (forest(-z) > 0.95) trees = true;
+          if (
+            world.children[1].children.some(
+              (o) => o.name === "Lightning" && o.visible,
+            )
+          )
+            lightning = true;
+          descent = Math.max(descent, -y);
+        }
       }
-      scores.push({ dt, result, stages: [...stages] });
+      result.push({
+        dt,
+        control,
+        air,
+        bad,
+        finished,
+        modes: [...modes],
+        fog,
+        bank,
+        lightning,
+        trees,
+        descent,
+      });
     }
-    return scores;
+    return result;
   });
-  console.log(scores);
-  for (const score of scores) {
-    assert.deepEqual(score.result, { rings: 12, crystals: 6 });
-    assert.deepEqual(score.stages, ["drive", "fall", "fly"]);
+  console.table(runs);
+  for (const r of runs) {
+    assert.equal(r.bad, 0);
+    assert.ok(r.finished && r.lightning && r.trees);
+    assert.ok(r.fog > 0.011 && r.bank > 0.1 && r.descent > 78);
+    if (r.control === 2) assert.deepEqual(r.modes, ["fly"]);
+    else {
+      assert.deepEqual(r.modes, ["drive", "fall", "fly"]);
+      assert.ok(r.air > 1.35 && r.air < 1.85);
+    }
   }
 } finally {
   await browser.close();

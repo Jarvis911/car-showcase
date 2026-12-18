@@ -104,22 +104,26 @@
       </button>
     </section>
     <section id="hud">
-      <div class="hudText">
-        <small id="chapter">Mountain road</small><b id="goal"></b>
-      </div>
-      <div id="meter"><div></div></div>
       <div id="gauge"><b id="speed"></b><small> km/h</small></div>
       <div id="prompt"></div>
       <div id="touch">
         <div class="cross">
-          <button data-key="ArrowLeft"><i data-icon="ChevronLeft"></i></button>
-          <button data-key="ArrowRight">
+          <button aria-label="Steer left" data-key="ArrowLeft">
+            <i data-icon="ChevronLeft"></i>
+          </button>
+          <button aria-label="Steer right" data-key="ArrowRight">
             <i data-icon="ChevronRight"></i>
           </button>
-          <button data-key="ArrowUp"><i data-icon="ChevronUp"></i></button>
-          <button data-key="ArrowDown"><i data-icon="ChevronDown"></i></button>
+          <button aria-label="Accelerate or climb" data-key="ArrowUp">
+            <i data-icon="ChevronUp"></i>
+          </button>
+          <button aria-label="Brake or dive" data-key="ArrowDown">
+            <i data-icon="ChevronDown"></i>
+          </button>
         </div>
-        <button data-key="Space" class="blast"><i data-icon="Zap"></i></button>
+        <button aria-label="Boost or breath" data-key="Space" class="blast">
+          <i data-icon="Zap"></i>
+        </button>
       </div>
     </section>
     <div id="loading" hidden>

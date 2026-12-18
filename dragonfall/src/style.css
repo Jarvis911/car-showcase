@@ -144,8 +144,7 @@ nav,
 small,
 #choices,
 .bar,
-#prompt,
-.hudText {
+#prompt {
   display: flex;
   align-items: center;
 }
@@ -575,34 +574,6 @@ kbd {
   background: linear-gradient(#0008, transparent 22%, transparent 75%, #0007);
   text-shadow: 0 2px 7px #000a;
 }
-.hudText {
-  flex-direction: column;
-  gap: 9px;
-  position: absolute;
-  top: 4.5vh;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.hudText b {
-  font-weight: 550;
-  font-size: clamp(15px, 1.2vw, 21px);
-}
-#meter {
-  height: 3px;
-  width: 210px;
-  background: #ffffff3d;
-  position: absolute;
-  top: calc(4.5vh + 60px);
-  left: 50%;
-  transform: translateX(-50%);
-}
-#meter div {
-  width: 0;
-  height: 100%;
-  background: #ffbd6a;
-  box-shadow: 0 0 10px #fb4;
-}
 #gauge {
   position: absolute;
   bottom: var(--foot);
@@ -864,12 +835,6 @@ kbd {
   .bar span {
     font-size: 11px;
   }
-  .hudText {
-    top: 11vh;
-  }
-  #meter {
-    top: calc(11vh + 57px);
-  }
   #touch {
     left: 10px;
     right: 14px;
@@ -993,18 +958,6 @@ kbd {
   #speed {
     font-size: 22px;
   }
-  .hudText {
-    gap: 3px;
-  }
-  .hudText b {
-    font-size: 13px;
-  }
-  .hudText small {
-    font-size: 9px;
-  }
-  #meter {
-    top: calc(4.5vh + 37px);
-  }
 }
 body[data-view="viewer"] {
   background: radial-gradient(
@@ -1049,4 +1002,15 @@ body[data-view="viewer"] {
   .bar button {
     padding-inline: 6px;
   }
+}
+
+#hud[data-mode="fly"] #gauge,
+#hud[data-mode="fall"] #gauge {
+  opacity: 0;
+}
+#gauge {
+  transition: opacity 0.4s ease;
+}
+#hud[data-mode="fly"] {
+  background: linear-gradient(#0005, transparent 16%);
 }

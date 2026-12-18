@@ -493,19 +493,29 @@ export function dragon(type) {
       item.material = wingMaterials.get(item.material);
     }),
   );
-  function animate(t, f, breath, flight, bank = 0) {
+  function animate(
+    t,
+    f,
+    breath,
+    flight,
+    bank = 0,
+    phase = 4.42 * t,
+    power = 1,
+  ) {
     ride(t, bank, flight);
     expression(t, breath);
     energy(t, breath);
-    const beat = Math.sin(t * (flight ? 4.42 : 1.36));
-    bend.value = flight ? -0.61 * Math.cos(4.42 * t) : beat * 0.12;
+    const beat = flight ? Math.sin(phase) * power : Math.sin(t * 1.36);
+    bend.value = flight ? -0.61 * Math.cos(phase) * power : beat * 0.12;
     flutter.value =
-      (0.074 + Number(flight) * 0.173) * Math.sin(t * (flight ? 8.84 : 2.72));
+      (0.074 + Number(flight) * 0.173) *
+      Math.sin(flight ? phase * 2 : t * 2.72);
     fold.value = f;
     for (const w of wings) {
       w.rotation.order = "YXZ";
       w.rotation.z =
-        (flight ? 0.31 * beat : 0.253 + 0.076 * beat) * (1 - f) + 0.344 * f;
+        (flight ? 0.39 * beat + 0.045 : 0.253 + 0.076 * beat) * (1 - f) +
+        0.344 * f;
       w.rotation.y = -0.31 * f;
       w.scale.z = 1 - 0.44 * f;
     }

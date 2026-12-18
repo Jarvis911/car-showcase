@@ -1,93 +1,21 @@
 import * as T from "three";
+import { V, group, mesh, clamp, lerp } from "./forge";
+import { valley } from "./valley";
 import {
-  V,
-  tau,
-  lerp,
-  clamp,
-  group,
-  mesh,
-  mat,
-  lit,
-  box,
-  batch,
-} from "./forge";
-import { valley, roadX, slope, falls, cliff } from "./valley";
+  cliff,
+  roadX,
+  slope,
+  east,
+  height,
+  forest,
+  width,
+  launch,
+  finish,
+  ignition,
+  ease,
+} from "./route";
 import { car } from "./car";
 import { hit, mix } from "./audio";
-const launch = 410,
-  finish = 1660;
-const ease = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
-const route = [
-  [0, 0],
-  [15, 3],
-  [22, 11],
-  [3, 6],
-  [-18, -4],
-  [-24, -12],
-  [-8, 0],
-  [17, 13],
-  [24, 2],
-  [5, -11],
-  [-15, -1],
-  [0, 10],
-];
-function markers(world, map) {
-  const gates = [],
-    targets = [];
-  const bright = lit(0xffe89a),
-    amber = lit(0xff9922),
-    core = lit(0x7bf9ff);
-  const gem = mat(0x55bbff, 0.55, 0.19, {
-    emissive: 0x065adb,
-    flatShading: true,
-  });
-  for (const [i, [x, y]] of route.entries()) {
-    const d = 500 + 100 * i,
-      g = group(world, x, y - 30, -d);
-    gates.push({ g, d });
-    for (const [r, w, m] of [
-      [8, 0.165, bright],
-      [8.44, 0.07, amber],
-      [7.66, 0.052, amber],
-    ])
-      mesh(g, new T.TorusGeometry(r, w, 5, 88), m);
-    for (let k = 0; k < 24; k++) {
-      const a = (k * tau) / 24;
-      box(
-        g,
-        k % 3 === 0 ? bright : amber,
-        [8.57 * Math.cos(a), 8.57 * Math.sin(a), 0],
-        [k % 3 === 0 ? 0.78 : 0.26, k % 3 === 0 ? 0.78 : 0.26, 0.18],
-        [0, 0, a + Math.PI * 0.25],
-      );
-    }
-    batch(g);
-    if (i % 2 === 0) {
-      const c = group(world, x, y - 30, -d - 42);
-      targets.push({ g: c, d: d + 42 });
-      mesh(c, new T.OctahedronGeometry(1.93), gem).scale.y = 1.69;
-      mesh(
-        c,
-        new T.OctahedronGeometry(2.04),
-        new T.MeshBasicMaterial({ wireframe: true, color: 0x94fbff }),
-      ).scale.y = 1.69;
-      for (const s of [-1, 1])
-        mesh(c, new T.OctahedronGeometry(0.67), core, [2.65 * s, 0, 0]);
-      const halo = new T.Sprite(
-        new T.SpriteMaterial({
-          map,
-          color: 0x23caff,
-          blending: T.AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-        }),
-      );
-      halo.scale.setScalar(14);
-      c.add(halo);
-    }
-  }
-  return { gates, targets };
-}
 function particles(world, map) {
   const sparks = Array.from({ length: 3 }, () => {
     const geo = new T.BufferGeometry();
@@ -145,12 +73,14 @@ function particles(world, map) {
   }
   return { frame, burst };
 }
-export async function course(scene, camera, keys, update, ending, map) {
+export async function course(scene, camera, keys, update, ending, map, lights) {
   const world = group(scene),
     vehicle = group(world);
-  const [land, wheels] = await Promise.all([valley(world, map), car(vehicle)]);
-  const { gates, targets } = markers(world, map),
-    fx = particles(world, map);
+  const [land, wheels] = await Promise.all([
+    valley(group(world), map),
+    car(vehicle),
+  ]);
+  const fx = particles(world, map);
   const shadow = mesh(
     world,
     new T.PlaneGeometry(4.28, 8.44),
@@ -183,45 +113,53 @@ export async function course(scene, camera, keys, update, ending, map) {
     vy,
     speed,
     drake,
-    roll,
-    pitch,
-    impacts,
-    shock,
     flash,
     fire,
     bank,
     boost,
-    rings,
-    crystals,
-    finished;
+    finished,
+    phase,
+    effort,
+    roll,
+    pitch,
+    offset,
+    lift,
+    steering,
+    climb,
+    entry,
+    flightTime;
   function start(view, model) {
     world.visible = true;
     drake = model;
-    scene.background = land.sky;
-    scene.fog = new T.FogExp2(0x8095a9, 0.00383);
+    scene.background = null;
+    scene.fog = new T.FogExp2(0x8899aa, 0.0039);
     mode = view === "fly" ? "fly" : "drive";
     d = mode === "fly" ? launch : 0;
     x =
       vx =
       vy =
-      roll =
-      pitch =
-      impacts =
-      shock =
       flash =
       fire =
       bank =
       boost =
-      rings =
-      crystals =
+      offset =
+      lift =
+      steering =
+      climb =
+      entry =
+      flightTime =
         0;
-    y = mode === "fly" ? -30 : slope(0) + 0.65;
-    speed = mode === "fly" ? 38 : 24;
-    for (const a of [...gates, ...targets]) a.used = false;
+    roll = 0;
+    pitch = -0.042;
+    phase = 0;
+    effort = 1;
+    y = mode === "fly" ? height(d) : slope(0) + 0.644;
+    speed = mode === "fly" ? 43 : 30;
     fx.frame(2);
     finished = false;
     flare.material.color.set(drake.glow);
     radiance.color.set(drake.glow);
+    land.reset();
   }
   function frame(dt, t) {
     if (finished) return;
@@ -230,225 +168,242 @@ export async function course(scene, camera, keys, update, ending, map) {
       rise = axis("ArrowUp", "ArrowDown"),
       action = keys.has("Space");
     const smooth = (a, b, k) => lerp(a, b, 1 - Math.exp(-k * dt));
-    const portrait = Math.max(1, 1 / camera.aspect);
+    const portrait = clamp(1 / camera.aspect, 1, 2.7);
     const look = V(),
       cam = camera.position;
-    let label = "",
-      goal = "",
-      tilt = 0;
-    shock = Math.max(0, shock - dt * 1.72);
-    flash = Math.max(0, flash - dt * 1.53);
+    flash = Math.max(0, flash - dt * 1.76);
     boost = smooth(boost, mode === "drive" && action ? 1 : 0, 5);
+    const alreadyFlying = mode === "fly";
     if (mode === "drive") {
       speed = smooth(
         speed,
-        d > cliff - 35 ? 30 : action ? 48 : 31 + rise * 13,
-        d > cliff - 35 ? 5 : 2.8,
+        lerp(action ? 52 : 37 + rise * 14, 43, ease(cliff - 65, cliff - 16, d)),
+        3.8,
       );
-      vx = smooth(vx, steer * 9, 7);
-      x += vx * dt;
-      if (Math.abs(x) > 3.98) {
-        x = clamp(x, -3.98, 3.98);
-        if (Math.abs(vx) > 3) {
-          speed *= 0.85;
-          shock = 0.22;
-          hit(83, 33, 0.12, 0.2);
-        }
-        vx = 0;
-      }
+      steering = smooth(steering, steer * 9, 7);
+      offset = clamp(offset + steering * dt, -3.92, 3.92);
+      if (Math.abs(offset) >= 3.92) steering = 0;
       d += speed * dt;
+      x = roadX(d) + offset;
       y = slope(d) + 0.644;
       if (d >= cliff) {
-        d = cliff;
         mode = "fall";
-        speed = 30;
-        vy = 4;
-        vx = 0;
-        y = 0.644;
-        hit(152, 50, 0.25, 0.88);
+        entry = speed;
+        hit(114, 42, 0.14, 0.42);
       }
-    }
-    if (mode === "fall") {
-      speed = 30;
-      d += dt * speed;
-      y += vy * dt - 8 * dt * dt;
-      vy -= 16 * dt;
-      roll += dt * (2.52 + impacts * 1.41);
-      pitch -= dt * (1.06 + impacts * 0.44);
-      const ledge = falls[impacts];
-      if (vy < 0 && y <= ledge[1] + 0.91) {
-        y = ledge[1] + 0.91;
-        vy = 5;
-        impacts++;
-        shock = 0.78;
-        flash = 0.28;
-        fx.burst(V(x, y - 0.51, -d), 0xffb753, 1.19);
-        hit(127 + impacts * 23, 30, 0.6, 0.48);
-        if (impacts === 3) {
+    } else if (mode !== "fly") d += speed * dt;
+    if (mode === "fall" || mode === "change") {
+      // Ballistic arc through open air. Preserve its slope through ignition,
+      // then flare the wings to arrest the descent with continuous velocity.
+      const elapsed = (Math.min(d, ignition) - cliff) / entry;
+      const g = 12.8;
+      const drop = 0.644 - 0.042 * elapsed * entry - 0.5 * g * elapsed ** 2;
+      const slopeAtDrop = -0.042 - (g * elapsed) / entry;
+      roll = elapsed * 5.89 + 0.14 * Math.sin(3 * elapsed);
+      pitch = -0.042 - elapsed * (2.16 + 0.41 * elapsed);
+      y = drop;
+      steering = smooth(steering, 0, 3.6);
+      offset += steering * dt;
+      x = offset;
+      if (d >= ignition) {
+        if (mode === "fall") {
           mode = "change";
-          d = ledge[0];
           flash = 1;
-          vy = 0;
-          hit(49, 291, 0.43, 1.19);
-          fx.burst(V(x, y, -d), drake.glow, 2.5);
+          hit(49, 240, 0.36, 1.06);
+          fx.burst(V(x, y, -d), drake.glow, 2.35);
         }
-      }
-    }
-    if (mode === "change") {
-      d += 30 * dt;
-      y = lerp(-35.09, -30, ease(369, launch, d));
-      x = smooth(x, 0, 2.38);
-      roll += dt * 7;
-      pitch -= dt * 4;
-      if (d >= launch) {
-        mode = "fly";
-        d = launch;
+        const u = (d - ignition) / (launch - ignition);
+        y =
+          lerp(drop, height(launch), ease(0, 1, u)) +
+          slopeAtDrop * (launch - ignition) * u * (1 - u) ** 2;
+        roll += u * 8;
+        pitch -= u * 5;
+        vy =
+          ((height(launch) - drop) * 6 * u * (1 - u) * entry) /
+            (launch - ignition) +
+          slopeAtDrop * entry * (1 - u) * (1 - 3 * u);
+        if (d >= launch) {
+          mode = "fly";
+          vy = 0;
+          steering = 0;
+        }
       }
     }
     if (mode === "fly") {
-      vx = smooth(vx, steer * 24, 6.7);
-      vy = smooth(vy, rise * 18, 6.7);
-      x = clamp(x + vx * dt, -30, 30);
-      y = clamp(y + vy * dt, -49, -10);
-      bank = smooth(bank, steer, 4);
-      speed = smooth(speed, 38 - rise * 4, 2);
-      d += speed * dt;
+      flightTime += dt;
+      const prevX = x,
+        prevY = y;
+      const timber = forest(d);
+      // Use normalized offsets so that turns taper into the narrower ravines.
+      steering = smooth(steering, steer * 1.14, 4.3);
+      climb = smooth(climb, rise * 0.95, 3.7);
+      const room = width(d);
+      offset = clamp(
+        offset +
+          (steering * room * Math.max(0, 1 - (offset / room) ** 2) -
+            offset * 0.31) *
+            dt,
+        -room,
+        room,
+      );
+      lift = clamp(lift + (climb * (1 - lift * lift) - lift * 0.2) * dt, -1, 1);
+      const descent = (height(d + 10) - height(d)) / 10;
+      speed = smooth(speed, 46 - 13 * descent - 6 * climb - 4 * timber, 1.65);
+      if (alreadyFlying) d += speed * dt;
+      const sway = ease(0, 2, flightTime);
+      x =
+        east(d) +
+        offset +
+        sway * (0.84 * Math.sin(t * 1.24) + 0.33 * Math.sin(t * 2.3));
+      y =
+        height(d) +
+        lift * (lift < 0 ? 19 - 12 * timber : 21) +
+        sway * (0.62 * Math.sin(t * 1.87) + 0.25 * Math.sin(phase - 0.9));
+      if (dt > 0) {
+        vx = smooth(vx, (x - prevX) / dt, 6.2);
+        vy = smooth(vy, (y - prevY) / dt, 6.2);
+      }
+      const turn =
+        (east(d + 30) - 2 * east(d) + east(d - 30)) * (speed / 30) ** 2;
+      bank = smooth(
+        bank,
+        clamp(0.068 * turn + steering * 0.47 + vx * 0.006, -1, 1),
+        4.2,
+      );
       if (action && !fire) hit(187, 51, 0.31, 0.47);
       fire = smooth(fire, +action, 11);
       if (fire < 0.001) fire = 0;
     }
-    const change = ease(369, 407, d),
-      flight = mode === "fly" || mode === "change";
-    vehicle.visible = d < 378;
-    shadow.visible = mode === "drive";
-    drake.root.visible = flight;
+    const change = ease(ignition, launch, d),
+      fall = ease(cliff, cliff + 42, d),
+      fly = mode === "fly",
+      road = mode === "drive";
+    const airborne = fly || mode === "change";
+    vehicle.visible = d < ignition + 11;
+    shadow.visible = road;
+    drake.root.visible = airborne;
     if (vehicle.visible) {
-      const road = mode === "drive",
-        X = road ? roadX(d) + x : x;
-      vehicle.position.set(X, y, -d);
-      const yaw = road
-        ? -Math.atan((roadX(d + 1) - roadX(d - 1)) * 0.5 + vx * 0.023)
-        : 0;
+      vehicle.position.set(x, y, -d);
+      const yaw = -Math.atan(
+        (road ? (roadX(d + 1) - roadX(d - 1)) * 0.5 : 0) + steering * 0.021,
+      );
       vehicle.rotation.set(
         road ? -0.042 : pitch,
         yaw,
-        road ? -vx * 0.005 : roll,
+        road ? -steering * 0.005 : roll,
         "YXZ",
       );
-      vehicle.scale.setScalar(1 - ease(369, 378, d));
-      shadow.position.set(X, slope(d) + 0.024, -d);
+      vehicle.scale.setScalar(1 - ease(ignition, ignition + 11, d));
+      shadow.position.set(x, slope(d) + 0.024, -d);
       shadow.rotation.z = yaw;
       wheels(d);
     }
-    if (flight) {
+    if (airborne) {
+      const dive = ease(2, 21, -vy);
+      effort = smooth(
+        effort,
+        fly
+          ? clamp(
+              0.51 + 0.39 * Math.sin(0.93 * flightTime) + vy * 0.036,
+              0.04,
+              1,
+            )
+          : 1,
+        3.4,
+      );
+      phase += dt * (2.95 + 1.85 * effort);
       drake.root.position.set(x, y, -d);
-      drake.root.scale.setScalar(0.08 + 0.92 * ease(369, 395, d));
-      drake.root.rotation.set(vy * 0.013, -vx * 0.009, -bank * 0.535, "YXZ");
-      drake.animate(t, 1 - change, fire, true, bank);
+      drake.root.scale.setScalar(
+        0.055 + 0.945 * ease(ignition + 3, ignition + 38, d),
+      );
+      drake.root.rotation.set(
+        0.84 * Math.atan2(vy, speed) + 0.18 * Math.sin(change * Math.PI),
+        -Math.atan2(vx, speed) * 0.86,
+        -bank * 0.72,
+        "YXZ",
+      );
+      drake.animate(
+        t,
+        1 - change + change * dive * 0.22,
+        fire,
+        true,
+        bank,
+        phase,
+        effort,
+      );
       drake.fx(t, fire, true);
     }
-    if (mode === "drive") {
-      const b = roadX(d + 8);
+    if (road) {
       cam.set(
-        roadX(d - 6.2) + x * 0.82,
+        roadX(d - 6.2) + offset * 0.84,
         slope(d) + 2.46 + portrait * 0.33,
         -d + 6.1 + portrait * 0.76 + boost * 0.36,
       );
-      look.set(b + x * 0.58, slope(d) + 0.77, -d - 8);
-      label = "Tianmen Mountain";
-      goal = d > 184 ? "Launch off the edge" : "Reach the cliff";
+      look.set(roadX(d + 8) + offset * 0.58, slope(d) + 0.77, -d - 8);
     } else {
-      const a = ease(cliff, cliff + 27, d),
-        distance = lerp(
-          lerp(7, 11, a),
-          19.1 + Math.min(12, (portrait - 1) * 10),
-          change,
-        );
+      const dist = lerp(
+        6.1 + portrait * 0.76 + boost * 0.36 + fall * 1.5,
+        20.6 + (portrait - 1) * 10.4,
+        change,
+      );
+      const direction = clamp(vx / speed, -0.68, 0.68);
       cam.set(
-        x * (1 - 0.16 * change) +
-          Math.sin((d - cliff) * 0.068) * 1.91 * a * (1 - change),
-        y + lerp(2.24, 5.3, a) + change * 1.33,
-        -d + distance,
+        x -
+          0.16 * offset * (1 - fall) -
+          0.68 * direction * dist +
+          Math.sin(fall * Math.PI) * 0.62,
+        y +
+          lerp(
+            2.46 + portrait * 0.33 - 0.644 + fall * 4.05,
+            5.98 - vy * 0.175,
+            change,
+          ),
+        -d + dist * (1 - 0.16 * direction ** 2),
       );
       look.set(
-        x + vx * 0.11,
-        y + lerp(0.33, -1.43, a) + change * (2.69 + vy * 0.16),
-        -d - lerp(8, 3, a) - change * 6,
+        x + direction * 6,
+        y + lerp(0.126 - fall * 1.22, 1.34 + vy * 0.109, change),
+        -d - lerp(8 - 4 * fall, 8, change),
       );
-      tilt = a * (1 - change);
-      label = flight ? "Dragon flight" : "The fall";
-      goal = "Impact  " + impacts + " / 3";
-      if (mode === "change") goal = "Spread your wings";
-      if (mode === "fly")
-        goal =
-          "Rings  " + rings + " / 12    ·    Crystals  " + crystals + " / 6";
-    }
-    for (const gate of gates) {
-      const z = gate.d - d,
-        o = gate.g;
-      if (!gate.used && z <= 0) {
-        gate.used = true;
-        if (Math.hypot(x - o.position.x, y - o.position.y) < 8.02) {
-          rings++;
-          hit(498 + rings * 24, 1040, 0.24, 0.46);
-          fx.burst(o.position, 0xffd366, 1.62);
-        }
-      }
-      o.visible = !gate.used && z < 343;
-      if (o.visible) o.rotation.z = t * 0.14;
-    }
-    for (const c of targets) {
-      const z = c.d - d,
-        o = c.g;
-      if (
-        !c.used &&
-        fire > 0.32 &&
-        z > 0 &&
-        z < 46 * fire &&
-        Math.hypot(
-          x - o.position.x + vx * 0.009 * z,
-          y - o.position.y + vy * 0.013 * z,
-        ) < 7
-      ) {
-        c.used = true;
-        crystals++;
-        hit(1440, 422, 0.22, 0.33);
-        fx.burst(o.position, 0x76edff, 1.78);
-      }
-      o.visible = !c.used && z < 209 && z > 1;
-      o.rotation.y = t * 1.87;
     }
     fx.frame(dt);
-    if (shock > 0) {
-      cam.x += shock * (Math.random() - 0.5);
-      cam.y += shock * (Math.random() - 0.5);
-    }
     flare.visible = flash > 0;
     flare.position.set(x, y + 1, -d + 2);
-    flare.scale.setScalar(16 * flash);
-    flare.material.opacity = flash * 1.58;
+    flare.scale.setScalar(17 * flash);
+    flare.material.opacity = flash * 2.6;
     radiance.position.copy(flare.position);
-    radiance.intensity = flash * 236;
-    camera.fov = lerp(
-      56 + boost * 6 + Math.min(22, (portrait - 1) * 21),
-      61 + Math.min(20, (portrait - 1) * 21),
-      change,
-    );
+    radiance.intensity = flash * 250;
+    camera.fov =
+      lerp(
+        56 + boost * 6 + fall * 4,
+        58 + clamp((speed - 40) * 0.48, 0, 8),
+        change,
+      ) + Math.min(20, (portrait - 1) * 21);
     camera.updateProjectionMatrix();
     camera.lookAt(look);
-    camera.rotateZ(-bank * 0.058);
-    land.frame(d, camera.aspect, tilt, x);
-    mix(mode, speed * 3.6, fire > 0.24 || flash > 0.37 || boost > 0.72);
+    camera.rotateZ(-bank * 0.106);
+    const velocity =
+      Math.hypot(
+        speed,
+        vx,
+        mode === "fall" ? -1.8 - (12.8 * (d - cliff)) / entry : vy,
+      ) * 3.6;
+    const weather = land.frame(d, t, camera, scene, lights, x, y);
+    mix(
+      mode,
+      velocity,
+      fire > 0.24 || flash > 0.37 || boost > 0.72,
+      weather,
+      fly ? effort * Math.max(0, -Math.cos(phase)) : 0,
+    );
     update({
-      label,
-      goal,
-      speed: speed * 3.6,
-      mode: mode === "change" ? "fall" : mode,
+      speed: velocity,
+      mode: fly ? "fly" : road ? "drive" : "fall",
       progress: Math.min(1, d / finish),
     });
     if (d >= finish) {
       finished = true;
-      ending({ rings, crystals });
+      ending();
     }
   }
   return {
