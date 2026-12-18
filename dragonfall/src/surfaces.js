@@ -319,7 +319,7 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       float panel=sin(uv.y*3.14159265);
       float span=smoothstep(1.,4.,position.x+abs(position.z)*.37);
       float trailing=uv.x*uv.x;
-      thin=.45+.55*panel;
+      thin=.21+.79*pow(max(panel,0.),.62);
       float wrinkle=sin(uv.y*32.+sin(uv.x*17.+position.z)*.65-airTime*1.2);
       float ripple=sin(uv.x*18.-airTime*10.+position.x)*.043+sin(uv.x*39.+uv.y*8.-airTime*17.+position.z)*.019;
       transformed.y+=panel*span*trailing*(ripple*(.67+.46*abs(pressure))+pressure*.32+.039*wrinkle);
@@ -338,13 +338,26 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       #if NUM_DIR_LIGHTS > 0
         for(int k=0;k<NUM_DIR_LIGHTS;k++){
           vec3 dir=directionalLights[k].direction;
-          float backLight=clamp(.24-.76*dot(normal,dir),.0,1.);
+          float facing=dot(normal,dir);
+          float backLight=clamp(.32-.68*facing,.0,1.);
+          float forward=pow(max(dot(normalize(vViewPosition),-dir),0.),3.);
+          backLight+=forward*.65;
           trans+=directionalLights[k].color*backLight*.21;
         }
       #endif
       vec3 dye=${["vec3(1.,.119,.021)", "vec3(.21,.72,1.)", "vec3(.75,.35,.075)"][type]};
       float marrow=texture2D(map,vec2(.21,.17)+vMapUv*vec2(.62,.67)).r;
-      float tissueMask=.67+.39*marrow;
+      // Pigment follows the fan of the web. The veins retain their dark relief.
+      vec2 q=vMapUv;
+      float ring=q.x+.066*sin(q.y*3.14159)+.023*sin(q.y*17.+q.x*4.)+.04*(marrow-.5);
+      float bands=abs(ring-.797);
+      float band=1.-smoothstep(.011,.035,bands);
+      band+=.63*(1.-smoothstep(.003,.012,abs(bands-.068)));
+      float freckles=smoothstep(.68,.91,sin(q.y*73.)*sin(q.x*104.+q.y*19.));
+      float tissueMask=(.71+.36*marrow)*(1.-.41*smoothstep(.88,.99,ring));
+      dye=mix(dye,vec3(1.,.72,.36),.26*band*thin);
+      thickness*=1.37+band*.67+.42*freckles*smoothstep(.51,.79,q.x);
+      outgoingLight*=.93+.19*band;
       outgoingLight=(outgoingLight*mix(.4,1.,thin)+dye*thickness*(trans+.028))*tissueMask;
       #include <opaque_fragment>
     `,

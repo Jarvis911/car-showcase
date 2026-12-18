@@ -116,36 +116,40 @@ export function dragon(type) {
           -2 * s,
           0.22 * s,
         );
-      if (i % 2 === 1)
+      if (i % 2 === 1 || (type === 1 && i >= 4))
         spike(
           g,
           metal,
           [r * 0.74 * s, r * 0.39, 0.093, r * 0.27],
           [r * 1.23 * s, r * 0.65, 0.276],
-          [r * 1.58 * s, r * 0.87, 0.612],
+          [
+            r * [1.83, 2.15, 2.57][type] * s,
+            r * [1.25, 1.86, 0.95][type],
+            [0.612, 0.79, 0.56][type],
+          ],
         );
       if (i === 8) {
         // A forked rudder, with three rays per side. The outer pair lead
         // the trailing edge and the central spine protects the webbing.
-        const spread = [1.04, 0.93, 0.84][type];
+        const spread = [1.18, 0.82, 1.46][type];
         const blades = [
           [
             [0, 0.03, -0.14],
             [0.4, 0.03, 0.15],
             [0.71, 0.09, 0.54],
-            [spread, 0.18, 1.13],
+            [spread, type === 2 ? 0.44 : 0.18, [1.42, 1.81, 0.94][type]],
           ],
           [
             [0, 0.04, -0.07],
             [0.31, 0.015, 0.37],
             [0.46, 0.022, 0.87],
-            [0.55, 0.02, 1.48],
+            [[0.51, 0.43, 0.82][type], 0.02, [1.18, 1.92, 1.62][type]],
           ],
           [
             [0, 0.06, 0.05],
             [0, 0.096, 0.47],
             [0, 0.13, 1.05],
-            [0, 0.194, 1.75],
+            [0, 0.194, [1.93, 2.5, 1.37][type]],
           ],
         ].map(
           (path) =>
@@ -420,6 +424,41 @@ export function dragon(type) {
       [palm, [2.56, 1.217, 0.03], [1.71, 0.344, 1.71], [1.26, -0.392, 3.624]],
       [palm, [1.69, 0.857, 0.432], [0.5, 0.13, 0.7], [-0.29, -0.479, 2.641]],
     ];
+    // Articulate the full outline, including the bony edge and wake markers,
+    // from the same set of control points for each species.
+    const outline = [
+      [
+        [10.03, -0.79, -1.15],
+        [8.96, -1.04, 2.14],
+        [6.64, -1.17, 4.67],
+        [3.67, -0.63, 5.04],
+        [1.28, -0.36, 3.74],
+      ],
+      [
+        [11.22, 0.37, 1.54],
+        [8.67, -0.33, 3.86],
+        [5.82, -0.43, 4.91],
+        [3.14, -0.5, 5.61],
+        [1.15, -0.32, 4.13],
+      ],
+      [
+        [9.28, -0.78, -1.46],
+        [9.17, -1.62, 3.0],
+        [7.02, -1.34, 5.37],
+        [3.83, -0.98, 5.67],
+        [1.34, -0.34, 4.1],
+      ],
+    ][type];
+    for (const [j, tip] of outline.entries()) {
+      const rib = ribs[j];
+      const delta = V(...tip).sub(V(...rib[3]));
+      for (const k of [1, 2])
+        rib[k] = V(...rib[k])
+          .addScaledVector(delta, k === 1 ? 0.13 : 0.48)
+          .toArray();
+      rib[3] = tip;
+    }
+    ribs[0][2][2] -= [1.2, 0.55, 0.81][type];
     const curves = ribs.map(
       (pts) => new T.CatmullRomCurve3(pts.map((p) => V(...p))),
     );
@@ -458,7 +497,7 @@ export function dragon(type) {
             V(...palm)
               .sub(p)
               .normalize(),
-            billow * a * a * (i === 4 ? 0.35 : 1.12) +
+            billow * a * a * (i === 4 ? 0.35 : [1.38, 0.88, 1.01][type]) +
               billow *
                 Math.pow(a, 12) *
                 (0.114 * Math.sin(b * 17) +
@@ -487,6 +526,24 @@ export function dragon(type) {
           .toArray(),
       ),
     );
+    // Back-raked spurs along the radius and first finger.
+    const count = [9, 6, 12][type];
+    for (let j = 0; j < count; j++) {
+      const a = 0.048 + (0.8 * j) / count,
+        p = curves[0].getPoint(a);
+      const size = (1 - a) * [0.58, 0.86, 0.49][type] * (j % 2 ? 0.61 : 1);
+      spike(
+        wing,
+        j % 2 ? bronze : horn,
+        [...p.toArray(), 0.096 * (1 - 0.63 * a)],
+        [p.x + size * 0.29, p.y + 0.31 * size, p.z - 0.42 * size],
+        [
+          p.x + 0.96 * size,
+          p.y + size * [0.59, 0.86, 0.28][type],
+          p.z - size * 0.82,
+        ],
+      );
+    }
     fingers(wing, curves, M, spike);
     spike(
       wing,

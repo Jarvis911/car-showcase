@@ -8,6 +8,29 @@ export function rider(body, type) {
   const cloth = mat([0x1d354e, 0x762344, 0x69311d][type], 0.21, 0.6, {
     side: T.DoubleSide,
   });
+  // Embroider a split diamond and a narrow border in the moving fabric's UVs.
+  cloth.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec2 silk;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n silk=uv;",
+      );
+    shader.fragmentShader =
+      "varying vec2 silk;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+      #include <color_fragment>
+      vec2 st=abs(silk-vec2(.56,.5));
+      float edge=min(min(silk.x,1.-silk.x),.5-st.y);
+      float diamond=dot(st,vec2(.91,1.));
+      float goldThread=min(abs(edge-.056),min(abs(diamond-.214),abs(diamond-.123)));
+      float line=1.-smoothstep(.007,.011+min(.022,fwidth(goldThread)),goldThread);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,.49,.11),line);
+    `,
+      );
+  };
   oval(saddle, leather, [0, 0, 0.04], [0.59, 0.205, 0.71]);
   oval(saddle, steel, [0, 0.044, 0.396], [0.55, 0.31, 0.18]);
   const knight = group(saddle, 0, 0.216, 0.071);
@@ -36,6 +59,20 @@ export function rider(body, type) {
     [0, 1.194, 0.168, 0.01],
   ]);
   for (const s of [-1, 1]) {
+    for (let j = 0; j < 5; j++) {
+      oval(
+        knight,
+        gold,
+        [
+          s * (0.297 + 0.061 * Math.sin(j * 0.71)),
+          0.753 - 0.018 * j,
+          -0.31 + 0.093 * j,
+        ],
+        [0.029, 0.029, 0.029],
+      );
+    }
+    oval(knight, gold, [s * 0.21, 1.042, -0.127], [0.033, 0.077, 0.066]);
+    oval(knight, leather, [s * 0.23, 1.042, -0.127], [0.02, 0.046, 0.043]);
     sweep(knight, leather, [
       [s * 0.099, 0.05, 0, 0.141],
       [s * 0.416, 0.023, -0.279, 0.187],
