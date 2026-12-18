@@ -154,6 +154,8 @@ export function landmarks(
     }
     cascade(falls, d, s, h);
     batch(falls);
+    for (const o of falls.children)
+      if (o.material?.isShaderMaterial) o.layers.enable(1);
   }
   const rise = paperLights(site(1790), glow, rand);
   return (d, t) => {

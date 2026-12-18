@@ -1,3 +1,5 @@
+import { maples, leafDrift } from "./maples";
+import { riverMirror } from "./reflection";
 import { riverbanks } from "./understory";
 import { smoke } from "./breath";
 import * as T from "three";
@@ -98,6 +100,10 @@ export function forestBuilder(rand, turf, soil) {
     geo.setIndex(faces);
     geo.computeBoundingSphere();
     mesh(g, geo, fir);
+    // Limit the second pass to the local silhouettes and the riverbed.
+    for (const o of g.children)
+      if ([fir, moss, shale, groves.foliage, groves.bark].includes(o.material))
+        o.layers.enable(1);
     positions = [];
     colors = [];
     uv = [];
@@ -166,8 +172,8 @@ export function forestBuilder(rand, turf, soil) {
     flatShading: true,
   });
   const river = new T.MeshBasicMaterial({ side: T.DoubleSide });
-  // Four joint positions drive the broken reflection in the water. The
-  // camera ray is mirrored about the local water level in the shader.
+  const mirror = riverMirror(bed);
+  // Retain a cheaper joint-based silhouette as the mirror fades out.
   const joints = Array.from({ length: 4 }, () => new T.Vector3());
   function pose(dragon) {
     dragon.head.getWorldPosition(joints[0]);
@@ -208,6 +214,7 @@ export function forestBuilder(rand, turf, soil) {
     );
   };
   river.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, mirror.uniforms);
     shader.uniforms.tide = streamTime;
     shader.uniforms.chop = { value: smoke() };
     shader.uniforms.joints = { value: joints };
@@ -222,7 +229,8 @@ export function forestBuilder(rand, turf, soil) {
    `,
       );
     shader.fragmentShader =
-      `uniform sampler2D chop; uniform float tide,discharge; uniform vec3 rider,joints[4],forks[2]; varying vec3 flow;
+      `uniform sampler2D pool; uniform mat4 reflectedView; uniform float reflectionWeight;
+      uniform sampler2D chop; uniform float tide,discharge; uniform vec3 rider,joints[4],forks[2]; varying vec3 flow;
       float stroke(vec2 p,vec2 a,vec2 b,float w,float tip){
         vec2 d=b-a;
         float s=clamp(dot(p-a,d)/max(.001,dot(d,d)),0.,1.);
@@ -269,6 +277,16 @@ export function forestBuilder(rand, turf, soil) {
     vec3 reflection=mix(vec3(.021,.056,.048),mix(vec3(.32,.51,.64),vec3(.109,.19,.32),cloud),reflectivity);
     float fresnel=pow(1.-clamp(abs(normalize(sight).y),0.,1.),3.);
     water=mix(water,reflection,.14+.41*fresnel+.11*g+.2*(wave-.5));
+    if(reflectionWeight>0.){
+      vec4 clip=reflectedView*vec4(flow.z,rider.y-altitude,flow.y,1.);
+      vec2 uv=.5+.5*clip.xy/max(.01,clip.w);
+      vec2 ripple=vec2(.0028*(swirl+.47*a),.008*b+.0053*g);
+      ripple*=.55+.63*edge+.84*foam+.25*push;
+      vec3 image=.72*texture2D(pool,uv+ripple).rgb+.28*texture2D(pool,uv+.35*ripple).rgb;
+      vec2 bounds=min(uv,1.-uv);
+      float weight=reflectionWeight*smoothstep(0.,.02,min(bounds.x,bounds.y));
+      water=mix(water,image*vec3(.89,.99,1.)+vec3(.006,.024,.028),weight*(.63+.31*fresnel));
+    }
     float bank=abs(x)+.89*swirl+2.*(crest-.51);
     water*=1.-.58*smoothstep(4.7,10.2,bank);
     float shingle=texture2D(chop,stream*4.9+vec2(0.,-.6615*tide)).r;
@@ -278,9 +296,9 @@ export function forestBuilder(rand, turf, soil) {
     float torrent=max(exp(-.012*pow(abs(flow.y+723.),2.))*step(x,0.),
       max(exp(-.012*pow(abs(flow.y+792.),2.)),exp(-.012*pow(abs(flow.y+1459.),2.)))*step(0.,x));
     water=mix(water,vec3(.59,.79,.84),clamp((.24+torrent)*foamEdge*(.16+.77*whitecap+.18*swirl),0.,.92));
-    water+=vec3(.92,.81,.61)*pow(max(0.,.5*b),12.)*(.18+.72*eddy)*reflectivity;
+    water+=vec3(.92,.81,.61)*pow(clamp(.5*b,0.,1.1),12.)*(.18+.72*eddy)*reflectivity;
     water*=1.-.51*push*exp(-.035*lateral*lateral);
-    if(altitude<31.&&trail>-9.&&trail<26.){
+    if(reflectionWeight<1. && altitude<31.&&trail>-9.&&trail<26.){
        float level=rider.y-altitude;
        vec2 sampleP=vec2(flow.z,flow.y)+vec2(.22*swirl+.39*a,.43*b+.37*g);
        vec2 center=mirrorPoint(rider,level);
@@ -293,11 +311,11 @@ export function forestBuilder(rand, turf, soil) {
           shade=max(shade,silk*.79);
        }
        float strength=(1.-smoothstep(14.,31.,altitude))*(.67+.24*swirl);
-       water=mix(water,vec3(.032,.029,.038),shade*strength);
+       water=mix(water,vec3(.032,.029,.038),shade*strength*(1.-reflectionWeight));
        vec3 ray=normalize(sight);
        vec3 reflected=reflect(ray,normalize(vec3(.047*a,1.,.036*b)));
        vec3 glint=horizon(reflected);
-       water+=glint*(.052+.24*pow(1.-abs(ray.y),4.))*reflectivity;
+       water+=(1.-reflectionWeight)*glint*(.052+.24*pow(1.-abs(ray.y),4.))*reflectivity;
     }
     // Project the two channels into the river, broken up by the same ripples
     // as the silhouette. Restrict this cost to the low crossing.
@@ -323,6 +341,8 @@ export function forestBuilder(rand, turf, soil) {
    `,
       );
   };
+  const groves = maples(ground, streamTime, rider);
+  const drift = leafDrift(streamTime, rider);
   const undergrowth = riverbanks(
     ground,
     bed,
@@ -336,6 +356,8 @@ export function forestBuilder(rand, turf, soil) {
     const length = 85;
     if (forest(z + 42) > 0.32) {
       undergrowth(g, z);
+      groves.plant(g, z);
+      drift(g, z, ground);
       for (let i = 0; i < 143; i++) {
         const d = z + ((i + 0.45 * Math.sin(i * 13)) * length) / 143;
         const sign = i % 2 ? 1 : -1;
@@ -405,5 +427,13 @@ export function forestBuilder(rand, turf, soil) {
       tree(x, ground(x, d) - 0.98, -d, crown);
     }
   }
-  return { tree, flush, gorge, streamTime, rider, pose };
+  return {
+    reflect: mirror.reflect,
+    tree,
+    flush,
+    gorge,
+    streamTime,
+    rider,
+    pose,
+  };
 }

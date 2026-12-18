@@ -248,6 +248,27 @@ export function materials(type, scale, armor, band, bone, web, glow) {
   const horn = organic(bone, keratin, 0.12, 0.071, 0.435);
   const ridge = organic(scale, shell, 0.115, 0.046, 0.48);
   const ivory = organic(0xe7cc9c, keratin, 0.058, 0.045, 0.34);
+  // The base of each tooth is darker and more porous than the exposed tip.
+  ivory.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <color_fragment>",
+        `
+      #include <color_fragment>
+      float root=vMapUv.x+.023*sin(31.416*vMapUv.y+vMapUv.x*3.);
+      float enamel=smoothstep(.17,.71,root);
+      diffuseColor.rgb*=mix(vec3(.33,.15,.075),vec3(1.18,1.25,1.37),enamel);
+      diffuseColor.rgb*=.95+.05*sin(vMapUv.y*75.398+sin(13.*root));
+    `,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `
+      #include <roughnessmap_fragment>
+      roughnessFactor+=.17-.245*enamel;
+    `,
+      );
+  };
   // The keratin lightens toward the worn tips. The fleck pattern lives
   // in bind space, so it travels with the scales instead of swimming over them.
   const damp = { value: 0 };

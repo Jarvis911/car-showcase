@@ -121,12 +121,12 @@ export function face(head, jaw, type, M, spike) {
         plate(
           eye,
           j % 4 ? metal : ridge,
-          0.103 + 0.034 * h,
+          0.103 + 0.034 * h + 0.004 * Math.sin(2.18 * j + s),
           k * (0.043 + 0.053 * h),
           -0.213 + u * 0.416,
-          0.015 + 0.009 * h,
-          0.064,
-          -1.54 + k * 0.42,
+          0.015 + 0.009 * h + 0.004 * Math.sin(1.61 * j + s),
+          0.063 + 0.012 * Math.cos(2.4 * j),
+          -1.54 + k * 0.42 + 0.144 * Math.cos(j * 1.7),
           0.124,
           -k * 0.37,
         );
@@ -233,7 +233,9 @@ export function face(head, jaw, type, M, spike) {
     }
     // Tapered lateral lip flanges and a secondary line of labial scales.
     const lip = [],
-      mandible = [];
+      mandible = [],
+      sockets = [],
+      lowerSockets = [];
     for (let i = 0; i <= 17; i++) {
       const u = i / 17,
         z = -1.71 + u * 1.52,
@@ -241,12 +243,27 @@ export function face(head, jaw, type, M, spike) {
       const top = -0.116 + 0.064 * u + 0.023 * Math.sin(9 * u);
       lip.push([x, top, z, 0.048 + 0.016 * Math.sin(u * 6), 0.049]);
       mandible.push([x - 0.009, -0.066, z, 0.055, 0.039]);
+      const fang = i === 2 || i === 6 || i === 15;
+      sockets.push([
+        x - 0.026,
+        top - 0.023,
+        z,
+        0.052,
+        0.037 + (fang ? 0.019 : 0.004 * Math.cos(i * 4.52)),
+      ]);
+      lowerSockets.push([
+        x - 0.044,
+        -0.052,
+        z + 0.03,
+        0.051,
+        0.028 + 0.006 * Math.cos(i * 3.18),
+      ]);
       if (i > 0) {
-        const big = i === 2 || i === 6 || i === 15;
+        const big = fang;
         const length =
-          (0.89 + 0.145 * Math.sin(i * 5.73 + s * 0.19)) *
+          (0.88 + 0.16 * Math.sin(i * 5.73 + s * 0.38)) *
           (big
-            ? 0.304
+            ? 0.289
             : i % 3 === 0
               ? 0.176
               : 0.122 + 0.029 * (1 + Math.sin(i * 4.2)));
@@ -256,18 +273,18 @@ export function face(head, jaw, type, M, spike) {
           side,
           ivory,
           [root, top + 0.006, z, w],
-          [root + 0.007, top - 0.58 * length, z + 0.019],
+          [root + 0.01, top - 0.56 * length, z + length * 0.072],
           [
             root - 0.021,
             top - length,
-            z + length * (0.25 + 0.16 * Math.sin(i * 0.71)),
+            z + length * (0.315 + 0.127 * Math.sin(i * 0.71)),
           ],
         );
         oval(
           side,
           wet,
-          [root - 0.023, top - 0.017, z],
-          [w * 0.97, 0.032, w * 1.14],
+          [root - 0.016, top - 0.036, z],
+          [w * 1.21, 0.031, w * 1.16],
           undefined,
           9,
         );
@@ -328,7 +345,9 @@ export function face(head, jaw, type, M, spike) {
           );
       }
     }
-    sweep(side, metal, lip, 10, 44);
+    sweep(side, gum, sockets, 12, 64);
+    sweep(chin, gum, lowerSockets, 12, 64);
+    sweep(side, metal, lip, 14, 56);
     sweep(chin, ridge, mandible, 10, 42);
     // Two folds close the rear of the mouth. Each lower edge follows
     // the jaw hinge so the membrane stretches when the dragon exhales.
@@ -466,7 +485,7 @@ export function face(head, jaw, type, M, spike) {
       9,
     );
   }
-  return (t, breath, bank = 0, inhale = 0, gaze = 0, flinch = 0) => {
+  return (t, breath, bank = 0, inhale = 0, gaze = 0, flinch = 0, attention) => {
     for (const lining of folds) {
       const { position, uv } = lining.attributes;
       const a = jaw.rotation.x;
@@ -496,7 +515,15 @@ export function face(head, jaw, type, M, spike) {
       (0.39 + 0.37 * Math.sin(t * 0.48)) *
         Math.exp(-(((phase - 4.06) / 0.059) ** 2));
     for (const eye of eyes)
-      eye(t, Math.max(lid, 0.89 * flinch ** 3), breath, bank, inhale, gaze);
+      eye(
+        t,
+        Math.max(lid, 0.89 * flinch ** 3),
+        breath,
+        bank,
+        inhale,
+        gaze,
+        attention,
+      );
     for (const nose of nares)
       nose.scale.set(
         1,

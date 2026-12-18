@@ -346,6 +346,7 @@ export function animateRig({
     gust = 0,
     heading = 0,
     jolt = 0,
+    attention,
   ) => {
     const reset = previous < 0 || t < previous || flight !== priorFlight;
     const dt = clamp(t - previous, 0, 0.1);
@@ -359,7 +360,9 @@ export function animateRig({
     const fixate = Math.tanh(
       3.7 * sin(0.864 * t + type + 0.33 * sin(1.82 * t)),
     );
+    const nod = (attention?.nod ?? 0) * (1 - breath);
     const glance =
+      (attention?.turn ?? 0) * 0.15 +
       (0.073 * fixate + 0.029 * sin(t * 1.99)) * (1 - 0.74 * blend) +
       gaze * 0.073;
     const flinch = Math.abs(jolt);
@@ -426,17 +429,25 @@ export function animateRig({
     const breathScale = inhale * 0.026 + brace * 0.032;
     neck.chest.scale.set(1 + breathScale, 1 + breathScale * 0.87, 1);
     neck.base.rotation.set(
-      0.037 * inhale - 0.067 * brace + 0.038 * beat - 0.017 * tension,
+      nod * 0.043 +
+        0.037 * inhale -
+        0.067 * brace +
+        0.038 * beat -
+        0.017 * tension,
       -steer * 0.098 + glance * 0.48 - 0.28 * lead,
       bank * 0.059,
     );
     neck.atlas.rotation.set(
-      lerp(0.012, -0.145, blend) - pitch * 0.14 + 0.027 * sin(1.81 * t - 0.58),
+      nod * 0.079 +
+        lerp(0.012, -0.145, blend) -
+        pitch * 0.14 +
+        0.027 * sin(1.81 * t - 0.58),
       -0.071 * steer + glance * 0.47 - 0.23 * lead,
       0.07 * bank,
     );
     head.rotation.set(
-      lerp(-0.094, -0.14, blend) -
+      nod * 0.15 +
+        lerp(-0.094, -0.14, blend) -
         pitch * 0.32 -
         0.045 * inhale +
         0.018 * beat +
@@ -452,7 +463,7 @@ export function animateRig({
       0.012 * (1 + sin(t * 2.281)) -
       0.032 * tension -
       0.059 * Math.exp(-(((t % 8.32) - 5.83) ** 2) / 0.26);
-    expression(t, breath, steer, inhale, gaze, flinch);
+    expression(t, breath, steer, inhale, gaze, flinch, attention);
     for (const { shoulder, knee, ankle, toes, back, side } of legs) {
       const swing =
         0.037 * sin(phase - 0.42 + side * 0.18) * air + 0.018 * inhale;

@@ -120,6 +120,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   world.add(flare);
   const radiance = new T.PointLight(0xff6b20, 0, 18);
   world.add(radiance);
+  scene.traverse((o) => {
+    if (o.isLight) o.layers.enable(1);
+  });
   const lighting = lights && { ...lights, radiance };
   let mode,
     d,
@@ -153,8 +156,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     anticipation = rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
-    mode = view === "fly" || view === "storm" ? "fly" : "drive";
-    d = view === "storm" ? 738 : mode === "fly" ? launch : 0;
+    const starts = { fly: launch, river: 587, storm: 738 };
+    d = starts[view] ?? 0;
+    mode = d ? "fly" : "drive";
     x =
       vx =
       vy =
@@ -528,6 +532,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   }
   return {
     sky: land.sky,
+    reflect: land.reflect,
     start,
     frame,
     roll(side) {

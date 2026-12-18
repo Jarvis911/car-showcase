@@ -100,11 +100,20 @@ dragons.forEach(([name], i) => {
   btn.onclick = () => select(i);
   $("#choices").append(btn);
 });
-const stormStart = new URLSearchParams(location.search).has("storm");
-if (stormStart) {
+const query = new URLSearchParams(location.search);
+const startPoint = query.has("storm")
+  ? "storm"
+  : query.has("river")
+    ? "river"
+    : "ride";
+if (startPoint !== "ride") {
   const launch = $(".intro .primary");
-  launch.dataset.go = "storm";
-  launch.replaceChildren(shape("Zap"), "Fly the storm");
+  launch.dataset.go = startPoint;
+  const storm = startPoint === "storm";
+  launch.replaceChildren(
+    shape(storm ? "Zap" : "Wind"),
+    storm ? "Fly the storm" : "Fly the river",
+  );
 }
 function select(n) {
   pick = (n + dragons.length) % dragons.length;
@@ -117,11 +126,14 @@ function select(n) {
   $("#kind").textContent = $("#caption small").textContent = kind;
   $(".eyebrow svg").replaceWith(shape(symbol));
   $("#breath svg").replaceWith(shape(symbol));
-  $("#synopsis").textContent = stormStart
-    ? "Dive into the gorge and roll between the lightning forks above the river."
-    : "Race off the edge of Tianmen Mountain and take flight as " +
-      description +
-      ".";
+  $("#synopsis").textContent =
+    startPoint === "river"
+      ? "Skim the water beneath the falls and follow the autumn leaves into the storm."
+      : startPoint === "storm"
+        ? "Dive into the gorge and roll between the lightning forks above the river."
+        : "Race off the edge of Tianmen Mountain and take flight as " +
+          description +
+          ".";
   intro.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 380 });
   hit(154, 44, 0.18);
 }
@@ -191,7 +203,7 @@ function popup(id, body) {
 function pause() {
   popup(
     "paused",
-    '<small>Tianmen Mountain</small><h2>Paused</h2><button class="primary" data-go="resume">Resume</button><button class="secondary" data-go="storm">Fly the storm</button><button class="secondary" data-go="ride">Restart ride</button><button class="secondary" data-go="home">Main menu</button>',
+    '<small>Tianmen Mountain</small><h2>Paused</h2><button class="primary" data-go="resume">Resume</button><button class="secondary" data-go="river">Fly the river</button><button class="secondary" data-go="storm">Fly the storm</button><button class="secondary" data-go="ride">Restart ride</button><button class="secondary" data-go="home">Main menu</button>',
   );
 }
 function controls() {
@@ -430,8 +442,7 @@ onkeydown = (e) => {
   if (view === "home") {
     if (k === "ArrowLeft" || k === "ArrowRight")
       select(pick + (k === "ArrowLeft" ? -1 : 1));
-    if (k === "Enter" && e.target === document.body)
-      go(stormStart ? "storm" : "ride");
+    if (k === "Enter" && e.target === document.body) go(startPoint);
   } else if (view === "ride" && (k.startsWith("Arrow") || k === "Space")) {
     e.preventDefault();
     keys.add(k);

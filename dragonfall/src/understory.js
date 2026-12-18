@@ -33,14 +33,15 @@ export function riverbanks(ground, bed, center, shale, stone, clock) {
     const pos = [],
       colors = [],
       indices = [];
-    for (let j = 0; j < 126; j++) {
+    for (let j = 0; j < 302; j++) {
       const d = z + 85 * r(),
         s = j % 2 ? 1 : -1;
       const x = center(d) + s * (10 + 14 * r());
       const y = ground(x, d);
       if (y < bed(d) - 0.14) continue;
-      const size = 0.29 + r() ** 2 * 0.91;
-      if (j % 5 === 0) {
+      const size = 0.24 + r() ** 2 * 0.87;
+      const straw = r() > 0.65;
+      if (j % 9 === 0) {
         const length = 0.88 + r() * 2.01;
         const ledge = mesh(
           g,
@@ -60,7 +61,7 @@ export function riverbanks(ground, bed, center, shale, stone, clock) {
         const h = size * (0.58 + r() * 0.89);
         const dx = Math.cos(a) * h,
           dz = Math.sin(a) * h;
-        const w = 0.065 + 0.091 * r();
+        const w = 0.026 + 0.065 * r();
         const light = 0.17 + 0.63 * r();
         const b = pos.length / 3;
         pos.push(
@@ -82,7 +83,11 @@ export function riverbanks(ground, bed, center, shale, stone, clock) {
         );
         for (const f of [0.06, 0.06, 0.48, 0.63, 1.2]) {
           const value = f * light;
-          colors.push(0.105 * value, 0.199 * value, 0.053 * value);
+          colors.push(
+            (straw ? 0.36 : 0.109) * value,
+            (straw ? 0.24 : 0.22) * value,
+            0.055 * value,
+          );
         }
         indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4);
       }

@@ -32,8 +32,8 @@ export function dragon(type) {
         [...b, a[3] * 0.55],
         [...r.toArray(), 0.001],
       ],
-      major ? 28 : 9,
-      major ? 55 : 9,
+      major ? 28 : m === M.ivory ? 14 : 9,
+      major ? 55 : m === M.ivory ? 17 : 9,
       major ? 0.041 : 0.009,
     );
   }
@@ -573,6 +573,10 @@ export function dragon(type) {
   batch(body);
   const neck = spine(body, head);
   cavity(root, M);
+  // Only the silhouette needs to be drawn into the river.
+  root.traverse((o) => {
+    if (o.material === hide || o.material === membrane) o.layers.enable(1);
+  });
   const animate = animateRig({
     body,
     head,

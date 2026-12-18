@@ -50,12 +50,19 @@ try {
       [0.08, 4],
       [1 / 60, 5],
       [1 / 30, 6],
+      [1 / 60, 7],
     ]) {
       finished = false;
       keys.clear();
       status = null;
       ride.start(
-        control === 6 ? "storm" : control === 2 ? "fly" : "ride",
+        control === 7
+          ? "river"
+          : control === 6
+            ? "storm"
+            : control === 2
+              ? "fly"
+              : "ride",
         dragon,
       );
       const anchors = new Map();
@@ -175,7 +182,7 @@ try {
     assert.ok(r.fog > 0.011 && r.bank > 0.1 && r.descent > 78);
     if (r.control >= 3) assert.ok(r.rolls > 12 && r.bank > 5.6);
     assert.equal(r.crossings, 2);
-    if (r.control === 2 || r.control === 6) assert.deepEqual(r.modes, ["fly"]);
+    if (r.control === 2 || r.control >= 6) assert.deepEqual(r.modes, ["fly"]);
     else {
       assert.deepEqual(r.modes, ["drive", "fall", "fly"]);
       assert.ok(r.air > 1.35 && r.air < 1.85);

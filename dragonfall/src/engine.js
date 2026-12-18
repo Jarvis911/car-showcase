@@ -102,6 +102,41 @@ export async function engine(canvas, keys, update, ending) {
     b = 0,
     focus = false;
   let gaze = 0;
+  // Eyes lead, then the atlas and shoulders follow. A drag belongs to
+  // OrbitControls. Let a tap hold the dragon's attention for a moment.
+  const attention = { x: 0, y: 0, nod: 0, turn: 0 };
+  const pointer = new T.Vector2();
+  let until = 0;
+  const quiet = matchMedia("(prefers-reduced-motion: reduce)");
+  function attend(e) {
+    if (!studio || paused || quiet.matches || !e.isPrimary) return;
+    if (e.type === "pointermove" && e.buttons) {
+      until = 0;
+      return;
+    }
+    pointer.set(
+      (2 * e.clientX) / innerWidth - 1,
+      1 - (2 * e.clientY) / innerHeight,
+    );
+    until = t + (e.pointerType === "touch" ? 2.3 : 3.8);
+  }
+  canvas.addEventListener("pointermove", attend);
+  canvas.addEventListener("pointerdown", attend);
+  canvas.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "touch") until = 0;
+  });
+  function follow(dt) {
+    const weight = T.MathUtils.smoothstep(until - t, 0, 0.76);
+    const x = weight * pointer.x,
+      y = weight * pointer.y;
+    const snap = 1 - Math.exp(-dt * 17),
+      lag = 1 - Math.exp(-dt * 4.3);
+    attention.x = lerp(attention.x, x, snap);
+    attention.y = lerp(attention.y, y, snap);
+    const amount = macro ? 0.12 : detail ? 0.62 : 1;
+    attention.nod = lerp(attention.nod, attention.y * amount, lag);
+    attention.turn = lerp(attention.turn, attention.x * amount, lag);
+  }
   function eyePosition() {
     return d.head.localToWorld(V(0.536, 0.256, -0.468));
   }
@@ -164,7 +199,10 @@ export async function engine(canvas, keys, update, ending) {
   const landscape = optics(renderer, scene, sun);
   function draw(view) {
     if (studio) renderer.render(scene, view);
-    else landscape(view);
+    else {
+      trip.reflect(renderer, scene, view);
+      landscape(view);
+    }
   }
   function frame(now) {
     if (!running || paused) return;
@@ -206,6 +244,7 @@ export async function engine(canvas, keys, update, ending) {
         Math.tanh(eyeToCamera * 0.4) * (macro ? 0.25 : detail ? 0.54 : 0.96),
         1 - Math.exp(-dt * 3.5),
       );
+      follow(dt);
       d.animate(
         t,
         f,
@@ -219,6 +258,10 @@ export async function engine(canvas, keys, update, ending) {
         flightMix,
         0,
         gaze,
+        0,
+        0,
+        0,
+        attention,
       );
       if (track) {
         const delta = track().sub(lastPoint);
@@ -277,7 +320,8 @@ export async function engine(canvas, keys, update, ending) {
     rim.intensity = studio ? 1.68 : 0.65;
     sky.intensity = studio ? 0.35 : 1.21;
     soaring = folded = fire = detail = macro = focus = false;
-    gaze = flightMix = cycle = 0;
+    gaze = flightMix = cycle = until = 0;
+    attention.x = attention.y = attention.turn = attention.nod = 0;
     f = b = 0;
     camera.fov = studio ? 40 : 62;
     camera.rotation.order = "YXZ";

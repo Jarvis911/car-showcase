@@ -22,6 +22,7 @@ export function reptileEye(eye, type, side, hide) {
       focus: { value: 0 },
       aim: { value: new T.Vector2() },
       heat: { value: 0 },
+      veil: { value: 0 },
     },
     vertexShader: `
     varying vec2 st;
@@ -41,11 +42,16 @@ export function reptileEye(eye, type, side, hide) {
    varying vec3 curvature;
    uniform vec2 aim;
    uniform vec3 tint;
-   uniform float focus,heat;
+   uniform float focus,heat,veil;
    float hash(float v){return fract(sin(v*125.31)*7891.3);}
    float noise(float v){float f=fract(v);return mix(hash(floor(v)),hash(floor(v)+1.),f*f*(3.-2.*f));}
    void main(){
+    vec3 N=normalize(curvature),V=normalize(eyeVector);
+    // The pupil sits beneath a convex cornea. Its displacement grows
+    // towards the rim, where we see more of the recessed iris.
     vec2 p=(st-vec2(.438,.5)-aim)*vec2(4.35,1.94);
+    p*=.88+.085*dot(p,p);
+    p+=.035*(1.-abs(dot(N,V)))*vec2(N.x,-N.y);
     float r=length(p),angle=atan(p.y,p.x);
     float rays=(angle+3.14159265)/6.283185;
     float slit=.126+.115*focus;
@@ -62,14 +68,23 @@ export function reptileEye(eye, type, side, hide) {
     amber+=mix(tint,vec3(1.,.81,.42),.35)*(.51*ember+.26*thread);
     float crypts=noise(rays*60.+sin(9.*r+angle*14.))*.62+.33*noise(rays*123.+8.*r);
     amber*=.62+.22*crypts+.24*rings+.23*thread;
-    vec3 col=mix(vec3(.009,.004,.002),amber,edge);
+    // Scalloped collarette, broken pigment bands and fine radial lacunae.
+    float furrow=noise(87.*rays+sin(r*7.+angle*13.)*.31);
+    float rim=.5+.059*sin(17.*angle)+.124*(furrow-.5);
+    float band=r-rim;
+    float arc=noise(53.*r+1.3*fibre+.47*furrow);
+    amber*=.74+.37*arc+.16*fibre;
+    amber*=1.-.62*exp(-31.*abs(band))*smoothstep(.19,.71,crypts);
+    amber+=vec3(.68,.49,.27)*exp(-41.*abs(band+.038))*(.38+.62*thread);
+    amber*=1.-.65*smoothstep(.62,.93,furrow)*smoothstep(.46,.74,r);
+    amber*=mix(vec3(1.),vec3(.68,.45,.36),smoothstep(.62,.93,r));
+    vec3 col=mix(vec3(.012,.005,.004),amber,edge);
     col+=tint*.13*exp(-38.*abs(r-.938))*crypts;
     col=mix(vec3(.002,.001,.002),col,pupil);
     float shade=.24+.76*pow(max(0.,sin(st.y*3.14159)),.65);
     col*=shade*(1.-.57*smoothstep(.58,.975,st.y));
     col+=vec3(.17,.12,.064)*exp(-82.*abs(r-.83))*(.28+fibre);
     col+=vec3(.14,.078,.026)*exp(-140.*abs(st.y-.079))*sin(st.x*3.14);
-    vec3 N=normalize(curvature),V=normalize(eyeVector);
     vec3 refl=reflect(-V,N);
     float fresnel=pow(1.-clamp(dot(N,V),0.,1.),3.);
     col+=vec3(.115,.14,.18)*(.04+fresnel)*smoothstep(-.5,.8,refl.y);
@@ -80,6 +95,13 @@ export function reptileEye(eye, type, side, hide) {
     float horizon=.204+.038*sin(refl.x*14.)+.012*sin(refl.x*29.);
     float sheen=smoothstep(horizon-.022,horizon+.011,refl.y)*(1.-smoothstep(.31,.66,refl.y));
     col+=vec3(.36,.49,.67)*sheen*(.16+fresnel*.22)*(.79+.21*cos(17.*refl.x));
+    float wetline=.072+.037*pow(abs(2.*st.x-1.),2.);
+    col+=vec3(.65,.75,.88)*exp(-120.*abs(st.y-wetline))*(.26+.74*noise(st.x*25.))*sin(st.x*3.14159);
+    // Nictitating membrane leads the heavy lids during blinks.
+    float cover=veil*1.24-st.x-.12+.36*(st.y-.5)*(st.y-.5);
+    float threadline=exp(-156.*abs(cover));
+    col=mix(col,vec3(.33,.46,.53),smoothstep(-.009,.008,cover)*(.47+.19*noise(st.y*37.+cover*12.)));
+    col+=threadline*vec3(.31,.49,.57);
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`,
@@ -112,16 +134,22 @@ export function reptileEye(eye, type, side, hide) {
     const lid = mesh(lids, shell, lidMat);
     parts.push(lid);
   }
-  return (t, blink, breath, bank, inhale, gaze) => {
+  return (t, blink, breath, bank, inhale, gaze, attention) => {
     // Brief saccades with a slow return, mirrored into the two sockets.
     const look = Math.tanh(Math.sin(0.92 * t + 0.26 * Math.sin(t * 1.375)) * 8);
     iris.uniforms.aim.value.set(
-      side * (0.025 * look - 0.043 * bank + gaze * 0.042) - 0.012 * breath,
-      0.022 * Math.sin(t * 1.72),
+      side *
+        (0.025 * look -
+          0.043 * bank +
+          gaze * 0.042 -
+          (attention?.x ?? 0) * 0.066) -
+        0.012 * breath,
+      0.022 * Math.sin(t * 1.72) + (attention?.y ?? 0) * 0.15,
     );
     iris.uniforms.focus.value =
       0.46 + 0.26 * inhale - 0.48 * breath + 0.16 * look;
     iris.uniforms.heat.value = breath;
+    iris.uniforms.veil.value = T.MathUtils.smoothstep(blink, 0.04, 0.68);
     for (const lid of parts)
       lid.morphTargetInfluences[0] = clamp(
         blink + 0.105 * breath + 0.018 * (1 + inhale),

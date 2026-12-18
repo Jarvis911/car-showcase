@@ -257,6 +257,7 @@ export function weather(parent, sky, map, rand) {
    }`,
     }),
   );
+  dome.layers.enable(1);
   dome.frustumCulled = false;
   dome.renderOrder = 1;
   const vaporMap = vapor(rand),

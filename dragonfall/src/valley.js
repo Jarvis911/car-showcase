@@ -427,9 +427,13 @@ export async function valley(parent, glow) {
     glow,
     streamTime: woods.streamTime,
   });
+  parent.traverse((o) => {
+    if (o.material === rock) o.layers.enable(1);
+  });
   const air = weather(parent, sky, glow, rand);
   return {
     sky,
+    reflect: woods.reflect,
     reset: air.reset,
     charge: air.charge,
     reaction: air.reaction,
