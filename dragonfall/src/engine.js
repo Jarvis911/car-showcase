@@ -232,6 +232,7 @@ export async function engine(canvas, keys, update, ending) {
       choices[i] = dr;
     }
     d = choices[i];
+    d.ignition.value = 1;
     scene.add(d.root);
     d.root.visible = true;
     d.root.position.set(0, 0, 0);

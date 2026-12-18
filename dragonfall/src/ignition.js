@@ -1,13 +1,16 @@
+import { embers } from "./embers";
 import * as T from "three";
 import { V, clamp } from "./forge";
 import { ease, ignition } from "./route";
 
 // The same moving front dissolves the Porsche and releases the fragments.
 // Measure the cut in chassis coordinates so the boundary rolls with the car.
-export function ignitionFX(world, vehicle) {
+export function ignitionFX(world, vehicle, reduced) {
   const cut = { value: -1 },
     tint = { value: new T.Color() },
     chassis = { value: new T.Matrix4() };
+  const plume = embers(world, tint, reduced);
+  const heat = { value: 0 };
   const paint = new Set(),
     sources = [];
   vehicle.updateMatrixWorld(true);
@@ -22,7 +25,7 @@ export function ignitionFX(world, vehicle) {
     m.customProgramCacheKey = () => key + "-ignition";
     m.onBeforeCompile = (shader, renderer) => {
       prepare.call(m, shader, renderer);
-      Object.assign(shader.uniforms, { cut, tint, chassis });
+      Object.assign(shader.uniforms, { cut, tint, chassis, heat });
       shader.vertexShader =
         "varying vec3 shellP; uniform mat4 chassis;\n" +
         shader.vertexShader.replace(
@@ -33,10 +36,19 @@ export function ignitionFX(world, vehicle) {
       `,
         );
       shader.fragmentShader =
-        "varying vec3 shellP; uniform float cut; uniform vec3 tint;\n" +
+        "varying vec3 shellP; uniform float cut,heat; uniform vec3 tint;\n" +
         shader.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
+        if(heat>0.){
+          vec3 q=shellP*vec3(7.,8.,5.);
+          vec3 f=sin(q+sin(q.yzx*1.89)+.44*sin(q.zxy*3.2));
+          float seam=abs(dot(f,vec3(.54,.39,.27))+.28);
+          float wave=heat-.32*shellP.z-.24*sin(q.x+q.z);
+          float fracture=exp(-28.*seam)*smoothstep(.32,1.,wave);
+          outgoingLight+=heat*tint*(.19*wave*wave+.82*exp(-5.*seam)*heat+3.4*fracture);
+          outgoingLight+=vec3(.97,.82,.54)*fracture*heat;
+        }
         if(cut>0.){
           vec3 p=shellP;
           float ripple=sin(11.*p.x+sin(p.y*12.)+p.z*15.)*.073+sin(29.*p.y+p.x*19.)*.038;
@@ -75,13 +87,14 @@ export function ignitionFX(world, vehicle) {
       start: clamp(0.5 + 0.164 * point.z + 0.11 * (rand() - 0.5), 0.01, 0.99),
       angle: rand() * Math.PI * 2,
       reach: 0.62 + rand() * 2.2,
-      size: 0.022 + rand() ** 3 * 0.147,
+      size: 0.019 + rand() ** 3 * 0.096,
     };
   });
   function reset(drake) {
     seed = 3953;
     tint.value.set(drake.glow);
     cut.value = -1;
+    heat.value = 0;
     tiles.visible = false;
     // Pair chassis samples with individual skin vertices. Spread the targets
     // over the whole wingspan, including the outer primaries.
@@ -104,10 +117,15 @@ export function ignitionFX(world, vehicle) {
   function update(d, drake) {
     const distance = d - ignition;
     cut.value = ease(-7, 9, distance);
+    heat.value = ease(-27, -2, distance);
+    plume(distance, vehicle, drake);
+    drake.ignition.value = distance >= 0 && distance < 48 ? distance / 48 : 1;
     tiles.visible = distance > -7 && distance < 46 && links.length > 0;
-    if (!tiles.visible) return;
+    if (!tiles.visible && distance <= -27) return;
+    if (distance >= 46) return;
     vehicle.updateWorldMatrix(true, false);
     chassis.value.copy(vehicle.matrixWorld).invert();
+    if (!tiles.visible) return;
     drake.root.updateMatrixWorld(true);
     for (let i = 0; i < count; i++) {
       const p = pieces[i],

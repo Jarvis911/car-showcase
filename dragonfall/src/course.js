@@ -85,9 +85,10 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     car(vehicle),
   ]);
   const fx = particles(world, map);
-  const transform = ignitionFX(world, vehicle);
+
   const wake = downwash(world, map);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const transform = ignitionFX(world, vehicle, reduced);
   let rollRate = 0,
     pressure = 0,
     pursuit = 0,
@@ -224,7 +225,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
           mode = "change";
           flash = 1;
           hit(49, 240, 0.36, 1.06);
-          fx.burst(V(x, y, -d), drake.glow, 1.7);
+          fx.burst(V(x, y, -d), drake.glow, 1.16);
         }
         const u = (d - ignition) / (launch - ignition);
         y =
@@ -357,7 +358,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       phase += dt * (2.56 + 1.96 * effort + 0.28 * pressure);
       drake.root.position.set(x, y, -d);
       drake.root.scale.setScalar(
-        0.004 + 0.996 * ease(ignition + 3, ignition + 39, d),
+        0.015 + 0.985 * Math.pow(ease(ignition, ignition + 42, d), 0.54),
       );
       drake.root.rotation.set(
         0.84 * Math.atan2(vy, speed) + 0.18 * Math.sin(change * Math.PI),
@@ -377,6 +378,8 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         false,
         1,
         wet,
+        0,
+        storm(d),
       );
       drake.fx(t, fire, true);
     }
@@ -395,7 +398,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
           (portrait - 1) * 10.4 -
           (reduced ? 0 : 0.68 * pressure) +
           2.4 * ease(105, 123, -y),
-        ease(ignition, launch - 7, d),
+        ease(ignition - 1, launch - 15, d),
       );
       const direction = clamp(
         (0.34 * vx) / speed + 0.66 * pursuit,
@@ -419,7 +422,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         x + direction * 6,
         y +
           lerp(
-            0.126 - fall * 1.22,
+            0.126 - fall * 1.22 - 1.65*ease(ignition,ignition+23,d),
             1.34 + vy * 0.109 - 1.55 * ease(105, 123, -y),
             change,
           ),
@@ -431,9 +434,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     flare.visible = flash > 0;
     flare.position.set(x, y + 1, -d + 2);
     flare.scale.setScalar((reduced ? 4 : 8.2) * flash);
-    flare.material.opacity = flash * (reduced ? 0.42 : 1.35);
+    flare.material.opacity = flash * (reduced ? 0.33 : 0.69);
     radiance.position.copy(flare.position);
-    radiance.intensity = flash * (reduced ? 18 : 43);
+    radiance.intensity = flash * (reduced ? 13 : 26);
     camera.fov =
       lerp(
         56 + boost * 6 + fall * 4,

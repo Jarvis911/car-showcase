@@ -573,5 +573,13 @@ export function dragon(type) {
     neck,
     sail,
   });
-  return { root, head, animate, glow, type, tips: wings.map((w) => w.tip) };
+  return {
+    root,
+    head,
+    animate,
+    glow,
+    type,
+    ignition: sail.ignition,
+    tips: wings.map((w) => w.tip),
+  };
 }

@@ -74,6 +74,9 @@ export function spine(body, head) {
       new Float32Array(3 * pos.count),
       3,
     );
+    const left = delta.clone(),
+      right = delta.clone(),
+      throat = delta.clone();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         y = pos.getY(i),
@@ -82,6 +85,17 @@ export function spine(body, head) {
         -((z + 0.63 + 0.32 * y) ** 2 * 2.2 + (y + 0.23) ** 2 * 1.92),
       );
       const tendon = Math.exp(-((y - 0.24) ** 2 * 12 + (z + 0.79) ** 2 * 3.9));
+      // The scapula slides under the rows of armor. The outside of a
+      // turn bears more load. Keep the dorsal midline fixed under the saddle.
+      const shoulder =
+        Math.exp(-((z + 0.73 - 0.44 * y) ** 2 * 2.8 + (y - 0.44) ** 2 * 4.6)) *
+        ease(0.12, 0.77, Math.abs(x));
+      const side = x < 0 ? left : right;
+      side.setXYZ(i, 0.142 * x * shoulder, 0.123 * shoulder, -0.156 * shoulder);
+      const gullet = Math.exp(
+        -((z + 2.52) ** 2 * 2.46 + (y - 0.43 - 0.49 * (-z - 2.52)) ** 2 * 3.16),
+      );
+      throat.setXYZ(i, 0.212 * x * gullet, -0.128 * gullet, 0.051 * gullet);
       delta.setXYZ(
         i,
         x * (0.155 * load + 0.062 * tendon),
@@ -89,7 +103,7 @@ export function spine(body, head) {
         -0.082 * load * (z + 0.72),
       );
     }
-    g.morphAttributes.position = [delta];
+    g.morphAttributes.position = [delta, left, right, throat];
     g.morphTargetsRelative = true;
   }
   bind((x, y, z) => {
@@ -214,7 +228,7 @@ export function wingRig(group, curves, side) {
 // A powerful short downstroke and a longer recovery. The wrist trails the
 // shoulder, flexion reduces projected area only on recovery, and the
 // inner wing shortens in a turn. Fold sweeps the fingers along the flanks.
-function stroke(w, t, p, power, bank, fold, flight, ventilation) {
+function stroke(w, t, p, power, bank, fold, flight, ventilation, flex) {
   const side = w.side;
   const tucked = fold,
     open = 1 - fold;
@@ -242,7 +256,9 @@ function stroke(w, t, p, power, bank, fold, flight, ventilation) {
   w.wrist.rotation.set(
     (-0.135 * cos(a - 0.41) * wave + 0.09 * inside) * open - 0.065 * tucked,
     -0.195 * recovery * open - 0.34 * tucked - 0.035 * inside,
-    open * (-0.201 * cos(a - 0.15) * wave - 0.046 * inside) + 0.037 * tucked,
+    open * (-0.201 * cos(a - 0.15) * wave - 0.046 * inside) +
+      0.037 * tucked +
+      flex * 0.074 * open,
     "YXZ",
   );
   const fan = [-1.01, -0.644, -0.277, 0.047, 0.386];
@@ -256,17 +272,34 @@ function stroke(w, t, p, power, bank, fold, flight, ventilation) {
     base.rotation.x = -(1 - span) * 0.166 * cos(lag) * wave * open;
     mid.rotation.z =
       span * open * (-0.19 * cos(lag - 0.18) * wave - 0.051 * recovery + trim) +
-      0.12 * tucked;
+      0.12 * tucked +
+      span * open * flex * 0.112;
     mid.rotation.y = -0.12 * tucked - 0.075 * recovery * span * open;
     mid.rotation.x = (1 - span) * open * 0.16 * wave * cos(lag - 0.2);
     end.rotation.z =
       span *
         open *
         (-0.195 * cos(lag - 0.55) * wave + 0.039 * sin(4.4 * t + i)) +
-      0.098 * tucked;
+      0.098 * tucked +
+      span * open * flex * 0.141;
     end.rotation.x = (1 - span) * open * 0.157 * cos(lag - 0.58) * wave;
     end.rotation.y = -0.044 * tucked + 0.036 * open * sin(3.1 * t + i * 0.52);
   });
+}
+// Damped, independent loads at the wrists. Integrate the springs in small
+// steps so a frame drop cannot fling a wing through the body.
+function loadSpring(state, input, dt, reset) {
+  if (reset) {
+    state.value = input;
+    state.rate = 0;
+  }
+  const n = Math.max(1, Math.ceil(dt * 120)),
+    step = dt / n;
+  for (let j = 0; j < n; j++) {
+    state.rate += step * (156 * (input - state.value) - 17 * state.rate);
+    state.value += step * state.rate;
+  }
+  return state.value;
 }
 export function animateRig({
   body,
@@ -283,6 +316,7 @@ export function animateRig({
   sail,
 }) {
   const history = Array.from({ length: 10 }, () => ({ yaw: 0, pitch: 0 }));
+  const pressures = wings.map(() => ({ value: 0, rate: 0 }));
   let previous = -1,
     priorFlight = false;
   return (
@@ -298,6 +332,7 @@ export function animateRig({
     blend = flight ? 1 : 0,
     damp = 0,
     gaze = 0,
+    gust = 0,
   ) => {
     const reset = previous < 0 || t < previous || flight !== priorFlight;
     const dt = clamp(t - previous, 0, 0.1);
@@ -318,15 +353,44 @@ export function animateRig({
 
     sail.damp.value = damp;
     const tension = air * ease(-0.33, 0.88, -cos(phase + 0.37));
-    for (const mesh of neck.pecs)
-      mesh.morphTargetInfluences[0] =
-        0.09 + 0.07 * inhale + 0.76 * tension + 0.06 * brace;
     energy(t, breath, flight, bank);
     sail.time.value = t;
-    // Positive camber lags the pressure peak. The web stretches upward as
-    // the leading edge descends. Gliding retains a small steady load.
-    sail.load.value = 0.18 * blend - air * 0.88 * cos(phase - 0.45) + f * 0.46;
-    for (const w of wings) stroke(w, t, phase, air, bank, f, blend, inhale);
+    const lift = blend * (0.25 - 0.78 * air * cos(phase - 0.19));
+    const loadScale = [1, 0.86, 1.1][type];
+    for (let j = 0; j < wings.length; j++) {
+      const w = wings[j];
+      const shear =
+        gust *
+        (0.067 * sin(t * 6.5 + w.side * 0.93) +
+          0.045 * sin(t * 10.1 + w.side * 2.01));
+      const load = loadSpring(
+        pressures[j],
+        lift * loadScale * (1 - 0.27 * w.side * bank) + shear,
+        dt,
+        reset,
+      );
+      sail.load.value.setComponent(j, load + 0.41 * f);
+      stroke(w, t, phase, air, bank, f, blend, inhale, load);
+    }
+    for (const mesh of neck.pecs) {
+      const m = mesh.morphTargetInfluences;
+      m[0] = 0.09 + 0.07 * inhale + 0.76 * tension + 0.06 * brace;
+      for (let j = 0; j < 2; j++)
+        m[j + 1] = clamp(
+          0.21 +
+            0.12 * inhale +
+            0.61 * pressures[j].value +
+            0.23 * tension +
+            0.32 * f,
+          0,
+          1,
+        );
+      m[3] = clamp(
+        0.16 + 0.15 * inhale + breath * (0.67 + 0.12 * sin(10 * t)),
+        0,
+        1,
+      );
+    }
     body.position.y = -0.219 * beat + 0.064 * inhale + 0.082 * tension;
     body.rotation.x =
       -0.037 * air * cos(phase) + 0.024 * inhale - 0.041 * brace;

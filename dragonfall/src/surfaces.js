@@ -301,7 +301,12 @@ export function materials(type, scale, armor, band, bone, web, glow) {
           );
     };
   }
-  const sail = { damp, time: { value: 0 }, load: { value: 0 } };
+  const sail = {
+    ignition: { value: 1 },
+    damp,
+    time: { value: 0 },
+    load: { value: new T.Vector2() },
+  };
   const membrane = organic(web, sailMap, 0.148, 0.018, 0.66, {
     side: T.DoubleSide,
   });
@@ -309,25 +314,29 @@ export function materials(type, scale, armor, band, bone, web, glow) {
   membrane.customProgramCacheKey = () => "vascular-sail-" + type;
   membrane.onBeforeCompile = (shader) => {
     shader.uniforms.airTime = sail.time;
-    shader.uniforms.pressure = sail.load;
+    shader.uniforms.wingLoad = sail.load;
+    shader.uniforms.wetness = sail.damp;
+    shader.uniforms.unfold = sail.ignition;
     shader.vertexShader =
-      "uniform float airTime, pressure; varying float thin;\n" +
+      "uniform float airTime; uniform vec2 wingLoad; varying float thin;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
+      float pressure=determinant(mat3(modelMatrix))<0.?wingLoad.x:wingLoad.y;
       float panel=sin(uv.y*3.14159265);
       float span=smoothstep(1.,4.,position.x+abs(position.z)*.37);
       float trailing=uv.x*uv.x;
       thin=.21+.79*pow(max(panel,0.),.62);
       float wrinkle=sin(uv.y*32.+sin(uv.x*17.+position.z)*.65-airTime*1.2);
       float ripple=sin(uv.x*18.-airTime*10.+position.x)*.043+sin(uv.x*39.+uv.y*8.-airTime*17.+position.z)*.019;
-      transformed.y+=panel*span*trailing*(ripple*(.67+.46*abs(pressure))+pressure*.32+.039*wrinkle);
+      float flutter=1.-.57*smoothstep(.09,.92,abs(pressure));
+      transformed.y+=panel*span*trailing*((ripple+.051*wrinkle)*flutter+pressure*.41);
       transformed.z+=.068*panel*span*trailing*cos(uv.x*13.-airTime*9.+position.z);
     `,
       );
     shader.fragmentShader =
-      "varying float thin;\n" +
+      "uniform float wetness,unfold; varying float thin;\n" +
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
@@ -359,6 +368,17 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       thickness*=1.37+band*.67+.42*freckles*smoothstep(.51,.79,q.x);
       outgoingLight*=.93+.19*band;
       outgoingLight=(outgoingLight*mix(.4,1.,thin)+dye*thickness*(trans+.028))*tissueMask;
+      // The ignition wave follows the membrane UV from knuckle to tip.
+      if(unfold<1.){
+        float front=unfold*1.89-.28;
+        float dist=abs(q.x+.18*marrow+.087*sin(q.y*17.)-front);
+        outgoingLight+=dye*(exp(-3.9*dist)*1.46+exp(-22.*dist)*2.1);
+        outgoingLight+=vec3(1.,.85,.63)*exp(-31.*dist);
+      }
+      float edgeRim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+      float film=smoothstep(.31,.89,marrow+.11*sin(38.*q.x+7.*q.y));
+      outgoingLight*=1.-wetness*.12;
+      outgoingLight+=edgeRim*(.05+.34*wetness*film)*vec3(.55,.72,.97);
       #include <opaque_fragment>
     `,
       );
