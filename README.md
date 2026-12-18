@@ -6,6 +6,14 @@ Inspect a silver 2023 Porsche 911 GT3 RS, take a car out on the road, or direct 
 
 ![Silver 911 GT3 RS on a palm-lined boulevard in Miami at sunset](public/miami.webp)
 
+## Noob vs Pro
+
+Open [the beginner build](https://gt3-rs-studio.vercel.app/#noob), [the split comparison](https://gt3-rs-studio.vercel.app/#compare) or [the detailed GT3 RS](https://gt3-rs-studio.vercel.app/#pro). In the garage, **Noob vs Pro** opens a draggable divider. Drag the car to orbit both versions or select a camera below. The paint, lights, camera and part positions match across builds. Try [the open rear deck](https://gt3-rs-studio.vercel.app/#compare/deck) or [the cockpit](https://gt3-rs-studio.vercel.app/#compare/cockpit).
+
+Press **B** for a matched cut between builds. Press **H** to hide the interface for recording and again to restore it. The photo button saves either car or the current split as a clean PNG. Close the comparison with **×** to return to the main studio.
+
+The beginner model is a separate collection of simple shapes, handmade graphics and a toy motor. The detailed mechanical cutaways and instrument readouts belong to the Pro build. Drive and Film continue to use the detailed GT3 RS. Run `node tests/compare.mjs` with the Vite server running to check the comparison controls.
+
 ## Film a Reel
 
 1. Open **Film**. Choose a location at the top and a car at the bottom. These links open the featured pairings.

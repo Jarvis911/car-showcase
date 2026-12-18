@@ -50,10 +50,36 @@
         id="viewport"
         aria-label="911 GT3 RS. Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Select a part to inspect it."
       ></canvas>
+      <div id="wipe" hidden>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="Reveal beginner build"
+        />
+        <div>
+          <i data-lucide="chevron-left"></i><i data-lucide="chevron-right"></i>
+        </div>
+      </div>
       <div id="markers"></div>
       <header>
         <img class="brand" src="/src/porsche.svg" alt="Porsche" />
         <div class="tools">
+          <div id="builds" role="group" aria-label="Compare builds" hidden>
+            <button data-build="noob">Noob</button>
+            <button data-build="compare">Split</button>
+            <button data-build="pro">Pro</button>
+          </div>
+          <button
+            class="icon"
+            id="leave-builds"
+            aria-label="Exit comparison"
+            data-tip="Exit comparison"
+            hidden
+          >
+            <i data-lucide="x"></i>
+          </button>
           <button
             class="icon"
             id="theme"
@@ -87,6 +113,9 @@
       <section class="title">
         <div class="series">992.1 <span>/</span> 2023</div>
         <h1><img src="/signature.svg" alt="911 GT3 RS" /></h1>
+        <button id="compare" class="pill" disabled>
+          <i data-lucide="columns-2"></i>Noob vs Pro
+        </button>
       </section>
       <section id="detail" hidden>
         <button class="pill" id="back">

@@ -1,6 +1,8 @@
+import { firstBuild } from "./first-build";
 import * as T from "three";
 import {
   createIcons,
+  Columns2,
   Flag,
   Clapperboard,
   Download,
@@ -51,6 +53,7 @@ const $ = (id) => document.getElementById(id);
 const icons = () =>
   createIcons({
     icons: {
+      Columns2,
       Flag,
       Clapperboard,
       Download,
@@ -159,6 +162,48 @@ let frame = 0,
   pendingPart;
 const moves = new Map(),
   pins = [];
+let beginner,
+  build = "",
+  oldMarkers;
+const tabs = [...$("builds").querySelectorAll("button")];
+const slider = $("wipe").querySelector("input");
+const isBuild = (id) => tabs.some((tab) => tab.dataset.build === id);
+function chooseBuild(id) {
+  if (id === build) return;
+  if (id && !beginner) beginner = firstBuild(scene, parts);
+  if (!build && id) {
+    oldMarkers = markers;
+    if (markers) $("points").click();
+  }
+  if (build && !id && markers !== oldMarkers) $("points").click();
+  build = id;
+  $("wipe").hidden = id !== "compare";
+  $("builds").hidden = $("leave-builds").hidden = !id;
+  document.body.classList.toggle("comparing", !!id);
+  for (const tab of tabs)
+    tab.setAttribute("aria-pressed", id === tab.dataset.build);
+  request();
+}
+$("compare").onclick = () => (location.hash = "compare");
+$("leave-builds").onclick = () => (location.hash = "");
+for (const tab of tabs) tab.onclick = () => (location.hash = tab.dataset.build);
+slider.oninput = () => {
+  $("wipe").style.setProperty("--split", slider.value + "%");
+  request();
+};
+function renderModel() {
+  if (!build || build === "pro") return renderer.render(scene, camera);
+  if (build === "noob") return renderer.render(beginner.scene, camera);
+  // Two scissor windows, one lens and one pose, including during photo export.
+  const { x: w, y: h } = renderer.getSize(new T.Vector2());
+  const at = (w * slider.valueAsNumber) / 100;
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, at, h);
+  renderer.render(beginner.scene, camera);
+  renderer.setScissor(at, 0, w - at, h);
+  renderer.render(scene, camera);
+  renderer.setScissorTest(false);
+}
 function message(text) {
   $("message").textContent = text;
   clearTimeout(noticeTimer);
@@ -278,7 +323,7 @@ function preset(i) {
     0.99,
     clamp((a - 0.55) * 0.51 + 1.04, 1.23, 1.59) / a,
   );
-  const d = 10.25 * factor;
+  const d = 10.25 * factor * (portrait() ? 1.13 : 1.04);
   const y = portrait() ? 0.63 - d * 0.021 : 0.74;
   const half = Math.PI / 2;
   return [
@@ -933,7 +978,18 @@ function draw(now) {
         )
       : quality;
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-  renderer.render(scene, camera);
+  if (build)
+    beginner.update({
+      model,
+      lit,
+      focused,
+      engine,
+      running,
+      fanOn: fan,
+      rpm,
+      dt,
+    });
+  renderModel();
   if (mode === "timing") showTiming();
   layoutPins();
   if (!document.body.classList.contains("ready"))
@@ -978,7 +1034,10 @@ function pick(x, y) {
     { x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 },
     camera,
   );
-  const hits = ray.intersectObject(model.root);
+  const rough =
+    build === "noob" ||
+    (build === "compare" && x < (innerWidth * slider.valueAsNumber) / 100);
+  const hits = ray.intersectObject(rough ? beginner.root : model.root);
   const hit = hits.find(
     (h) => !h.object.material.transparent || h.object.material.opacity > 0.12,
   );
@@ -1182,14 +1241,22 @@ canvas.onpointercancel = (e) => {
 };
 document.addEventListener("keydown", (e) => {
   if (!model || drive?.active || $("drawer").open) return;
+  if (e.target === slider && e.key.startsWith("Arrow")) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+    if (e.code === "KeyH") document.body.classList.toggle("clean-studio");
+    if (e.code === "KeyB") location.hash = build === "noob" ? "pro" : "noob";
+  }
   if (e.key === "Escape") {
-    if (!$("views").hidden) toggleMenu(false);
+    if (document.body.classList.contains("clean-studio"))
+      document.body.classList.remove("clean-studio");
+    else if (!$("views").hidden) toggleMenu(false);
     else if (
       focused === "cockpit" &&
       ["screen", "gauges", "controls", "chrono"].includes(mode)
     )
       cabinView(seat);
     else if (focused) exit();
+    else if (build) location.hash = "";
     else spin(false);
   }
   if (!focused && e.key === "ArrowRight") go(view + 1);
@@ -1200,7 +1267,7 @@ document.addEventListener("keydown", (e) => {
 $("photo").onclick = () => {
   if (!model) return;
   renderer.setPixelRatio(quality);
-  renderer.render(scene, camera);
+  renderModel();
   const c = document.createElement("canvas");
   c.width = canvas.width;
   c.height = canvas.height;
@@ -1214,7 +1281,7 @@ $("photo").onclick = () => {
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(canvas, 0, 0);
   const link = document.createElement("a");
-  link.download = "911-GT3-RS.png";
+  link.download = "911-GT3-RS" + (build ? "-" + build : "") + ".png";
   link.href = c.toDataURL();
   link.click();
 };
@@ -1277,7 +1344,9 @@ $("film").onclick = () => (location.hash = "film/miami");
 function openLinkedPart() {
   if (graphicsLost) return;
   const [mode, id, vehicle] = location.hash.slice(1).split("/");
+  if (!isBuild(mode)) chooseBuild("");
   if (mode === "drive" || mode === "film") {
+    document.body.classList.remove("clean-studio");
     driveOn(
       routeIds.includes(id) ? id : "miami",
       cars.includes(vehicle) ? vehicle : "porsche",
@@ -1286,6 +1355,11 @@ function openLinkedPart() {
     return;
   }
   driveOff();
+  if (isBuild(mode)) {
+    chooseBuild(mode);
+    if (Object.hasOwn(entries, id)) inspect(id);
+    return;
+  }
   if (["#engine", "#hood", "#deck", "#cockpit"].includes(location.hash))
     inspect(location.hash.slice(1));
   else if (!location.hash && focused) exit();
@@ -1311,6 +1385,7 @@ function onGraphicsLoss(event) {
 }
 async function start() {
   const [mode, id] = location.hash.slice(1).split("/");
+  if (isBuild(mode)) $("poster").hidden = true;
   if (mode === "drive" || mode === "film") {
     const key = routeIds.includes(id) ? id : "miami";
     $("loading").querySelector("span").textContent =
@@ -1336,7 +1411,7 @@ async function start() {
   });
   if (graphicsLost) return;
   parts = model.parts;
-  $("drive").disabled = $("film").disabled = false;
+  $("compare").disabled = $("drive").disabled = $("film").disabled = false;
   $("loading").querySelector("progress").value = 100;
 
   makePins();

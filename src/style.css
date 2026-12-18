@@ -998,3 +998,171 @@ body:not(.ready) #viewport {
     display: none;
   }
 }
+
+#compare {
+  gap: 8px;
+  margin-top: clamp(12px, 2vh, 30px);
+  font-size: 0.92rem;
+  height: clamp(34px, 4.2vh, 46px);
+  padding: 0 16px;
+}
+.comparing :is(#compare, #drive, #film, #specs),
+.failed #compare,
+.clean-studio
+  #studio
+  > :is(
+    header,
+    footer,
+    .title,
+    #markers,
+    #detail,
+    #message,
+    #wipe,
+    #timing,
+    #firePin
+  ) {
+  display: none;
+}
+#builds:not([hidden]) {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--float);
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  pointer-events: auto;
+  box-shadow: 0 3px 16px #09091308;
+}
+#builds button {
+  font-size: 0.95rem;
+  height: calc(var(--button) - 8px);
+  min-width: 5.1rem;
+  border-radius: 99px;
+}
+#builds button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--sheet);
+}
+#builds button[aria-pressed="false"]:hover {
+  background: var(--edge);
+}
+#wipe {
+  --split: 50%;
+  position: absolute;
+  inset: 22% 0 23%;
+  pointer-events: none;
+}
+#wipe input {
+  all: unset;
+  appearance: none;
+  touch-action: none;
+  left: -21px;
+  display: block;
+  position: absolute;
+  width: calc(100% + 42px);
+  height: 100%;
+  pointer-events: none;
+}
+#wipe input::-webkit-slider-thumb {
+  appearance: none;
+  width: 42px;
+  height: 55dvh;
+  pointer-events: auto;
+  cursor: ew-resize;
+  background: none;
+  touch-action: none;
+}
+#wipe input::-moz-range-thumb {
+  width: 42px;
+  height: 55dvh;
+  background: none;
+  border: 0;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+#wipe::before,
+#wipe div {
+  content: "";
+  position: absolute;
+  left: var(--split);
+  transform: translateX(-50%);
+}
+#wipe::before {
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(transparent, #fff 22%, white 85%, transparent);
+  filter: drop-shadow(0 1px 2px #21212170);
+}
+#wipe div {
+  top: 85%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--red);
+  height: 38px;
+  width: 38px;
+  border-radius: 99px;
+  box-shadow: 0 2px 9px #0003;
+}
+#wipe div svg {
+  width: 15px;
+  stroke-width: 2.5;
+}
+#wipe:focus-within div {
+  outline: 2px solid white;
+}
+@media (max-width: 760px) {
+  .comparing #full {
+    display: none;
+  }
+  #builds button {
+    min-width: 44px;
+    font-size: 12px;
+  }
+  #compare {
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .comparing header .brand {
+    display: none;
+  }
+  .comparing .tools {
+    width: 100%;
+  }
+  .comparing #leave-builds {
+    margin-right: auto;
+  }
+  #builds button {
+    min-width: clamp(45px, 14vw, 68px);
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #wipe {
+    inset: 29% 0 34%;
+  }
+  #wipe input::-webkit-slider-thumb {
+    height: 37dvh;
+  }
+  #wipe input::-moz-range-thumb {
+    height: 37dvh;
+  }
+  #wipe div {
+    top: 86%;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #compare {
+    margin-top: 6px;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  #wipe div {
+    width: 31px;
+    height: 31px;
+  }
+}
