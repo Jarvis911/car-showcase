@@ -34,9 +34,19 @@ For a sunset photo, wait for the mist to clear on the last climb and the first f
 
 The route guides the player through the gorge. Thrust peaks on the downstroke, drag rises with speed and dives trade height for speed. The roll rate responds gradually to steering. The camera follows the turn with a short delay.
 
+The neck aims into the next bend before the body banks, and the outer fingers sweep back on each recovery stroke. A close strike briefly loads the nearer wing, closes the eyelids and makes the rider duck. Reduced motion disables that response.
+
 The two wrists carry independent spring loads. In a bank the outside wing bears more weight, and the shoulder plates shift with the muscles below them. Airflow flexes the finger joints, camber changes with each stroke, and the throat expands with breath. A filtered map of the mountain sky lights the car and dragon. During the storm, the direction of each lightning flash follows the strike. The river approximates a broken reflection from four points on the moving skeleton.
 
 During the transformation, the chassis heats and cracks. A wave of light sweeps out to the wingtips as 880 fragments connect samples on the moving chassis to vertices on the skinned dragon. The outer wing joints leave short condensation trails in humid air. Low passes disturb the surface of the river, push mist aside and sway nearby tree crowns. These are real-time visual effects with a guided flight model. The water, atmosphere and muscles use procedural approximations.
+
+## Rendering
+
+The river combines broad surface waves with finer moving ripples, reflected light and a pressure wake. Each waterfall accelerates over ledges, breaks into threads and fades into spray. The ground and cliffs use different color and normal maps.
+
+On hardware supporting renderable half floats, a quarter-resolution pass estimates sunset light through gaps in the terrain. A full-resolution pass applies contact shading, highlight compression and diffuse glow. The same passes apply to ride photos. Other devices use the direct WebGL renderer. The dragon viewer keeps its separate studio lights.
+
+Technical references include [GPU Gems on water](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) and [GPU Gems 3 on light scattering](https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process).
 
 ## Run locally
 
@@ -60,4 +70,4 @@ With the development server running, set CHROME_PATH to a local Chromium executa
 
 ## Art and attribution
 
-The menu uses generated illustrations. The interactive dragons and rider are separately modeled with procedural meshes. Dragonfall is an original fantasy game. The route and physics are stylized. The car and road textures come from the existing car showcase. See public/credits.txt for the car license and modifications. The build also includes license notices for third-party libraries and fonts.
+The menu uses generated illustrations. The interactive dragons and rider are separately modeled with procedural meshes. Dragonfall is an original fantasy game. The route and physics are stylized. The car and road textures come from the existing car showcase. Poly Haven provides the CC0 rock and moss textures. See public/credits.txt for texture authors, the car license and modifications. The build also includes license notices for third-party libraries and fonts.

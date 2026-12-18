@@ -27,10 +27,10 @@ try {
   await p.route("**/src/engine.js*", async (r) => {
     const response = await r.fetch();
     let body = await response.text();
-    const render = /renderer\.render\(scene,\s*camera\)/;
+    const render = /draw\(camera\)/;
     body = body.replace(
       render,
-      `window.step=(n)=>{for(let j=0;j<n;j++){t+=1/60;trip.frame(1/60,t)} window.distance=camera.position.toArray(); renderer.render(scene,camera)}; if(!studio){window.step(0);return} renderer.render(scene,camera)`,
+      `window.step=(n)=>{for(let j=0;j<n;j++){t+=1/60;trip.frame(1/60,t)} window.distance=camera.position.toArray(); draw(camera)}; if(!studio){window.step(0);return} draw(camera)`,
     );
     await r.fulfill({ response, body });
   });

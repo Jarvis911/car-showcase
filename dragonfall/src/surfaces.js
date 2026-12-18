@@ -243,11 +243,11 @@ export function materials(type, scale, armor, band, bone, web, glow) {
     });
   }
   const hide = organic(scale, skin, 0.242, 0.065, 0.55);
-  const metal = organic(armor, shell, 0.18, 0.106, 0.445);
+  const metal = organic(armor, shell, 0.134, 0.046, 0.515);
   const bronze = organic(band, shell, 0.142, 0.18, 0.443);
-  const horn = organic(bone, keratin, 0.135, 0.105, 0.39);
-  const ridge = organic(scale, shell, 0.179, 0.12, 0.421);
-  const ivory = organic(0xe1c396, keratin, 0.058, 0.14, 0.32);
+  const horn = organic(bone, keratin, 0.12, 0.071, 0.435);
+  const ridge = organic(scale, shell, 0.115, 0.046, 0.48);
+  const ivory = organic(0xe7cc9c, keratin, 0.058, 0.045, 0.34);
   // The keratin lightens toward the worn tips. The fleck pattern lives
   // in bind space, so it travels with the scales instead of swimming over them.
   const damp = { value: 0 };
@@ -281,7 +281,7 @@ export function materials(type, scale, armor, band, bone, web, glow) {
         // Project mottling across entire plates, including the seams of the UVs.
         vec3 weight=pow(abs(restN),vec3(4.));
         weight/=max(.0001,dot(weight,vec3(1.)));
-        vec3 p=restP*1.69;
+        vec3 p=restP*.93;
         float cell=dot(weight,vec3(texture2D(plates,p.zy).r,texture2D(plates,p.xz).r,texture2D(plates,p.xy).r));
         float fleck=texture2D(plates,p.zy*.145+p.xx*.103).r;
         float pore=texture2D(plates,p.zy*3.23+p.xx*3.77).r;
@@ -289,14 +289,19 @@ export function materials(type, scale, armor, band, bone, web, glow) {
         vec3 wear=mix(vec3(.41,.33,.34),vec3(1.43,1.31,1.11),smoothstep(.06,.91,relief));
         diffuseColor.rgb*=pigment*mix(vec3(1.),wear,${point ? "0.21" : "0.84"})*(.76+.39*fleck);
         diffuseColor.rgb+=vec3(.052,.036,.017)*smoothstep(.71,.92,pore)*smoothstep(.36,.82,cell);
-        diffuseColor.rgb*=1.-.25*damp;
+        // Thin, worn keratin along each scale and darker tissue at its root.
+        float keratin=smoothstep(.41,.97,vMapUv.x);
+        float crust=smoothstep(.36,.81,relief+.14*(fleck-.5));
+        vec3 mineral=vec3(.192,.102,.056)*(.36+.64*crust);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mineral,.14*keratin*crust);
+        diffuseColor.rgb*=(.79+.27*crust+.13*keratin)*(1.-.25*damp);
       `,
           )
           .replace(
             "#include <roughnessmap_fragment>",
             `
         #include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+.122-.22*texture2D(map,vMapUv).g+.21*(.58-relief)-damp*(.19+.11*pore),.18,.82);
+        roughnessFactor=clamp(roughnessFactor+.14-.16*texture2D(map,vMapUv).g+.21*(.58-relief)-damp*(.16+.10*pore),.245,.82);
       `,
           );
     };
@@ -318,11 +323,12 @@ export function materials(type, scale, armor, band, bone, web, glow) {
     shader.uniforms.wetness = sail.damp;
     shader.uniforms.unfold = sail.ignition;
     shader.vertexShader =
-      "uniform float airTime; uniform vec2 wingLoad; varying float thin;\n" +
+      "uniform float airTime; uniform vec2 wingLoad; varying float thin; varying vec3 rest;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
+      rest=position;
       float pressure=determinant(mat3(modelMatrix))<0.?wingLoad.x:wingLoad.y;
       float panel=sin(uv.y*3.14159265);
       float span=smoothstep(1.,4.,position.x+abs(position.z)*.37);
@@ -336,13 +342,13 @@ export function materials(type, scale, armor, band, bone, web, glow) {
     `,
       );
     shader.fragmentShader =
-      "uniform float wetness,unfold; varying float thin;\n" +
+      "uniform float wetness,unfold; varying float thin; varying vec3 rest;\n" +
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
       // Light passes through the thin part between fingers, leaving veins dark.
       vec3 tissue=texture2D(map,vMapUv).rgb;
-      float thickness=pow(max(.0,tissue.g),1.52)*thin;
+      float thickness=pow(max(.0,tissue.g),1.28)*thin;
       vec3 trans=vec3(.0);
       #if NUM_DIR_LIGHTS > 0
         for(int k=0;k<NUM_DIR_LIGHTS;k++){
@@ -354,20 +360,27 @@ export function materials(type, scale, armor, band, bone, web, glow) {
           trans+=directionalLights[k].color*backLight*.21;
         }
       #endif
-      vec3 dye=${["vec3(1.,.119,.021)", "vec3(.21,.72,1.)", "vec3(.75,.35,.075)"][type]};
+      vec3 dye=${["vec3(1.,.093,.022)", "vec3(.18,.53,.85)", "vec3(.75,.35,.075)"][type]};
       float marrow=texture2D(map,vec2(.21,.17)+vMapUv*vec2(.62,.67)).r;
       // Pigment follows the fan of the web. The veins retain their dark relief.
       vec2 q=vMapUv;
-      float ring=q.x+.066*sin(q.y*3.14159)+.023*sin(q.y*17.+q.x*4.)+.04*(marrow-.5);
-      float bands=abs(ring-.797);
-      float band=1.-smoothstep(.011,.035,bands);
-      band+=.63*(1.-smoothstep(.003,.012,abs(bands-.068)));
-      float freckles=smoothstep(.68,.91,sin(q.y*73.)*sin(q.x*104.+q.y*19.));
-      float tissueMask=(.71+.36*marrow)*(1.-.41*smoothstep(.88,.99,ring));
-      dye=mix(dye,vec3(1.,.72,.36),.26*band*thin);
-      thickness*=1.37+band*.67+.42*freckles*smoothstep(.51,.79,q.x);
-      outgoingLight*=.93+.19*band;
-      outgoingLight=(outgoingLight*mix(.4,1.,thin)+dye*thickness*(trans+.028))*tissueMask;
+      // Pigment follows the entire wing in bind space. Each panel also
+      // retains the local capillaries running out of its own finger bones.
+      vec2 pos=rest.xz*vec2(.148,.193)+rest.y*.071;
+      float mottle=texture2D(map,pos*.87+.13*marrow).r;
+      float vessels=texture2D(map,pos+q*.17).g;
+      float dyeDepth=mix(.68,1.15,smoothstep(.17,.74,mottle+.23*marrow));
+      float tension=sin(q.y*3.14159);
+      float distal=smoothstep(.73,.997,q.x+.038*(vessels-.5));
+      float shadow=1.-.72*distal-.16*(1.-tension);
+      float back=clamp(dot(trans,vec3(.38,.46,.16)),0.,1.);
+      vec3 transmitted=mix(dye,dye*vec3(1.,1.26,1.21),back*marrow);
+      vec3 dermis=outgoingLight*mix(.33,.81,thin);
+      float pore=texture2D(map,pos*4.7).r;
+      float capillary=smoothstep(.03,.52,vessels)*.38+.62;
+      vec3 scatter=transmitted*thickness*(.03+.85*trans)*capillary;
+      outgoingLight=(dermis+scatter)*dyeDepth*(.81+.24*pore)*shadow;
+      outgoingLight+=dye*distal*.085*(.23+marrow)*thin;
       // The ignition wave follows the membrane UV from knuckle to tip.
       if(unfold<1.){
         float front=unfold*1.89-.28;

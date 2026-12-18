@@ -1,3 +1,4 @@
+import { optics } from "./optics";
 import { valleyReflections } from "./weather";
 import { photoSession } from "./photo";
 import * as T from "three";
@@ -160,6 +161,11 @@ export async function engine(canvas, keys, update, ending) {
   }
   addEventListener("resize", resize);
   controls.addEventListener("start", () => (focus = false));
+  const landscape = optics(renderer, scene, sun);
+  function draw(view) {
+    if (studio) renderer.render(scene, view);
+    else landscape(view);
+  }
   function frame(now) {
     if (!running || paused) return;
     const wall = T.MathUtils.clamp((now - last) / 1000, 0, 0.08);
@@ -222,7 +228,7 @@ export async function engine(canvas, keys, update, ending) {
       d.fx(t, b, false);
       mix("viewer", 0, fire, 0, intensity * Math.max(0, -Math.cos(cycle)));
     } else trip.frame(dt, t);
-    renderer.render(scene, camera);
+    draw(camera);
     if (!paused && running) raf = requestAnimationFrame(frame);
   }
   function stop() {
@@ -333,7 +339,7 @@ export async function engine(canvas, keys, update, ending) {
     openPhoto() {
       this.pause(true);
       const target = studio ? controls.target.clone() : trip.subject();
-      photo = photoSession(renderer, scene, camera, target, studio);
+      photo = photoSession(renderer, camera, target, studio, draw);
     },
     savePhoto() {
       return photo.save();

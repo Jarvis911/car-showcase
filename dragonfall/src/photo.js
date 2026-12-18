@@ -3,7 +3,7 @@ import { Vector2 } from "three";
 
 // Render only on input while the simulation is paused. Never lend the
 // chase camera or the live viewer's orbit target to the still camera.
-export function photoSession(renderer, scene, source, focus, studio) {
+export function photoSession(renderer, source, focus, studio, render) {
   const camera = source.clone(),
     canvas = renderer.domElement;
   const orbit = new OrbitControls(camera, canvas);
@@ -16,7 +16,7 @@ export function photoSession(renderer, scene, source, focus, studio) {
   let portrait = false,
     animation = 0;
   function draw() {
-    renderer.render(scene, camera);
+    render(camera);
   }
   function refresh() {
     if (!animation)

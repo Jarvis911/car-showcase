@@ -23,10 +23,16 @@ export async function valley(parent, glow) {
     return seed / 2147483647;
   }
   const loader = new T.TextureLoader();
-  const [sky, stone, asphalt] = await Promise.all(
-    ["tianmen.webp", "grain.jpg", "asphalt.jpg"].map((n) =>
-      loader.loadAsync(asset(n)),
-    ),
+  const [sky, stone, asphalt, crag, rough, turf, soil] = await Promise.all(
+    [
+      "tianmen.webp",
+      "grain.jpg",
+      "asphalt.jpg",
+      "rock_face_04.jpg",
+      "rock_face_04_nor.jpg",
+      "mossy_rock.jpg",
+      "mossy_rock_nor.jpg",
+    ].map((n) => loader.loadAsync(asset(n))),
   );
   for (const t of [sky, asphalt]) {
     t.colorSpace = T.SRGBColorSpace;
@@ -34,19 +40,27 @@ export async function valley(parent, glow) {
   }
   for (const t of [stone, asphalt]) t.wrapS = t.wrapT = T.RepeatWrapping;
   stone.repeat.set(1, 23);
+  for (const t of [crag, rough, turf, soil]) {
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = 4;
+    if (t === crag || t === turf) t.colorSpace = T.SRGBColorSpace;
+    if (t === rough || t === crag) t.repeat.set(7, 11);
+  }
   asphalt.repeat.set(1, 23);
   const rock = new T.MeshLambertMaterial({
-    color: 0x969a9e,
+    color: 0xc1cad7,
     map: limestone(rand),
-    flatShading: true,
+    normalMap: rough,
+    normalScale: new T.Vector2(0.69, 0.69),
     side: T.DoubleSide,
   });
-  const woods = forestBuilder(rand, rock);
+  const woods = forestBuilder(rand, turf, soil);
   const shrub = new T.MeshLambertMaterial({
     color: 0x25413b,
     flatShading: true,
   });
   rock.onBeforeCompile = (shader) => {
+    shader.uniforms.fissure = { value: crag };
     shader.vertexShader =
       "varying float level;\n" +
       shader.vertexShader.replace(
@@ -54,11 +68,25 @@ export async function valley(parent, glow) {
         "#include <begin_vertex>\n level=position.y;",
       );
     shader.fragmentShader =
-      "varying float level;\n" +
-      shader.fragmentShader.replace(
-        "#include <fog_fragment>",
-        "#include <fog_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.35,.48,.59),.89*smoothstep(107.,181.,-level));",
-      );
+      "varying float level; uniform sampler2D fissure;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+       #include <map_fragment>
+       vec3 scan=texture2D(fissure,vNormalMapUv).rgb;
+       vec3 strata=texture2D(fissure,vMapUv*vec2(.82,3.1)).rgb;
+       float layer=smoothstep(.04,.21,scan.g+.44*strata.g);
+       float shade=.49+.66*smoothstep(-121.,-25.,level);
+       diffuseColor.rgb*=mix(vec3(.34,.37,.45),vec3(1.65,1.46,1.22),layer)*shade;
+       float lichen=smoothstep(.55,.88,dot(normalize(vNormal),viewMatrix[1].xyz)+.39*layer);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.043,.092,.057)*(.42+.78*layer),lichen*.62);
+      `,
+        )
+        .replace(
+          "#include <fog_fragment>",
+          "#include <fog_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(.07,.13,.18,1.)).rgb,.72*smoothstep(123.,189.,-level));",
+        );
   };
   const moss = new T.MeshLambertMaterial({
     color: 0x30473d,
@@ -103,7 +131,10 @@ export async function valley(parent, glow) {
         R =
           r *
           corr[i] *
-          (1.38 - v * 0.49 + Math.sin(v * 47 + i) * 0.054 + rand() * 0.061) *
+          (1.38 -
+            v * 0.49 +
+            Math.sin(v * 47 + (i % 28)) * 0.054 +
+            rand() * 0.061) *
           (j === 25 ? 0.76 : 1);
       return [
         Math.cos(a) * R + Math.sin(5 * v + x) * r * 0.061,
@@ -111,6 +142,10 @@ export async function valley(parent, glow) {
         Math.sin(a) * R + Math.sin(8 * v + z) * r * 0.046,
       ];
     });
+    // Weld the discontinuity in radius across the UV seam.
+    const pos = geo.attributes.position;
+    for (let j = 0; j <= 25; j++) pos.copyAt(28 * 26 + j, pos, j);
+    geo.computeVertexNormals();
     mesh(g, geo, rock, [x, y - 160, z], [Math.PI, 0, 0]);
     mesh(g, new T.DodecahedronGeometry(1, 1), rock, [
       x,
@@ -385,7 +420,6 @@ export async function valley(parent, glow) {
     gold,
     warm,
     halo,
-    mist,
     aura,
     house,
     peak,
@@ -398,6 +432,7 @@ export async function valley(parent, glow) {
     sky,
     reset: air.reset,
     charge: air.charge,
+    reaction: air.reaction,
     frame(d, t, camera, scene, lights, x, y, dragon) {
       updateSites(d, t);
       road.visible = d < 264;

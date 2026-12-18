@@ -1,3 +1,5 @@
+import { riverbanks } from "./understory";
+import { smoke } from "./breath";
 import * as T from "three";
 import { mesh, surface } from "./forge";
 import { east, height, forest } from "./route";
@@ -58,7 +60,7 @@ function needles(rand) {
     forceSinglePass: true,
   });
 }
-export function forestBuilder(rand, rock) {
+export function forestBuilder(rand, turf, soil) {
   const fir = needles(rand);
   let positions = [],
     uv = [],
@@ -123,14 +125,44 @@ export function forestBuilder(rand, rock) {
       Math.min(1, ridge / 46) * Math.max(0, height(d) + 68) * 0.76
     );
   }
-  const moss = rock.clone();
-  moss.color.set(0x648064);
-  moss.side = T.DoubleSide;
+  const moss = new T.MeshLambertMaterial({
+    map: turf,
+    normalMap: soil,
+    normalScale: new T.Vector2(0.84, 0.84),
+    color: 0x809678,
+    side: T.DoubleSide,
+  });
+  moss.onBeforeCompile = (shader) => {
+    shader.uniforms.grain = { value: smoke() };
+    shader.fragmentShader =
+      "uniform sampler2D grain;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+      #include <map_fragment>
+      vec2 p=vMapUv;
+      float n=texture2D(grain,p*.089).r;
+      vec3 detail=texture2D(map,p*3.17+n*.28).rgb;
+      vec3 earth=mix(vec3(.062,.053,.045),vec3(.017,.072,.032),smoothstep(.35,.57,n));
+      diffuseColor.rgb=mix(diffuseColor.rgb,earth,.36)*(.43+2.4*detail.g)*(.67+.78*n);
+    `,
+      );
+  };
   // Low, irregular gravel bars conceal the junction between water and land.
-  const cobble = new T.DodecahedronGeometry(1);
+  const cobble = new T.DodecahedronGeometry(1, 1);
+  const pos = cobble.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const weight = 1 + 0.16 * Math.sin(5 * x + 3 * y) * Math.cos(6 * z - 4 * y);
+    pos.setXYZ(i, x * weight, Math.tanh(y * 2.3) * weight, z * weight);
+  }
+  cobble.computeVertexNormals();
   const shale = new T.MeshLambertMaterial({
-    map: rock.map,
-    color: 0x7e7969,
+    map: turf,
+    normalMap: soil,
+    color: 0x95897c,
     flatShading: true,
   });
   const river = new T.MeshBasicMaterial({ side: T.DoubleSide });
@@ -177,6 +209,7 @@ export function forestBuilder(rand, rock) {
   };
   river.onBeforeCompile = (shader) => {
     shader.uniforms.tide = streamTime;
+    shader.uniforms.chop = { value: smoke() };
     shader.uniforms.joints = { value: joints };
     shader.uniforms.rider = rider;
     shader.vertexShader =
@@ -189,7 +222,7 @@ export function forestBuilder(rand, rock) {
    `,
       );
     shader.fragmentShader =
-      `uniform float tide,discharge; uniform vec3 rider,joints[4],forks[2]; varying vec3 flow;
+      `uniform sampler2D chop; uniform float tide,discharge; uniform vec3 rider,joints[4],forks[2]; varying vec3 flow;
       float stroke(vec2 p,vec2 a,vec2 b,float w,float tip){
         vec2 d=b-a;
         float s=clamp(dot(p-a,d)/max(.001,dot(d,d)),0.,1.);
@@ -207,12 +240,17 @@ export function forestBuilder(rand, rock) {
         `
     #include <color_fragment>
     float x=flow.x,z=flow.y+tide*1.8;
+    vec2 stream=vec2(flow.z*.104,flow.y*.116+tide*.135);
+    float curl=texture2D(chop,stream*.39).r;
+    float crest=texture2D(chop,stream*vec2(.73,1.8)+curl*.36).r;
+    float wave=texture2D(chop,stream*vec2(2.13,3.15)-vec2(.11*tide,.21*tide)+crest*.47).r;
+    z+=curl*2.1+.44*crest;
     vec2 flowUV=vec2(flow.z*.54,flow.y*.69);
     vec2 cell=floor(flowUV);
     float eddy=fract(sin(dot(cell,vec2(73.51,12.47)))*2456.32);
     float swirl=sin(2.7*x+z*.98+sin(.7*z-3.*x)*1.6)+.51*cos(9.*x+z*3.7);
-    float a=sin(.8*x+sin(z*.97)+sin(2.8*z));
-    float b=sin(.63*x+z*8.7+a*3.1)+sin(x*1.6+z*17.7+sin(z*2.6)*4.6);
+    float a=sin(.8*x+sin(z*.97)+sin(2.8*z))+2.*(crest-.5);
+    float b=sin(.63*x+z*4.7+a*3.1)+(wave-.5)*4.1;
     float g=sin(x*.9+z*.16+a*.68);
     float edge=smoothstep(2.3,10.,abs(x)+.9*a+.38*b+1.4*g);
     float scatter=smoothstep(.2,2.,b)*(.25+.75*g*g);
@@ -229,7 +267,17 @@ export function forestBuilder(rand, rock) {
     float foam=exp(-.65*bow*bow)*push*smoothstep(-1.08,1.67,.5*b+.7*a+.79*swirl)*(.43+.45*eddy);
     float reflectivity=1.-smoothstep(0.,12.,abs(x)+b+.87*sin(x*4.+a));
     vec3 reflection=mix(vec3(.021,.056,.048),mix(vec3(.32,.51,.64),vec3(.109,.19,.32),cloud),reflectivity);
-    water=mix(water,reflection,.44+.15*g);
+    float fresnel=pow(1.-clamp(abs(normalize(sight).y),0.,1.),3.);
+    water=mix(water,reflection,.14+.41*fresnel+.11*g+.2*(wave-.5));
+    float bank=abs(x)+.89*swirl+2.*(crest-.51);
+    water*=1.-.58*smoothstep(4.7,10.2,bank);
+    float shingle=texture2D(chop,stream*4.9+vec2(0.,-.6615*tide)).r;
+    water+=vec3(.038,.043,.024)*smoothstep(.4,.68,shingle)*smoothstep(5.,8.4,bank);
+    float foamEdge=smoothstep(6.3,9.6,abs(x)+swirl+.86*g);
+    float whitecap=smoothstep(.59,.79,wave+.21*crest);
+    float torrent=max(exp(-.012*pow(abs(flow.y+723.),2.))*step(x,0.),
+      max(exp(-.012*pow(abs(flow.y+792.),2.)),exp(-.012*pow(abs(flow.y+1459.),2.)))*step(0.,x));
+    water=mix(water,vec3(.59,.79,.84),clamp((.24+torrent)*foamEdge*(.16+.77*whitecap+.18*swirl),0.,.92));
     water+=vec3(.92,.81,.61)*pow(max(0.,.5*b),12.)*(.18+.72*eddy)*reflectivity;
     water*=1.-.51*push*exp(-.035*lateral*lateral);
     if(altitude<31.&&trail>-9.&&trail<26.){
@@ -275,10 +323,19 @@ export function forestBuilder(rand, rock) {
    `,
       );
   };
+  const undergrowth = riverbanks(
+    ground,
+    bed,
+    center,
+    shale,
+    cobble,
+    streamTime,
+  );
   function gorge(g, z) {
     if (z < 0) return;
     const length = 85;
     if (forest(z + 42) > 0.32) {
+      undergrowth(g, z);
       for (let i = 0; i < 143; i++) {
         const d = z + ((i + 0.45 * Math.sin(i * 13)) * length) / 143;
         const sign = i % 2 ? 1 : -1;
@@ -294,7 +351,7 @@ export function forestBuilder(rand, rock) {
           [x, Math.max(bed(d) - 0.36, y - 0.32), -d],
           [0.18 * Math.cos(i), i, 0.28 * Math.sin(d)],
         );
-        b.scale.set(r * 0.91, r * 0.52, r * 1.3);
+        b.scale.set(r * 0.77, r * 0.37, r * 1.21);
       }
     }
     const terrain = surface(54, 48, (u, v) => {
@@ -306,7 +363,11 @@ export function forestBuilder(rand, rock) {
     });
     const tex = terrain.attributes.uv;
     for (let i = 0; i < tex.count; i++)
-      tex.setXY(i, tex.getX(i) * 3, tex.getY(i) * 2);
+      tex.setXY(
+        i,
+        terrain.attributes.position.getX(i) * 0.123,
+        terrain.attributes.position.getZ(i) * 0.123,
+      );
     mesh(g, terrain, moss);
     mesh(
       g,
@@ -335,6 +396,12 @@ export function forestBuilder(rand, rock) {
       const ceiling = height(d) - ground(x, d) - 8;
       const crown =
         room < 23 && timber > 0.72 ? Math.max(1.2, Math.min(h, ceiling)) : h;
+      if (crown < 3.1) {
+        // Keep scrub below the dive envelope. Consume the same tree seed
+        // sequence so changing undergrowth never moves the next cliff.
+        for (let j = 0; j < 5; j++) rand();
+        continue;
+      }
       tree(x, ground(x, d) - 0.98, -d, crown);
     }
   }

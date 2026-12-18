@@ -225,5 +225,5 @@ export function nearStrike(parent, map, at, side, reduced) {
     }
     return gain * (0.58 * pulse + 0.28 * current);
   }
-  return { frame, reset, forks, source: forks[side < 0 ? 0 : 1], at };
+  return { frame, reset, forks, source: forks[side < 0 ? 0 : 1], side, at };
 }

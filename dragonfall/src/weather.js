@@ -373,7 +373,7 @@ export function weather(parent, sky, map, rand) {
       o.position.x =
         base + Math.sin(0.32 * t + offset) * 7 + Math.sign(dx) * wake * 12;
       o.material.opacity =
-        (0.49 + wet * 0.09) *
+        (0.412 + wet * 0.044) *
         (1 - clearing * 0.57) *
         (1 - 0.64 * wake) *
         ease(2, 27, ahead) *
@@ -389,7 +389,7 @@ export function weather(parent, sky, map, rand) {
       .lerp(stormFog, squall)
       .lerp(white, wet * 0.47 + flash * 0.34);
     scene.fog.density =
-      0.00395 + 0.00153 * squall + 0.0093 * wet * (1 - 0.52 * clearing);
+      0.00395 + 0.00153 * squall + 0.0081 * wet * (1 - 0.62 * clearing);
     if (lights) {
       const dusk = ease(1510, 1720, d);
       // A warm, low source at the visible sun and skylight scattered by
@@ -451,6 +451,19 @@ export function weather(parent, sky, map, rand) {
   }
   return {
     charge,
+    // Lead the sound by a fraction of a second. The nearer wrist recoils
+    // first, followed by a much smaller rebound as the wing takes load.
+    reaction(d) {
+      if (reduced) return 0;
+      for (const crossing of crossings) {
+        const dx = d - crossing.at;
+        if (dx < -4 || dx >= 38) continue;
+        const flinch = ease(-4, 5, dx) * (1 - ease(5, 23, dx));
+        const recover = ease(13, 22, dx) * (1 - ease(22, 38, dx));
+        return crossing.side * (flinch - 0.32 * recover);
+      }
+      return 0;
+    },
     frame,
     reset() {
       for (const s of strikes) s.heard = false;

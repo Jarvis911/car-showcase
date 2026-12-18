@@ -8,3 +8,9 @@ Source GLB retrieved from the public mirror
 https://github.com/CodingSelim/porsche-911-gt3-rs-3d/blob/HEAD/porsche_gt3_rs.glb
 Its embedded license and artist credits are preserved in rs.glb.
 Changes include adjusted proportions, vertex shading, mesh compression, materials, decals, additional mechanisms, rigging, animation and rendering.
+
+Rock Face 04 by Dimitrios Savva, Poly Haven
+https://polyhaven.com/a/rock_face_04
+Mossy Rock by Rob Tuytel, Poly Haven
+https://polyhaven.com/a/mossy_rock
+Diffuse and OpenGL normal maps, 1k. CC0 https://polyhaven.com/license

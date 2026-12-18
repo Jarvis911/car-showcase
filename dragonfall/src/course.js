@@ -91,7 +91,8 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   const wake = downwash(world, map, land.charge);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const transform = ignitionFX(world, vehicle, reduced);
-  let rollRate = 0,
+  let anticipation = 0,
+    rollRate = 0,
     pressure = 0,
     pursuit = 0,
     wet = 0;
@@ -149,7 +150,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     transform.reset(drake);
     wake.reset();
     trick.reset();
-    rollRate = pressure = pursuit = wet = 0;
+    anticipation = rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
     mode = view === "fly" || view === "storm" ? "fly" : "drive";
@@ -303,6 +304,18 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         (east(d + 30) - 2 * east(d) + east(d - 30)) * (speed / 30) ** 2;
       // Integrate angular velocity in bounded steps so the outside wing
       // keeps its momentum on a reversal, even on a slow display.
+      // The neck follows the next bend before the delayed bank reaches it.
+      const ahead = speed * 0.86;
+      const future = (east(d + ahead + 10) - east(d + ahead - 10)) / 20;
+      anticipation = smooth(
+        anticipation,
+        clamp(
+          Math.atan(future) - Math.atan(vx / speed) + 0.22 * steering,
+          -0.52,
+          0.52,
+        ),
+        6,
+      );
       const targetBank = clamp(
         Math.atan2(turn, 14.2) + steering * 0.56 + vx * 0.007,
         -1,
@@ -394,6 +407,8 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         wet,
         0,
         storm(d),
+        anticipation,
+        land.reaction(d),
       );
       drake.fx(t, fire, true);
     }

@@ -9,7 +9,7 @@ import { materials } from "./surfaces";
 import { face, plate, mantle, talons, fingers, sheathe } from "./anatomy";
 export function dragon(type) {
   const [scale, armor, band, bone, web, glow] = [
-    [0x8e2130, 0x521321, 0x8c372b, 0xb58e75, 0x9a0a1d, 0xff5711],
+    [0x882a24, 0x491c1b, 0x995239, 0xb59777, 0x821928, 0xff5711],
     [0x81b2d4, 0x3e617d, 0xe0ecfa, 0x98eeff, 0x77cbf4, 0x44e7ff],
     [0x303342, 0x191827, 0x986432, 0xf9b953, 0x8c644a, 0xffba21],
   ][type];
@@ -485,7 +485,7 @@ export function dragon(type) {
       );
       panel(
         i,
-        surface(49, 27, (a, b) => {
+        surface(49, 40, (a, b) => {
           const p = curves[i].getPoint(a).lerp(curves[i + 1].getPoint(a), b);
           const billow = Math.sin(Math.PI * b) * a;
           p.y +=
@@ -500,7 +500,21 @@ export function dragon(type) {
             billow * a * a * (i === 4 ? 0.35 : [1.38, 0.88, 1.01][type]) +
               billow *
                 Math.pow(a, 12) *
-                (0.114 * Math.sin(b * 17) +
+                (0.098 * Math.sin(b * 17 + i) +
+                  0.25 *
+                    Math.exp(
+                      -(
+                        ((b - 0.29 - 0.12 * Math.sin(17 * i + s)) / 0.036) **
+                        2
+                      ),
+                    ) +
+                  0.14 *
+                    Math.exp(
+                      -(
+                        ((b - 0.71 - 0.083 * Math.cos(6 * i + s)) / 0.026) **
+                        2
+                      ),
+                    ) +
                   0.058 * Math.cos(b * 42 + i) +
                   0.047 * Math.cos(b * 69)),
           );

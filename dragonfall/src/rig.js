@@ -232,14 +232,22 @@ function stroke(w, t, p, power, bank, fold, flight, ventilation, flex) {
   const side = w.side;
   const tucked = fold,
     open = 1 - fold;
-  const a = p - 0.245 * sin(p);
+  // Load the leading edge first. Flex the elbow and sweep the distal
+  // fingers together on the recovery stroke to reduce their frontal area.
+  const a = p - 0.34 * sin(p) + 0.043 * side * bank;
   const drive = sin(a),
     recovery = ease(-0.45, 0.93, cos(a - 0.36)) * power;
   const inside = side * bank,
     trim = 0.046 * sin(2.67 * t + side) * open;
   const wave = flight ? power : 0;
   const rest = lerp(0.19 + 0.059 * ventilation, 0.082, flight);
-  const stroke = rest + drive * 0.55 * wave + 0.068 * inside + trim;
+  const settle = (1 - wave) * flight * open;
+  const stroke =
+    rest +
+    drive * 0.56 * wave +
+    0.068 * inside +
+    trim +
+    settle * (0.041 + 0.023 * sin(t * 1.84 + side * 0.3));
   const humerus = lerp(stroke, 0.165, tucked);
   w.arm.rotation.set(
     0.065 * wave * cos(a) - 0.092 * inside,
@@ -249,16 +257,17 @@ function stroke(w, t, p, power, bank, fold, flight, ventilation, flex) {
   );
   w.elbow.rotation.set(
     0.06 * tucked + 0.08 * recovery,
-    -0.22 * recovery + 1.18 * tucked,
-    -0.115 * recovery - 0.048 * tucked,
+    -0.33 * recovery + 1.18 * tucked,
+    -0.172 * recovery - 0.048 * tucked,
     "YXZ",
   );
   w.wrist.rotation.set(
     (-0.135 * cos(a - 0.41) * wave + 0.09 * inside) * open - 0.065 * tucked,
-    -0.195 * recovery * open - 0.34 * tucked - 0.035 * inside,
+    -0.258 * recovery * open - 0.34 * tucked - 0.035 * inside,
     open * (-0.201 * cos(a - 0.15) * wave - 0.046 * inside) +
       0.037 * tucked +
-      flex * 0.074 * open,
+      flex * 0.094 * open -
+      settle * 0.056,
     "YXZ",
   );
   const fan = [-1.01, -0.644, -0.277, 0.047, 0.386];
@@ -267,7 +276,9 @@ function stroke(w, t, p, power, bank, fold, flight, ventilation, flex) {
     const lag = a - 0.35 - 0.09 * i;
     const sweep = (0.24 + 0.093 * inside) * recovery * open;
     base.rotation.y =
-      fan[i] * tucked - sweep * span + 0.065 * open * inside * (i - 2);
+      fan[i] * (tucked + 0.085 * recovery * open) -
+      sweep * span +
+      0.065 * open * inside * (i - 2);
     base.rotation.z = span * (-0.12 * wave * cos(lag) - 0.1 * recovery) * open;
     base.rotation.x = -(1 - span) * 0.166 * cos(lag) * wave * open;
     mid.rotation.z =
@@ -333,12 +344,16 @@ export function animateRig({
     damp = 0,
     gaze = 0,
     gust = 0,
+    heading = 0,
+    jolt = 0,
   ) => {
     const reset = previous < 0 || t < previous || flight !== priorFlight;
     const dt = clamp(t - previous, 0, 0.1);
     previous = t;
     priorFlight = flight;
     const air = flight ? power : 0;
+    const lead = heading * (1 - 0.85 * breath);
+    const glide = blend * (1 - air);
     const beat = sin(phase) * air;
     const inhale = sin(t * 1.51 + 0.19 * sin(t * 0.74)) + 0.13 * sin(t * 2.94);
     const fixate = Math.tanh(
@@ -347,9 +362,10 @@ export function animateRig({
     const glance =
       (0.073 * fixate + 0.029 * sin(t * 1.99)) * (1 - 0.74 * blend) +
       gaze * 0.073;
-    const brace = breath * 0.82;
+    const flinch = Math.abs(jolt);
+    const brace = breath * 0.82 + 0.39 * flinch;
     const steer = bank * (1 - 0.72 * breath);
-    ride(t, bank, flight && !preview, phase, air, pitch);
+    ride(t, bank, flight && !preview, phase, air, pitch, flinch);
 
     sail.damp.value = damp;
     const tension = air * ease(-0.33, 0.88, -cos(phase + 0.37));
@@ -360,9 +376,11 @@ export function animateRig({
     for (let j = 0; j < wings.length; j++) {
       const w = wings[j];
       const shear =
+        0.53 * flinch +
+        0.31 * w.side * jolt +
         gust *
-        (0.067 * sin(t * 6.5 + w.side * 0.93) +
-          0.045 * sin(t * 10.1 + w.side * 2.01));
+          (0.067 * sin(t * 6.5 + w.side * 0.93) +
+            0.045 * sin(t * 10.1 + w.side * 2.01));
       const load = loadSpring(
         pressures[j],
         lift * loadScale * (1 - 0.27 * w.side * bank) + shear,
@@ -370,7 +388,8 @@ export function animateRig({
         reset,
       );
       sail.load.value.setComponent(j, load + 0.41 * f);
-      stroke(w, t, phase, air, bank, f, blend, inhale, load);
+      const recoil = (0.086 * flinch + 0.052 * w.side * jolt) * (1 - f);
+      stroke(w, t, phase, air, bank, f + recoil, blend, inhale, load);
     }
     for (const mesh of neck.pecs) {
       const m = mesh.morphTargetInfluences;
@@ -391,7 +410,10 @@ export function animateRig({
         1,
       );
     }
-    body.position.y = -0.219 * beat + 0.064 * inhale + 0.082 * tension;
+    body.position.y =
+      -0.246 * beat + 0.064 * inhale + 0.115 * tension - 0.145 * flinch;
+    body.rotation.y =
+      0.046 * jolt - 0.062 * lead + 0.014 * air * sin(phase - 0.9);
     body.rotation.x =
       -0.037 * air * cos(phase) + 0.024 * inhale - 0.041 * brace;
     body.rotation.z =
@@ -405,12 +427,12 @@ export function animateRig({
     neck.chest.scale.set(1 + breathScale, 1 + breathScale * 0.87, 1);
     neck.base.rotation.set(
       0.037 * inhale - 0.067 * brace + 0.038 * beat - 0.017 * tension,
-      -steer * 0.121 + glance * 0.48,
+      -steer * 0.098 + glance * 0.48 - 0.28 * lead,
       bank * 0.059,
     );
     neck.atlas.rotation.set(
       lerp(0.012, -0.145, blend) - pitch * 0.14 + 0.027 * sin(1.81 * t - 0.58),
-      -0.084 * steer + glance * 0.47,
+      -0.071 * steer + glance * 0.47 - 0.23 * lead,
       0.07 * bank,
     );
     head.rotation.set(
@@ -419,8 +441,8 @@ export function animateRig({
         0.045 * inhale +
         0.018 * beat +
         0.08 * brace,
-      -0.066 * steer + glance * (1 - breath),
-      0.283 * bank + 0.045 * sin(1.62 * t) * (1 - breath),
+      -0.055 * steer + glance * (1 - breath) - 0.19 * lead,
+      0.34 * bank + 0.045 * sin(1.62 * t) * (1 - breath),
       "YXZ",
     );
     jaw.rotation.x =
@@ -430,7 +452,7 @@ export function animateRig({
       0.012 * (1 + sin(t * 2.281)) -
       0.032 * tension -
       0.059 * Math.exp(-(((t % 8.32) - 5.83) ** 2) / 0.26);
-    expression(t, breath, steer, inhale, gaze);
+    expression(t, breath, steer, inhale, gaze, flinch);
     for (const { shoulder, knee, ankle, toes, back, side } of legs) {
       const swing =
         0.037 * sin(phase - 0.42 + side * 0.18) * air + 0.018 * inhale;
@@ -456,7 +478,7 @@ export function animateRig({
       toes.rotation.x = lerp(0.06, 0.43, blend) + 0.052 * sin(t * 2.23 + side);
     }
     // A damped travelling wave through the tail, strongest near the fin.
-    let yaw = bank,
+    let yaw = bank - 0.71 * lead,
       angle = pitch;
     for (let i = 0; i < tail.length; i++) {
       const h = history[i],
@@ -469,11 +491,11 @@ export function animateRig({
       tail[i].rotation.set(
         (i === 0 ? 0.188 : -0.031) +
           (0.035 + 0.034 * u) * cos(t * 1.74 - 0.48 * i) +
-          0.05 * air * sin(phase - 0.63 * i) -
+          0.055 * air * sin(phase - 0.63 * i) -
           0.092 * angle,
-        (0.047 + 0.071 * u) * sin(1.67 * t - 0.52 * i) -
+        (0.047 + 0.071 * u) * (1 - 0.43 * glide) * sin(1.67 * t - 0.52 * i) -
           yaw * 0.088 +
-          0.086 * (bank - yaw),
+          0.098 * (bank - yaw),
         -0.052 * yaw - 0.026 * sin(t * 2.42 - i * 0.64),
         "YXZ",
       );

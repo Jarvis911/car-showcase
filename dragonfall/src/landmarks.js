@@ -1,3 +1,4 @@
+import { waterfalls } from "./cascade";
 import * as T from "three";
 import { group, box, mesh, batch, surface, sweep, tau } from "./forge";
 import { east, height } from "./route";
@@ -14,7 +15,6 @@ export function landmarks(
     gold,
     warm,
     halo,
-    mist,
     aura,
     house,
     peak,
@@ -119,27 +119,7 @@ export function landmarks(
   }
   batch(arch);
   flush(arch);
-  // Individual sheets accelerate over the rock lip into a shared pool of spray.
-  const spray = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: T.DoubleSide,
-    uniforms: { clock: streamTime },
-    vertexShader: `varying vec2 st;
-     void main(){ st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 st; uniform float clock;
-    void main(){
-      float y=sqrt(max(st.y,.00001))-.39*clock;
-      float x=st.x+.029*sin(12.*y+st.x*5.)+.014*cos(53.*y+st.x*13.);
-      float spray=.72+.24*cos(27.*y+sin(21.*x))+ .09*sin(174.*y+7.*x);
-      float broken=.5+.5*sin(47.*x+3.*sin(15.*x+4.*y)+sin(14.*y));
-      float streak=.5+.5*sin(122.*x+sin(19.*y)+cos(32.*x));
-      float froth=.5+.5*sin(279.*x+sin(35.*y)*2.+sin(11.*x));
-      float a=spray*smoothstep(.0,.25,min(x,1.-x))*(.29+.31*broken+.23*streak+.17*froth);
-      gl_FragColor=vec4(mix(vec3(.18,.34,.47),vec3(.73,.88,.94),a),a);
-      #include <colorspace_fragment>
-    }`,
-  });
+  const cascade = waterfalls(streamTime, glow);
   for (const [d, s, h] of [
     [723, -1, 64],
     [792, 1, 81],
@@ -150,27 +130,29 @@ export function landmarks(
       x = c + s * 41,
       y = -132 + h;
     peak(falls, x, y, -d, 13, false);
-    for (let i = 0; i < 5; i++) {
-      const gap = (i - 2) * 3.25,
-        width = 3 + rand() * 4;
-      mesh(
+    // A buttress beneath the lip and smaller ledges break the free fall.
+    const ledge = new T.DodecahedronGeometry(1, 1);
+    for (let k = 0; k < 17; k++) {
+      const u = k / 16;
+      const edge = 32 - 15 * Math.sqrt(u);
+      const b = mesh(
         falls,
-        surface(13, 36, (u, v) => {
-          const flow = Math.sqrt(v);
-          const r = 32 - 15 * flow + gap * gap * 0.072;
-          return [
-            c + s * r,
-            y + 0.7 - (h + 1) * v,
-            -d +
-              gap +
-              (u - 0.5) * width * (1 + 0.31 * v) +
-              0.46 * Math.sin(7 * v + i),
-          ];
-        }),
-        spray,
+        ledge,
+        rock,
+        [
+          c + s * (edge + 6.4 + Math.sin(6.7 * k)),
+          y - 4 - h * u,
+          -d + Math.cos(k * 5.32) * 6.2,
+        ],
+        [0.04 * k, 0.18 * k, 0.09 * k],
       );
-      halo(falls, [c + s * 18, -126 + rand() * 5, -d + gap], mist, 22, 14);
+      b.scale.set(
+        6.9 + Math.sin(k * 8),
+        4.9 + Math.cos(k * 4.73),
+        7.3 + Math.cos(3.4 * k),
+      );
     }
+    cascade(falls, d, s, h);
     batch(falls);
   }
   const rise = paperLights(site(1790), glow, rand);

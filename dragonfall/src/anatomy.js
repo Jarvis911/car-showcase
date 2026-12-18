@@ -27,11 +27,11 @@ export function plate(g, m, x, y, z, w, l, roll = 0, yaw = 0, pitch = 0) {
         (1 - a) ** 0.67 *
         Math.min(1, Math.sqrt(6 * a)) *
         (1.31 + 0.071 * Math.sin(a * 18 + id));
-      const keel = 0.135 * Math.exp(-across * across * 26);
+      const keel = 0.198 * Math.exp(-across * across * 16);
       return [
         span * across,
         (0.225 + keel + 0.047 * Math.cos(15 * across + id * 0.5)) * span * out +
-          (0.48 + id * 0.045) * a * a -
+          (0.36 + id * 0.046) * a * a -
           0.18 +
           0.05 * Math.sin(5 * a),
         a - 0.415 - 0.24 * Math.abs(across) * span * a,
@@ -180,28 +180,57 @@ export function face(head, jaw, type, M, spike) {
     const nostril = group(side, 0.222, 0.158, -1.555);
     nares.push(nostril);
     nostril.rotation.set(0.23, 0.55, 0.73, "YXZ");
-    oval(nostril, ridge, [0, 0, 0.014], [0.103, 0.117, 0.188], undefined, 22);
-    oval(nostril, black, [0.086, 0, 0], [0.033, 0.061, 0.104], undefined, 22);
-    const curl = Array.from({ length: 14 }, (_, i) => {
-      const a = (i * tau) / 13;
-      return [
-        0.085 + 0.019 * Math.sin(a),
-        0.058 * Math.cos(a),
-        0.109 * Math.sin(a),
-        0.012 + 0.016 * (0.5 + 0.5 * Math.cos(a)),
-      ];
-    });
-    sweep(nostril, metal, curl, 9, 31);
+    // Pinch one end of the opening and roll the alar fold back into
+    // the muzzle. The dark funnel is recessed behind the breathing lip.
+    function aperture(u, radius, depth) {
+      const angle = u * tau,
+        c = Math.cos(angle),
+        sn = Math.sin(angle);
+      const y = 0.054 * c * (1 - 0.42 * sn) * radius + 0.023 * sn;
+      return [depth + 0.012 * sn, y, 0.116 * sn * radius];
+    }
+    mesh(
+      nostril,
+      surface(44, 16, (u, v) => {
+        const h = Math.sin(v * Math.PI);
+        return aperture(
+          1 - u,
+          0.84 + v * 1.27,
+          0.09 + 0.038 * h - 0.112 * v * v,
+        );
+      }),
+      ridge,
+    );
+    const inlet = black.clone();
+    inlet.side = T.DoubleSide;
+    mesh(
+      nostril,
+      surface(44, 12, (u, v) => aperture(u, 0.88 * (1 - v), 0.092 - 0.065 * v)),
+      inlet,
+    );
     sweep(
       nostril,
       wet,
-      [
-        [0.097, -0.025, -0.075, 0.004],
-        [0.121, 0.01, 0, 0.009],
-        [0.093, 0.046, 0.112, 0.004],
-      ],
-      8,
+      Array.from({ length: 20 }, (_, i) => [
+        ...aperture(i / 36, 0.89, 0.095),
+        0.004 + 0.003 * Math.sin((Math.PI * i) / 19),
+      ]),
+      7,
+      25,
     );
+    for (let j = 0; j < 8; j++) {
+      const p = aperture(0.44 + 0.076 * j, 1.78, 0.057);
+      plate(
+        nostril,
+        j % 3 ? ridge : metal,
+        ...p,
+        0.024 + 0.009 * Math.cos(3 * j),
+        0.083,
+        -1.44,
+        0.09,
+        -0.21,
+      );
+    }
     // Tapered lateral lip flanges and a secondary line of labial scales.
     const lip = [],
       mandible = [];
@@ -217,10 +246,10 @@ export function face(head, jaw, type, M, spike) {
         const length =
           (0.89 + 0.145 * Math.sin(i * 5.73 + s * 0.19)) *
           (big
-            ? 0.243
+            ? 0.304
             : i % 3 === 0
               ? 0.176
-              : 0.113 + 0.028 * (1 + Math.sin(i * 4.2)));
+              : 0.122 + 0.029 * (1 + Math.sin(i * 4.2)));
         const w = big ? 0.055 : 0.038 + 0.005 * Math.sin(i);
         const root = x - 0.009;
         spike(
@@ -267,8 +296,8 @@ export function face(head, jaw, type, M, spike) {
           x + 0.022,
           top + 0.028,
           z,
-          0.051,
-          0.175,
+          0.061 + 0.01 * Math.sin(4 * i),
+          0.16 + 0.046 * Math.sin(i * 1.23),
           -1.4,
           0.087,
           -0.05,
@@ -437,7 +466,7 @@ export function face(head, jaw, type, M, spike) {
       9,
     );
   }
-  return (t, breath, bank = 0, inhale = 0, gaze = 0) => {
+  return (t, breath, bank = 0, inhale = 0, gaze = 0, flinch = 0) => {
     for (const lining of folds) {
       const { position, uv } = lining.attributes;
       const a = jaw.rotation.x;
@@ -466,7 +495,8 @@ export function face(head, jaw, type, M, spike) {
       Math.exp(-(((phase - 3.75) / 0.077) ** 2)) +
       (0.39 + 0.37 * Math.sin(t * 0.48)) *
         Math.exp(-(((phase - 4.06) / 0.059) ** 2));
-    for (const eye of eyes) eye(t, lid, breath, bank, inhale, gaze);
+    for (const eye of eyes)
+      eye(t, Math.max(lid, 0.89 * flinch ** 3), breath, bank, inhale, gaze);
     for (const nose of nares)
       nose.scale.set(
         1,

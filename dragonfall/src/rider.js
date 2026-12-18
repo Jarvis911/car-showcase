@@ -123,11 +123,14 @@ export function rider(body, type) {
   batch(saddle);
   const { position, uv } = cape.geometry.attributes;
   const rest = position.array.slice();
-  return (time, bank, flight, phase, effort, pitch) => {
+  return (time, bank, flight, phase, effort, pitch, flinch) => {
     saddle.visible = flight;
     if (!flight) return;
     knight.rotation.set(
-      -0.24 + 0.044 * Math.cos(phase - 0.54) * effort + 0.24 * pitch,
+      -0.24 -
+        0.29 * flinch +
+        0.044 * Math.cos(phase - 0.54) * effort +
+        0.24 * pitch,
       -0.14 * bank,
       -0.29 * bank,
     );
@@ -142,7 +145,8 @@ export function rider(body, type) {
         i,
         rest[3 * i] +
           u * u * (0.29 * bank + 0.063 * Math.sin(8 * u - time * 6)),
-        rest[3 * i + 1] + u * (0.27 + wave + 0.069 * Math.sin(phase - 4 * u)),
+        rest[3 * i + 1] +
+          u * (0.27 + 0.21 * flinch + wave + 0.069 * Math.sin(phase - 4 * u)),
         rest[3 * i + 2] - 0.047 * u * Math.cos(v * 9 + time * 7),
       );
     }

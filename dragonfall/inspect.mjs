@@ -17,7 +17,7 @@ try {
     const response = await route.fetch();
     let body = await response.text();
     body = body.replace(
-      /renderer\.render\(scene,\s*camera\)/,
+      /draw\(camera\)/,
       `
      window.checkPose=(a,pose,pos)=>{
        const time = a==="blink" ? 3.75 : .41;
@@ -28,7 +28,7 @@ try {
          controls.target.copy(target);camera.position.copy(loc)
        }else{controls.target.set(...pose);camera.position.set(...pos)}
        controls.update()
-       renderer.render(scene,camera)
+       draw(camera)
        return renderer.info.render
      }
      window.checkPose("body");return`,

@@ -15,6 +15,10 @@ for (const name of [
   "rs.glb",
   "asphalt.jpg",
   "grain.jpg",
+  "rock_face_04.jpg",
+  "rock_face_04_nor.jpg",
+  "mossy_rock.jpg",
+  "mossy_rock_nor.jpg",
   "crest.svg",
 ]) {
   pack[name] =
