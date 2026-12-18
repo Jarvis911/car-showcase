@@ -13,12 +13,11 @@ try {
     const { east, height, forest, width } = await import("/src/route.js");
     const keys = new Set(),
       scene = group();
-    const dragon = {
-      root: group(scene),
-      glow: 0xff3200,
-      animate() {},
-      fx() {},
-    };
+    const { dragon: makeDragon } = await import("/src/drake.js");
+    const dragon = makeDragon(0);
+    scene.add(dragon.root);
+    dragon.fx = () => {};
+    const tip = V();
     const camera = {
       aspect: 1.6,
       position: V(),
@@ -51,6 +50,7 @@ try {
       let air = 0,
         prev = Infinity,
         progress = -1,
+        clearance = Infinity,
         bad = 0,
         fog = 0,
         bank = 0,
@@ -86,6 +86,13 @@ try {
             Math.abs(y - height(-z)) > 23
           )
             bad++;
+          for (const joint of dragon.tips) {
+            joint.getWorldPosition(tip);
+            clearance = Math.min(
+              clearance,
+              tip.y + 132 - 1.75 * Math.cos(tip.z * 0.0048),
+            );
+          }
           bank = Math.max(bank, Math.abs(dragon.root.rotation.z));
           fog = Math.max(fog, scene.fog.density);
           if (forest(-z) > 0.95) trees = true;
@@ -110,6 +117,7 @@ try {
         lightning,
         trees,
         descent,
+        clearance,
       });
     }
     return result;
@@ -117,6 +125,7 @@ try {
   console.table(runs);
   for (const r of runs) {
     assert.equal(r.bad, 0);
+    assert.ok(r.clearance > 0);
     assert.ok(r.finished && r.lightning && r.trees);
     assert.ok(r.fog > 0.011 && r.bank > 0.1 && r.descent > 78);
     if (r.control === 2) assert.deepEqual(r.modes, ["fly"]);

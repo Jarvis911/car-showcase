@@ -8,13 +8,21 @@ Open 3D Viewer and choose Flight to see a sequence of wingbeats, glides and bank
 
 Each dragon has 58 bones, including a shoulder, elbow, wrist and five three-joint fingers on each wing. Membranes share weights along the fingers. A separate nine-link tail responds to steering and pitch with a delay. The eyes have animated pupils and curved upper and lower lids.
 
+For a close look, turn on Flight, choose Head, then toggle Breath. The chest and shoulder plates move together under load, and the jaw stretches the folds at the back of the mouth. In Eye view the dragon tracks the camera as you orbit. In the rain, the hide darkens and becomes more reflective.
+
 ## Play
 
 - The car moves forward automatically. Steer with A and D, accelerate with W, brake with S and boost with Space. Arrow keys work too.
 - Drive past the final gateway. The car tumbles for about 1.6 seconds, transforms in open air and spreads its wings to pull out of the dive.
-- Use W and S to climb and dive, A and D to bank, and Space to use your dragon’s breath. Let go to follow the river automatically. The flight crosses low clouds and two wooded ravines, passes through a thunderstorm, then climbs above the peaks. Turning on reduced motion in your device settings dims the lightning.
+- Use W and S to climb and dive, A and D to bank, and Space to use your dragon’s breath. Let go to follow the river automatically. The flight crosses low clouds and two wooded ravines, passes through a thunderstorm, then climbs above the peaks. Turning on reduced motion in your device settings dims the lightning and ignition flash and reduces camera motion.
 - Use Escape to pause and the speaker icon for sound. On a touchscreen use the on-screen direction pad and lightning button.
 - After finishing, choose Fly again to skip the drive and crash.
+
+## How flight works
+
+The route guides the player through the gorge. Thrust peaks on the downstroke, drag rises with speed and dives trade height for speed. The roll rate responds gradually to steering. The camera follows the turn with a short delay.
+
+During the transformation, 880 fragments connect samples on the moving chassis to vertices on the skinned dragon. The outer wing joints leave short condensation trails in humid air. Low passes disturb the surface of the river, push mist aside and sway nearby tree crowns. These are real-time visual effects with a guided flight model. The water, atmosphere and muscles use procedural approximations.
 
 ## Run locally
 
@@ -28,10 +36,10 @@ Use Node.js 22.12+ or 24. Run `npm ci`, then `npm run dev` and visit http://loca
 
 With the development server running, set CHROME_PATH to a local Chromium executable if needed. The default is /usr/bin/chromium.
 
-- `node geometry.mjs` checks mesh indices, bone weights, eyelid closure and animated vertex positions across all three dragons.
+- `node geometry.mjs` checks mesh indices, bone weights, eyelid closure, chest deformation and animated vertex positions across all three dragons.
 - `node inspect.mjs 0` captures model, eye, breath and flight views. Set COUNT=6 to include a blink. Choose 1 for Nivara or 2 for Rhaen.
-- `node verify.mjs` simulates four runs at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, and finish.
-- `node smoke.mjs` checks the mobile menu, route, pause, resume, return, and 3D controls.
+- `node verify.mjs` simulates four runs at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, wingtip clearance above river level and finish.
+- `node smoke.mjs` checks the mobile menu, route, pause, resume, return and 3D controls with audio enabled.
 - `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. This uses an instrumented development build.
 - `node test.mjs viewer` captures the viewer and head detail. Test screenshots go to /tmp.
 

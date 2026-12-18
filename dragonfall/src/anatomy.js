@@ -48,7 +48,8 @@ export function face(head, jaw, type, M, spike) {
   const { hide, metal, ridge, bronze, horn, ivory, gum, hot } = M;
   const black = mat(0x0d0608, 0.05, 0.74),
     wet = mat(0x281116, 0.11, 0.19);
-  const eyes = [],
+  const folds = [],
+    eyes = [],
     nares = [];
   // The deeply inset throat, palate ridges and split tongue move in separate jaw spaces.
   sweep(
@@ -300,6 +301,16 @@ export function face(head, jaw, type, M, spike) {
     }
     sweep(side, metal, lip, 10, 44);
     sweep(chin, ridge, mandible, 10, 42);
+    // Two folds close the rear of the mouth. Each lower edge follows
+    // the jaw hinge so the membrane stretches when the dragon exhales.
+    const cheek = group(side);
+    const lining = surface(14, 10, (u, v) => [u, v, 0]);
+    const velvet = gum.clone();
+    velvet.side = T.DoubleSide;
+    velvet.color.multiplyScalar(0.56);
+    const inner = group(cheek);
+    mesh(inner, lining, velvet);
+    folds.push(lining);
     // Hinged outer jaw with layered scales over the masseter.
     oval(
       side,
@@ -426,16 +437,40 @@ export function face(head, jaw, type, M, spike) {
       9,
     );
   }
-  return (t, breath, bank = 0, inhale = 0) => {
+  return (t, breath, bank = 0, inhale = 0, gaze = 0) => {
+    for (const lining of folds) {
+      const { position, uv } = lining.attributes;
+      const a = jaw.rotation.x;
+      for (let j = 0; j < position.count; j++) {
+        const u = uv.getX(j),
+          v = uv.getY(j),
+          z = -0.715 + 0.58 * u;
+        const r = Math.sin(v * Math.PI);
+        position.setXYZ(
+          j,
+          0.289 + u * 0.13 - r * (0.022 + 0.013 * Math.cos(15 * u)),
+          lerp(
+            -0.064,
+            jaw.position.y - z * Math.sin(a) - 0.059 * Math.cos(a),
+            v,
+          ),
+          lerp(z, jaw.position.z + z * Math.cos(a) - 0.059 * Math.sin(a), v) +
+            0.124 * r * (1 - u),
+        );
+      }
+      position.needsUpdate = true;
+      lining.computeVertexNormals();
+    }
     const phase = (t + 0.13 * Math.sin(t * 0.84)) % 5.9;
     const lid =
       Math.exp(-(((phase - 3.75) / 0.077) ** 2)) +
-      0.73 * Math.exp(-(((phase - 4.06) / 0.059) ** 2));
-    for (const eye of eyes) eye(t, lid, breath, bank, inhale);
+      (0.39 + 0.37 * Math.sin(t * 0.48)) *
+        Math.exp(-(((phase - 4.06) / 0.059) ** 2));
+    for (const eye of eyes) eye(t, lid, breath, bank, inhale, gaze);
     for (const nose of nares)
       nose.scale.set(
         1,
-        1 + 0.083 * inhale + 0.125 * breath,
+        1 + 0.13 * inhale + 0.21 * breath + 0.035 * Math.sin(4.1 * t),
         1 + 0.029 * inhale,
       );
 

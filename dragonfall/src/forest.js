@@ -108,7 +108,7 @@ export function forestBuilder(rand, rock) {
   function ground(x, d) {
     const timber = forest(d),
       r = Math.abs(x - center(d));
-    const slope = Math.max(0, r - 5);
+    const slope = Math.max(0, r - 4);
     const noise =
       Math.sin(0.44 * x + 0.06 * d) +
       Math.cos(0.19 * d + 0.2 * x) +
@@ -126,18 +126,32 @@ export function forestBuilder(rand, rock) {
   const moss = rock.clone();
   moss.color.set(0x648064);
   moss.side = T.DoubleSide;
+  // Low, irregular gravel bars conceal the junction between water and land.
+  const cobble = new T.DodecahedronGeometry(1);
+  const shale = new T.MeshLambertMaterial({
+    map: rock.map,
+    color: 0x7e7969,
+    flatShading: true,
+  });
   const river = new T.MeshBasicMaterial({ side: T.DoubleSide });
   const streamTime = { value: 0 };
+  const rider = { value: new T.Vector3(0, 200, 0) };
   // The trunks stay rooted while the crowns bend in passing gusts.
   fir.onBeforeCompile = (shader) => {
     shader.uniforms.windTime = streamTime;
+    shader.uniforms.rider = rider;
     shader.vertexShader =
-      "uniform float windTime;\n" +
+      "uniform float windTime; uniform vec3 rider;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
       float gust = sin(position.z*.087+windTime*1.44+position.x*.021);
+      vec3 dp=position-rider;
+      float arrival=smoothstep(-6.,12.,dp.z)*(1.-smoothstep(12.,68.,dp.z));
+      float wash=arrival*exp(-.0029*dot(dp.xy,dp.xy));
+      transformed.x+=uv.y*uv.y*wash*sign(dp.x)*1.32*cos(.114*dp.z-1.);
+      transformed.z+=uv.y*wash*1.73;
       transformed.x+=uv.y*uv.y*(.115*gust+.066*sin(position.z*.29+windTime*3.));
     `,
       );
@@ -147,11 +161,14 @@ export function forestBuilder(rand, rock) {
       #include <color_fragment>
       vec3 light=mix(vec3(1.09,1.,.90),vec3(.41,.58,.81),cloud);
       diffuseColor.rgb*=light+bolt*vec3(.42,.86,1.5);
+      float streak=pow(.5+.5*sin(sight.z*.068+sight.x*.078+sight.y*.037+cameraPosition.z*.068+cameraPosition.x*.078+cameraPosition.y*.037),5.);
+      diffuseColor.rgb*=mix(vec3(.78,.88,.96),vec3(1.72,1.4,1.),streak*(1.-cloud));
     `,
     );
   };
   river.onBeforeCompile = (shader) => {
     shader.uniforms.tide = streamTime;
+    shader.uniforms.rider = rider;
     shader.vertexShader =
       "varying vec3 flow;\n" +
       shader.vertexShader.replace(
@@ -162,12 +179,16 @@ export function forestBuilder(rand, rock) {
    `,
       );
     shader.fragmentShader =
-      "uniform float tide; varying vec3 flow;\n" +
+      "uniform float tide; uniform vec3 rider; varying vec3 flow;\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
     #include <color_fragment>
     float x=flow.x,z=flow.y+tide*1.8;
+    vec2 flowUV=vec2(flow.z*.54,flow.y*.69);
+    vec2 cell=floor(flowUV);
+    float eddy=fract(sin(dot(cell,vec2(73.51,12.47)))*2456.32);
+    float swirl=sin(2.7*x+z*.98+sin(.7*z-3.*x)*1.6)+.51*cos(9.*x+z*3.7);
     float a=sin(.8*x+sin(z*.97)+sin(2.8*z));
     float b=sin(.63*x+z*8.7+a*3.1)+sin(x*1.6+z*17.7+sin(z*2.6)*4.6);
     float g=sin(x*.9+z*.16+a*.68);
@@ -176,6 +197,24 @@ export function forestBuilder(rand, rock) {
     vec3 water=mix(vec3(.045,.147,.188),vec3(.008,.048,.045),edge);
     water+=vec3(.079,.14,.19)*scatter*(1.-edge);
     water+=vec3(.32,.204,.083)*pow(scatter,4.)*(1.-edge)*max(0.,1.-abs(x-1.6)*.24);
+    // Sun glints and the dark silhouette of the wooded banks. The
+    // pressure trough opens into two diverging foamy ridges downstream.
+    float trail=flow.y-rider.z;
+    float lateral=flow.z-rider.x;
+    float altitude=rider.y+132.-1.75*cos(flow.y*.0048);
+    float push=(1.-smoothstep(8.,20.,altitude))*smoothstep(-4.,5.,trail)*(1.-smoothstep(8.,33.,trail));
+    float bow=abs(lateral+.21*b+.33*swirl)-1.55-max(0.,trail)*.36;
+    float foam=exp(-.65*bow*bow)*push*smoothstep(-1.08,1.67,.5*b+.7*a+.79*swirl)*(.43+.45*eddy);
+    float reflectivity=1.-smoothstep(0.,12.,abs(x)+b+.87*sin(x*4.+a));
+    vec3 reflection=mix(vec3(.021,.056,.048),mix(vec3(.32,.51,.64),vec3(.109,.19,.32),cloud),reflectivity);
+    water=mix(water,reflection,.44+.15*g);
+    water+=vec3(.92,.81,.61)*pow(max(0.,.5*b),12.)*(.18+.72*eddy)*reflectivity;
+    water*=1.-.51*push*exp(-.035*lateral*lateral);
+    float bodyShade=exp(-lateral*lateral*.28-trail*trail*.032);
+    float wingShade=exp(-lateral*lateral*.014-(trail-.72)* (trail-.72)*.23);
+    water*=1.-.66*max(bodyShade,wingShade)*(1.-smoothstep(11.,28.,altitude));
+    water=mix(water,vec3(.72,.91,.99),foam);
+    water+=vec3(.18,.27,.3)*pow(max(0.,.5*b),4.)*smoothstep(6.,9.,abs(x))*.57;
     diffuseColor.rgb=water;
    `,
       );
@@ -183,6 +222,25 @@ export function forestBuilder(rand, rock) {
   function gorge(g, z) {
     if (z < 0) return;
     const length = 85;
+    if (forest(z + 42) > 0.32) {
+      for (let i = 0; i < 143; i++) {
+        const d = z + ((i + 0.45 * Math.sin(i * 13)) * length) / 143;
+        const sign = i % 2 ? 1 : -1;
+        const x =
+          center(d) +
+          sign * (10.1 + 1.81 * Math.sin(0.23 * d) + 1.45 * Math.cos(i * 2.65));
+        const r = 0.37 + 0.69 * (1 + Math.cos(i * 7.87)) ** 1.12;
+        const y = ground(x, d);
+        const b = mesh(
+          g,
+          cobble,
+          shale,
+          [x, Math.max(bed(d) - 0.36, y - 0.32), -d],
+          [0.18 * Math.cos(i), i, 0.28 * Math.sin(d)],
+        );
+        b.scale.set(r * 0.91, r * 0.52, r * 1.3);
+      }
+    }
     const terrain = surface(54, 48, (u, v) => {
       const d = z + length * v,
         x =
@@ -217,8 +275,12 @@ export function forestBuilder(rand, rock) {
       const room = Math.abs(x - east(d)),
         high = room > 25 && timber > 0.68;
       const h = high ? 13 + rand() * 17 : 3 + rand() * 9;
-      tree(x, ground(x, d) - 0.98, -d, h);
+      // Keep the low, banked flight envelope free of tall crowns.
+      const ceiling = height(d) - ground(x, d) - 8;
+      const crown =
+        room < 23 && timber > 0.72 ? Math.max(1.2, Math.min(h, ceiling)) : h;
+      tree(x, ground(x, d) - 0.98, -d, crown);
     }
   }
-  return { tree, flush, gorge, streamTime };
+  return { tree, flush, gorge, streamTime, rider };
 }

@@ -48,7 +48,8 @@ export function reptileEye(eye, type, side, hide) {
     vec2 p=(st-vec2(.438,.5)-aim)*vec2(4.35,1.94);
     float r=length(p),angle=atan(p.y,p.x);
     float rays=(angle+3.14159265)/6.283185;
-    float slit=.157+.082*focus;
+    float slit=.126+.115*focus;
+    p.x+=.004*sin(p.y*33.)*(1.-smoothstep(.24,.71,abs(p.x)));
     float boundary=abs(p.x+.073*p.y)-slit*(1.-pow(abs(p.y),1.36));
     float pupil=smoothstep(-.009,.013,boundary);
     float ember=exp(-10.*abs(boundary-.086));
@@ -64,7 +65,10 @@ export function reptileEye(eye, type, side, hide) {
     vec3 col=mix(vec3(.009,.004,.002),amber,edge);
     col+=tint*.13*exp(-38.*abs(r-.938))*crypts;
     col=mix(vec3(.002,.001,.002),col,pupil);
-    col*=.51+.49*sin(st.y*3.14159);
+    float shade=.24+.76*pow(max(0.,sin(st.y*3.14159)),.65);
+    col*=shade*(1.-.57*smoothstep(.58,.975,st.y));
+    col+=vec3(.17,.12,.064)*exp(-82.*abs(r-.83))*(.28+fibre);
+    col+=vec3(.14,.078,.026)*exp(-140.*abs(st.y-.079))*sin(st.x*3.14);
     vec3 N=normalize(curvature),V=normalize(eyeVector);
     vec3 refl=reflect(-V,N);
     float fresnel=pow(1.-clamp(dot(N,V),0.,1.),3.);
@@ -73,6 +77,9 @@ export function reptileEye(eye, type, side, hide) {
     float spark=length(refl.xy-vec2(.57,.32));
     col+=vec3(1.,.97,.84)*(.056*exp(-6.*glint)+1.7*exp(-105.*glint*glint)+1.24*exp(-920.*spark*spark));
     col+=vec3(.28,.46,.60)*.11*smoothstep(.01,.4,refl.y)*(1.-smoothstep(.4,.64,refl.y));
+    float horizon=.204+.038*sin(refl.x*14.)+.012*sin(refl.x*29.);
+    float sheen=smoothstep(horizon-.022,horizon+.011,refl.y)*(1.-smoothstep(.31,.66,refl.y));
+    col+=vec3(.36,.49,.67)*sheen*(.16+fresnel*.22)*(.79+.21*cos(17.*refl.x));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`,
@@ -105,11 +112,11 @@ export function reptileEye(eye, type, side, hide) {
     const lid = mesh(lids, shell, lidMat);
     parts.push(lid);
   }
-  return (t, blink, breath, bank, inhale) => {
+  return (t, blink, breath, bank, inhale, gaze) => {
     // Brief saccades with a slow return, mirrored into the two sockets.
     const look = Math.tanh(Math.sin(0.92 * t + 0.26 * Math.sin(t * 1.375)) * 8);
     iris.uniforms.aim.value.set(
-      side * (0.025 * look - 0.043 * bank) - 0.012 * breath,
+      side * (0.025 * look - 0.043 * bank + gaze * 0.042) - 0.012 * breath,
       0.022 * Math.sin(t * 1.72),
     );
     iris.uniforms.focus.value =

@@ -1,3 +1,5 @@
+import { downwash } from "./wakes";
+import { ignitionFX } from "./ignition";
 import * as T from "three";
 import { V, group, mesh, clamp, lerp } from "./forge";
 import { valley } from "./valley";
@@ -12,6 +14,8 @@ import {
   launch,
   finish,
   ignition,
+  storm,
+  moisture,
   ease,
 } from "./route";
 import { car } from "./car";
@@ -67,8 +71,8 @@ function particles(world, map) {
         ),
       );
       pos.needsUpdate = true;
-      o.material.opacity = 1.7 - 1.9 * t;
-      o.material.size = s.scale * (1.67 - t);
+      o.material.opacity = 1.35 - 1.55 * t;
+      o.material.size = s.scale * (0.31 - 0.32 * t);
     }
   }
   return { frame, burst };
@@ -81,6 +85,13 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     car(vehicle),
   ]);
   const fx = particles(world, map);
+  const transform = ignitionFX(world, vehicle);
+  const wake = downwash(world, map);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let rollRate = 0,
+    pressure = 0,
+    pursuit = 0,
+    wet = 0;
   const shadow = mesh(
     world,
     new T.PlaneGeometry(4.28, 8.44),
@@ -131,6 +142,9 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   function start(view, model) {
     world.visible = true;
     drake = model;
+    transform.reset(drake);
+    wake.reset();
+    rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
     mode = view === "fly" ? "fly" : "drive";
@@ -210,13 +224,13 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
           mode = "change";
           flash = 1;
           hit(49, 240, 0.36, 1.06);
-          fx.burst(V(x, y, -d), drake.glow, 2.35);
+          fx.burst(V(x, y, -d), drake.glow, 1.7);
         }
         const u = (d - ignition) / (launch - ignition);
         y =
           lerp(drop, height(launch), ease(0, 1, u)) +
           slopeAtDrop * (launch - ignition) * u * (1 - u) ** 2;
-        roll += u * 8;
+        roll += 5.6 * (1 - (1 - u) ** 2);
         pitch -= u * 5;
         vy =
           ((height(launch) - drop) * 6 * u * (1 - u) * entry) /
@@ -248,7 +262,19 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       );
       lift = clamp(lift + (climb * (1 - lift * lift) - lift * 0.2) * dt, -1, 1);
       const descent = (height(d + 10) - height(d)) / 10;
-      speed = smooth(speed, 46 - 13 * descent - 6 * climb - 4 * timber, 1.65);
+      // Aerodynamic drag, gravity projected along the flight path and
+      // thrust from the loaded part of each downstroke, in m/s².
+      const push = effort * Math.max(0, -Math.cos(phase - 0.26));
+      const gradient = descent + 0.29 * climb;
+      const acceleration =
+        10.3 +
+        10.6 * push -
+        (19.2 * gradient) / Math.hypot(1, gradient) -
+        0.0054 * speed * speed -
+        1.92 * bank * bank -
+        1.64 * timber;
+      speed = clamp(speed + acceleration * dt, 32, 61);
+      pressure = smooth(pressure, push, 6);
       if (alreadyFlying) d += speed * dt;
       const sway = ease(0, 2, flightTime);
       x =
@@ -257,19 +283,32 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         sway * (0.84 * Math.sin(t * 1.24) + 0.33 * Math.sin(t * 2.3));
       y =
         height(d) +
-        lift * (lift < 0 ? 19 - 12 * timber : 21) +
-        sway * (0.62 * Math.sin(t * 1.87) + 0.25 * Math.sin(phase - 0.9));
+        lift * (lift < 0 ? 19 - 17.8 * timber : 21) +
+        sway *
+          (0.62 * Math.sin(t * 1.87) +
+            0.39 * Math.sin(phase - 0.9) * effort +
+            0.36 * pressure);
       if (dt > 0) {
         vx = smooth(vx, (x - prevX) / dt, 6.2);
         vy = smooth(vy, (y - prevY) / dt, 6.2);
       }
       const turn =
         (east(d + 30) - 2 * east(d) + east(d - 30)) * (speed / 30) ** 2;
-      bank = smooth(
-        bank,
-        clamp(0.068 * turn + steering * 0.47 + vx * 0.006, -1, 1),
-        4.2,
+      // Integrate angular velocity in bounded steps so the outside wing
+      // keeps its momentum on a reversal, even on a slow display.
+      const targetBank = clamp(
+        Math.atan2(turn, 14.2) + steering * 0.56 + vx * 0.007,
+        -1,
+        1,
       );
+      const steps = Math.max(1, Math.ceil(dt * 90));
+      for (let i = 0; i < steps; i++) {
+        const h = dt / steps;
+        rollRate += (52 * (targetBank - bank) - 11.4 * rollRate) * h;
+        bank = clamp(bank + rollRate * h, -1, 1);
+      }
+      pursuit = smooth(pursuit, vx / speed, 5.8);
+      wet = smooth(wet, Math.max(storm(d), 0.48 * moisture(d, y)), 1.63);
       if (action && !fire) hit(187, 51, 0.31, 0.47);
       fire = smooth(fire, +action, 11);
       if (fire < 0.001) fire = 0;
@@ -279,10 +318,10 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       fly = mode === "fly",
       road = mode === "drive";
     const airborne = fly || mode === "change";
-    vehicle.visible = d < ignition + 11;
+    vehicle.visible = d < ignition + 9;
     shadow.visible = road;
     drake.root.visible = airborne;
-    if (vehicle.visible) {
+    if (vehicle.visible || mode === "change") {
       vehicle.position.set(x, y, -d);
       const yaw = -Math.atan(
         (road ? (roadX(d + 1) - roadX(d - 1)) * 0.5 : 0) + steering * 0.021,
@@ -293,7 +332,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         road ? -steering * 0.005 : roll,
         "YXZ",
       );
-      vehicle.scale.setScalar(1 - ease(ignition, ignition + 11, d));
+      vehicle.scale.setScalar(1 - 0.83 * ease(ignition - 2, ignition + 9, d));
       shadow.position.set(x, slope(d) + 0.024, -d);
       shadow.rotation.z = yaw;
       wheels(d);
@@ -304,17 +343,21 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         effort,
         fly
           ? clamp(
-              0.51 + 0.39 * Math.sin(0.93 * flightTime) + vy * 0.036,
+              0.48 +
+                0.41 * Math.sin(0.93 * flightTime) +
+                vy * 0.034 +
+                0.18 * Math.abs(bank) +
+                0.16 * climb,
               0.04,
               1,
             )
           : 1,
         3.4,
       );
-      phase += dt * (2.95 + 1.85 * effort);
+      phase += dt * (2.56 + 1.96 * effort + 0.28 * pressure);
       drake.root.position.set(x, y, -d);
       drake.root.scale.setScalar(
-        0.055 + 0.945 * ease(ignition + 3, ignition + 38, d),
+        0.004 + 0.996 * ease(ignition + 3, ignition + 39, d),
       );
       drake.root.rotation.set(
         0.84 * Math.atan2(vy, speed) + 0.18 * Math.sin(change * Math.PI),
@@ -331,9 +374,13 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         phase,
         effort,
         drake.root.rotation.x,
+        false,
+        1,
+        wet,
       );
       drake.fx(t, fire, true);
     }
+    transform.update(d, drake);
     if (road) {
       cam.set(
         roadX(d - 6.2) + offset * 0.84,
@@ -344,10 +391,17 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     } else {
       const dist = lerp(
         6.1 + portrait * 0.76 + boost * 0.36 + fall * 1.5,
-        20.6 + (portrait - 1) * 10.4,
-        change,
+        19.6 +
+          (portrait - 1) * 10.4 -
+          (reduced ? 0 : 0.68 * pressure) +
+          2.4 * ease(105, 123, -y),
+        ease(ignition, launch - 7, d),
       );
-      const direction = clamp(vx / speed, -0.68, 0.68);
+      const direction = clamp(
+        (0.34 * vx) / speed + 0.66 * pursuit,
+        -0.68,
+        0.68,
+      );
       cam.set(
         x -
           0.16 * offset * (1 - fall) -
@@ -356,33 +410,39 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
         y +
           lerp(
             2.46 + portrait * 0.33 - 0.644 + fall * 4.05,
-            5.98 - vy * 0.175,
+            6.13 - vy * 0.147 + (reduced ? 0 : 0.22 * pressure),
             change,
           ),
         -d + dist * (1 - 0.16 * direction ** 2),
       );
       look.set(
         x + direction * 6,
-        y + lerp(0.126 - fall * 1.22, 1.34 + vy * 0.109, change),
+        y +
+          lerp(
+            0.126 - fall * 1.22,
+            1.34 + vy * 0.109 - 1.55 * ease(105, 123, -y),
+            change,
+          ),
         -d - lerp(8 - 4 * fall, 8, change),
       );
     }
+    if (airborne) wake.frame(t, drake, camera, d, x, y, bank, pressure);
     fx.frame(dt);
     flare.visible = flash > 0;
     flare.position.set(x, y + 1, -d + 2);
-    flare.scale.setScalar(17 * flash);
-    flare.material.opacity = flash * 2.6;
+    flare.scale.setScalar((reduced ? 4 : 8.2) * flash);
+    flare.material.opacity = flash * (reduced ? 0.42 : 1.35);
     radiance.position.copy(flare.position);
-    radiance.intensity = flash * 250;
+    radiance.intensity = flash * (reduced ? 18 : 43);
     camera.fov =
       lerp(
         56 + boost * 6 + fall * 4,
-        58 + clamp((speed - 40) * 0.48, 0, 8),
+        56 + clamp((speed - 40) * 0.46, 0, 8),
         change,
       ) + Math.min(20, (portrait - 1) * 21);
     camera.updateProjectionMatrix();
     camera.lookAt(look);
-    camera.rotateZ(-bank * 0.106);
+    camera.rotateZ(-bank * (reduced ? 0.042 : 0.115));
     const velocity =
       Math.hypot(
         speed,

@@ -341,6 +341,7 @@ export async function valley(parent, glow) {
       road.visible = d < 264;
       for (const c of clusters) c.g.visible = c.d > d - 188 && c.d < d + 480;
       woods.streamTime.value = t;
+      woods.rider.value.set(x, y, -d);
       return air.frame(d, t, camera, scene, lights, x, y);
     },
   };

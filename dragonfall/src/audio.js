@@ -1,5 +1,20 @@
 let context, master, osc, filter, rpm, wind, hiss, airGain, rumble;
 let enabled = false;
+let wash, thump, throat, breathing;
+function layer(frequency, q) {
+  const source = context.createBufferSource(),
+    band = context.createBiquadFilter(),
+    gain = context.createGain();
+  source.buffer = wind.buffer;
+  source.loop = true;
+  band.type = "bandpass";
+  band.frequency.value = frequency;
+  band.Q.value = q;
+  gain.gain.value = 0;
+  source.connect(band).connect(gain).connect(master);
+  source.start(0, frequency / 1300);
+  return { band, gain: gain.gain };
+}
 export function sound(active) {
   enabled = active;
   if (!context && active) {
@@ -32,6 +47,10 @@ export function sound(active) {
     gain.gain.value = 0.19;
     wind.connect(hiss).connect(gain).connect(master);
     wind.start();
+    wash = layer(390, 0.71);
+    thump = layer(76, 1.6);
+    throat = layer(124, 3.1);
+    breathing = layer(780, 1.5);
   }
   if (context) {
     if (enabled) context.resume();
@@ -81,16 +100,28 @@ export function mix(stage, speed, flare, storm = 0, wing = 0) {
     rumble.stop();
     rumble = null;
   }
+  const breath = !drive && !quiet && flare;
+  const beat = quiet ? 0 : wing * wing;
+  wash.gain.setTargetAtTime(0.55 * beat, t, 0.108);
+  wash.band.frequency.setTargetAtTime(686 - 432 * wing, t, 0.08);
+  thump.gain.setTargetAtTime(1.25 * beat, t, 0.047);
+  throat.gain.setTargetAtTime(breath ? 1.21 : 0, t, 0.063);
+  throat.band.frequency.setTargetAtTime(
+    115 + 17 * Math.sin(t * 13) + 9 * Math.sin(t * 33),
+    t,
+    0.037,
+  );
+  breathing.gain.setTargetAtTime(breath ? 0.45 : 0, t, 0.087);
   airGain.gain.setTargetAtTime(
-    quiet ? 0 : 0.15 + wing * 0.38 + storm * 0.26,
+    quiet ? 0 : 0.12 + wing * 0.21 + storm * 0.26,
     t,
     0.078,
   );
   osc.frequency.setTargetAtTime(drive ? 61 + speed * 0.41 : 42, t, 0.045);
   filter.frequency.setTargetAtTime(190 + speed * 2, t, 0.08);
-  rpm.gain.setTargetAtTime(drive ? 0.12 : flare ? 0.18 : 0.002, t, 0.095);
+  rpm.gain.setTargetAtTime(drive ? 0.12 : breath ? 0.07 : 0, t, 0.095);
   hiss.frequency.setTargetAtTime(
-    flare ? 3800 : 200 + speed * 3.5 + storm * 970 - wing * 205,
+    flare ? 3200 : 231 + speed * 3.5 + storm * 970 - wing * 152,
     t,
     0.15,
   );

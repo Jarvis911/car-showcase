@@ -291,13 +291,21 @@ export function weather(parent, sky, map, rand) {
     if (reduced) flash *= 0.1;
     uniforms.cloud.value = squall;
     uniforms.bolt.value = flash;
-    for (const { o, x, d: z, offset } of clouds) {
+    for (const { o, x: base, d: z, offset } of clouds) {
       const ahead = z + cam.z;
       o.visible = ahead > 2 && ahead < 337;
       if (!o.visible) continue;
-      o.position.x = x + Math.sin(0.32 * t + offset) * 7;
+      const dx = base - x,
+        dy = o.position.y - y;
+      const wake =
+        Math.exp(-0.00089 * dx * dx - 0.0038 * dy * dy) * ease(-21, 5, d - z);
+      o.position.x =
+        base + Math.sin(0.32 * t + offset) * 7 + Math.sign(dx) * wake * 12;
       o.material.opacity =
-        (0.54 + wet * 0.16) * ease(2, 27, ahead) * (1 - ease(220, 337, ahead));
+        (0.49 + wet * 0.09) *
+        (1 - 0.64 * wake) *
+        ease(2, 27, ahead) *
+        (1 - ease(220, 337, ahead));
       o.material.color.setRGB(
         1 - 0.65 * squall + flash * 0.59,
         1 - 0.55 * squall + flash * 0.78,
@@ -308,7 +316,7 @@ export function weather(parent, sky, map, rand) {
       .copy(sunFog)
       .lerp(stormFog, squall)
       .lerp(white, wet * 0.47 + flash * 0.34);
-    scene.fog.density = 0.00395 + 0.00153 * squall + 0.012 * wet;
+    scene.fog.density = 0.00395 + 0.00153 * squall + 0.0093 * wet;
     if (lights) {
       lights.sun.color.copy(sunset).lerp(cool, squall);
       lights.sun.intensity = 2.67 - 1.82 * squall - 0.49 * wet + flash * 4.3;

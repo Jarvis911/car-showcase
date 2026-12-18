@@ -64,6 +64,34 @@ export function spine(body, head) {
   const chest = bone("Thorax", V(0, 0, 0), core);
   const base = bone("Cervical base", V(0, 0.41, -1.74), chest);
   const atlas = bone("Upper neck", V(0, 1.07, -2.81), base);
+  // The pectoral fans pull the upper arm inward. Deform both armor and
+  // underlying skin with the same displacement field before bone skinning.
+  for (const item of body.children) {
+    if (!item.isMesh) continue;
+    const g = item.geometry,
+      pos = g.attributes.position;
+    const delta = new T.Float32BufferAttribute(
+      new Float32Array(3 * pos.count),
+      3,
+    );
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i);
+      const load = Math.exp(
+        -((z + 0.63 + 0.32 * y) ** 2 * 2.2 + (y + 0.23) ** 2 * 1.92),
+      );
+      const tendon = Math.exp(-((y - 0.24) ** 2 * 12 + (z + 0.79) ** 2 * 3.9));
+      delta.setXYZ(
+        i,
+        x * (0.155 * load + 0.062 * tendon),
+        (0.13 * Math.min(y, 0) * load + 0.094 * tendon) * Math.abs(x),
+        -0.082 * load * (z + 0.72),
+      );
+    }
+    g.morphAttributes.position = [delta];
+    g.morphTargetsRelative = true;
+  }
   bind((x, y, z) => {
     if (z > -0.94) return between(chest, core, ease(0.1, 1.58, z));
     if (z > -2.25) return between(base, chest, ease(-2.18, -1.38, z));
@@ -71,7 +99,8 @@ export function spine(body, head) {
   });
   atlas.add(head);
   head.position.sub(V(0, 1.07, -2.81));
-  return { chest, base, atlas };
+  const pecs = body.children.filter((o) => o.isSkinnedMesh);
+  return { chest, base, atlas, pecs };
 }
 export function limb(g, back) {
   const { bone, bind } = palette(g);
@@ -176,7 +205,10 @@ export function wingRig(group, curves, side) {
     }
     return digit(nearest, along);
   });
-  return { side, arm, elbow, wrist, fingers };
+  const tip = new T.Object3D();
+  fingers[0].end.add(tip);
+  tip.position.copy(curves[0].getPoint(1)).sub(curves[0].getPoint(0.715));
+  return { side, arm, elbow, wrist, fingers, tip };
 }
 
 // A powerful short downstroke and a longer recovery. The wrist trails the
@@ -264,6 +296,8 @@ export function animateRig({
     pitch = 0,
     preview = false,
     blend = flight ? 1 : 0,
+    damp = 0,
+    gaze = 0,
   ) => {
     const reset = previous < 0 || t < previous || flight !== priorFlight;
     const dt = clamp(t - previous, 0, 0.1);
@@ -272,25 +306,41 @@ export function animateRig({
     const air = flight ? power : 0;
     const beat = sin(phase) * air;
     const inhale = sin(t * 1.51 + 0.19 * sin(t * 0.74)) + 0.13 * sin(t * 2.94);
-    const glance = sin(t * 0.87 + type) * 0.065 + 0.035 * sin(t * 1.96);
+    const fixate = Math.tanh(
+      3.7 * sin(0.864 * t + type + 0.33 * sin(1.82 * t)),
+    );
+    const glance =
+      (0.073 * fixate + 0.029 * sin(t * 1.99)) * (1 - 0.74 * blend) +
+      gaze * 0.073;
     const brace = breath * 0.82;
     const steer = bank * (1 - 0.72 * breath);
     ride(t, bank, flight && !preview, phase, air, pitch);
-    expression(t, breath, steer, inhale);
+
+    sail.damp.value = damp;
+    const tension = air * ease(-0.33, 0.88, -cos(phase + 0.37));
+    for (const mesh of neck.pecs)
+      mesh.morphTargetInfluences[0] =
+        0.09 + 0.07 * inhale + 0.76 * tension + 0.06 * brace;
     energy(t, breath, flight, bank);
     sail.time.value = t;
-    sail.load.value = air * cos(phase) + f * 0.47;
+    // Positive camber lags the pressure peak. The web stretches upward as
+    // the leading edge descends. Gliding retains a small steady load.
+    sail.load.value = 0.18 * blend - air * 0.88 * cos(phase - 0.45) + f * 0.46;
     for (const w of wings) stroke(w, t, phase, air, bank, f, blend, inhale);
-    body.position.y = flight ? -0.18 * beat + 0.059 * inhale : 0.064 * inhale;
+    body.position.y = -0.219 * beat + 0.064 * inhale + 0.082 * tension;
     body.rotation.x =
       -0.037 * air * cos(phase) + 0.024 * inhale - 0.041 * brace;
-    body.rotation.z = flight
-      ? 0.026 * sin(phase - 0.47) * air
-      : 0.019 * sin(t * 0.96);
+    body.rotation.z =
+      0.026 * sin(phase - 0.47) * air + 0.019 * sin(t * 0.96) * (1 - blend);
+    neck.base.scale.set(
+      1 + 0.041 * inhale + 0.1 * breath,
+      1 + 0.048 * inhale + 0.12 * breath,
+      1,
+    );
     const breathScale = inhale * 0.026 + brace * 0.032;
     neck.chest.scale.set(1 + breathScale, 1 + breathScale * 0.87, 1);
     neck.base.rotation.set(
-      0.037 * inhale - 0.067 * brace + 0.041 * beat,
+      0.037 * inhale - 0.067 * brace + 0.038 * beat - 0.017 * tension,
       -steer * 0.121 + glance * 0.48,
       bank * 0.059,
     );
@@ -306,11 +356,17 @@ export function animateRig({
         0.018 * beat +
         0.08 * brace,
       -0.066 * steer + glance * (1 - breath),
-      0.19 * bank + 0.045 * sin(1.62 * t) * (1 - breath),
+      0.283 * bank + 0.045 * sin(1.62 * t) * (1 - breath),
       "YXZ",
     );
     jaw.rotation.x =
-      -0.059 - 0.39 * breath - 0.015 * inhale - 0.013 * (1 + sin(t * 2.281));
+      -0.034 -
+      0.42 * breath -
+      0.017 * inhale -
+      0.012 * (1 + sin(t * 2.281)) -
+      0.032 * tension -
+      0.059 * Math.exp(-(((t % 8.32) - 5.83) ** 2) / 0.26);
+    expression(t, breath, steer, inhale, gaze);
     for (const { shoulder, knee, ankle, toes, back, side } of legs) {
       const swing =
         0.037 * sin(phase - 0.42 + side * 0.18) * air + 0.018 * inhale;
@@ -319,7 +375,8 @@ export function animateRig({
         (back ? -0.51 : -0.17) -
           tuck * (back ? 0.61 : 0.64) +
           swing +
-          0.084 * side * bank,
+          0.084 * side * bank +
+          0.04 * air * sin(phase - 0.94),
         side * 0.02 * sin(t),
         0.052 + 0.034 * inhale,
       );
@@ -348,7 +405,7 @@ export function animateRig({
       tail[i].rotation.set(
         (i === 0 ? 0.188 : -0.031) +
           (0.035 + 0.034 * u) * cos(t * 1.74 - 0.48 * i) +
-          0.043 * air * sin(phase - 0.63 * i) -
+          0.05 * air * sin(phase - 0.63 * i) -
           0.092 * angle,
         (0.047 + 0.071 * u) * sin(1.67 * t - 0.52 * i) -
           yaw * 0.088 +

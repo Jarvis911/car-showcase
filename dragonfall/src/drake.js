@@ -1,3 +1,4 @@
+import { cavity } from "./hide";
 import { limb, spine, wingRig, animateRig } from "./rig";
 import { rider } from "./rider";
 import * as T from "three";
@@ -500,6 +501,7 @@ export function dragon(type) {
   }
   batch(body);
   const neck = spine(body, head);
+  cavity(root, M);
   const animate = animateRig({
     body,
     head,
@@ -514,5 +516,5 @@ export function dragon(type) {
     neck,
     sail,
   });
-  return { root, head, animate, glow, type };
+  return { root, head, animate, glow, type, tips: wings.map((w) => w.tip) };
 }

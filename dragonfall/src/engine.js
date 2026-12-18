@@ -96,6 +96,7 @@ export async function engine(canvas, keys, update, ending) {
     f = 0,
     b = 0,
     focus = false;
+  let gaze = 0;
   function eyePosition() {
     return d.head.localToWorld(V(0.536, 0.256, -0.468));
   }
@@ -183,6 +184,12 @@ export async function engine(canvas, keys, update, ending) {
       cycle += dt * (2.74 + 1.59 * intensity);
       const bank = flightMix * 0.29 * Math.sin(0.91 * t);
       d.root.rotation.z = -bank * 0.55;
+      const eyeToCamera = camera.position.x - camera.position.z * 0.19;
+      gaze = lerp(
+        gaze,
+        Math.tanh(eyeToCamera * 0.4) * (macro ? 0.25 : detail ? 0.54 : 0.96),
+        1 - Math.exp(-dt * 3.5),
+      );
       d.animate(
         t,
         f,
@@ -194,6 +201,8 @@ export async function engine(canvas, keys, update, ending) {
         0.089 * Math.sin(1.15 * t) * flightMix,
         true,
         flightMix,
+        0,
+        gaze,
       );
       if (track) {
         const delta = track().sub(lastPoint);
@@ -241,12 +250,12 @@ export async function engine(canvas, keys, update, ending) {
     scene.fog = null;
     scene.background = null;
     scene.environmentIntensity = studio ? 0.127 : 0.66;
-    sun.intensity = studio ? 2.73 : 2.45;
-    side.intensity = studio ? 4.26 : 0.75;
-    rim.intensity = studio ? 2.38 : 0.65;
+    sun.intensity = studio ? 3.4 : 2.45;
+    side.intensity = studio ? 4.8 : 0.75;
+    rim.intensity = studio ? 1.68 : 0.65;
     sky.intensity = studio ? 0.35 : 1.21;
     soaring = folded = fire = detail = macro = focus = false;
-    flightMix = cycle = 0;
+    gaze = flightMix = cycle = 0;
     f = b = 0;
     camera.fov = studio ? 40 : 62;
     camera.rotation.order = "YXZ";

@@ -59,6 +59,8 @@ try {
       model.root.traverse((o) => {
         if (o.morphTargetInfluences?.[0] > 0.99) closedLids++;
       });
+      let low = 1,
+        high = 0;
       for (let i = 0; i < 36; i++) {
         model.animate(
           i * 0.21,
@@ -70,6 +72,11 @@ try {
         model.root.updateMatrixWorld(true);
         model.root.traverse((o) => {
           if (o.isSkinnedMesh) {
+            if (o.morphTargetInfluences) {
+              const amount = o.morphTargetInfluences[0];
+              low = Math.min(low, amount);
+              high = Math.max(high, amount);
+            }
             const count = o.geometry.attributes.position.count;
             for (let j = 0; j < count; j += Math.ceil(count / 40)) {
               o.getVertexPosition(j, point);
@@ -86,18 +93,27 @@ try {
         bones,
         skinned,
         closedLids,
+        flex: high - low,
         invalid,
         ms: Math.round(performance.now() - start),
       };
     });
   });
   console.table(models);
-  for (const { invalid, triangles, bones, skinned, closedLids } of models) {
+  for (const {
+    invalid,
+    triangles,
+    bones,
+    skinned,
+    closedLids,
+    flex,
+  } of models) {
     assert.equal(invalid, 0);
     assert.ok(triangles > 0);
     assert.equal(bones, 58);
     assert.ok(skinned >= 12);
     assert.equal(closedLids, 4);
+    assert.ok(flex > 0.45);
   }
 } finally {
   await browser.close();

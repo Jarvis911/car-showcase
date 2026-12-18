@@ -22,6 +22,7 @@ try {
   await click(".portrait:nth-child(2)");
   await p.waitForTimeout(700);
   await shot("nivara");
+  await click("#sound");
   await click("#map");
   await click("#close");
   await click(".intro .primary");

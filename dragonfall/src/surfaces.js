@@ -81,19 +81,47 @@ function makeMaps() {
     0.28 * N(x, y, 37) +
     0.18 * N(x, y, 81) +
     0.12 * N(x, y, 213);
+  // Distorted, staggered Voronoi cells. Two distances give a narrow
+  // furrow around each rounded scale, with a higher trailing edge.
+  const sites = Float32Array.from({ length: 16 * 16 * 3 }, (_, i) =>
+    N((i % 32) / 32, floor(i / 32) / 32, 32),
+  );
   const skin = field(768, (x, y) => {
     const n = rough(x, y);
-    const X = x * 16 + 0.45 * (N(x, y, 7) - 0.5),
-      Y = y * 16 + 0.46 * (N(x, y, 9) - 0.5);
-    let d = 2;
-    for (let i = -1; i <= 1; i++) {
-      const a = floor(X) + i;
-      const b = Y + (a % 2) * 0.5;
-      const r = b - Math.round(b);
-      d = Math.min(d, Math.abs(X - a + 0.24 * r * r) + 1.53 * Math.abs(r));
+    const X = x * 16 + 0.49 * (N(x, y, 7) - 0.5) + 0.08 * n,
+      Y = y * 16 + 0.37 * (N(x, y, 10) - 0.5) + 0.09 * N(x, y, 59);
+    let near = 4,
+      next = 5,
+      shade = 0,
+      crest = 0;
+    for (let j = floor(Y) - 1; j <= floor(Y) + 1; j++) {
+      for (let i = floor(X) - 1; i <= floor(X) + 1; i++) {
+        const id = ((i & 15) + ((j & 15) << 4)) * 3;
+        const dx =
+          X - i - 0.5 - 0.46 * (sites[id] - 0.5) - 0.19 * ((j & 1) * 2 - 1);
+        const dy = Y - j - 0.5 - 0.51 * (sites[id + 1] - 0.5);
+        const d = dx * dx + dy * dy;
+        if (d < near) {
+          next = near;
+          near = d;
+          shade = sites[id + 2];
+          crest = dx;
+        } else next = Math.min(d, next);
+      }
     }
-    const f = clamp((0.714 - d + (n - 0.5) * 0.34) * 7.6, 0, 1);
-    return (0.09 + f * (0.67 - d * 0.63)) * (n + 0.64) + 0.12 * N(x, y, 161);
+    const gap = Math.sqrt(next) - Math.sqrt(near);
+    const lip = 1 - Math.exp(-gap * 11);
+    const grain = 0.15 * N(x, y, 251) + 0.09 * N(x, y, 129);
+    return (
+      0.038 +
+      lip *
+        (0.235 +
+          0.27 * shade +
+          0.18 * crest +
+          0.16 * (1 - near) +
+          0.46 * (n - 0.5)) +
+      grain
+    );
   });
   const scute = field(512, (u, v) => {
     const n = rough(u, v),
@@ -104,7 +132,7 @@ function makeMaps() {
       0.42 * N(x, y, 5, 115) + 0.38 * N(x, y, 18, 66) + 0.2 * N(x, y, 7, 202);
     const ring = cos(x * 65 + sin(v * tau) * 5 + n * 1.23);
     return (
-      (0.078 + 0.76 * x + 0.23 * edge + 0.102 * ring) *
+      (0.154 + 0.68 * x + 0.19 * edge + 0.044 * ring) *
         (0.19 + 0.74 * grooves + 0.75 * n) +
       0.118 * pow(grooves, 3)
     );
@@ -187,14 +215,14 @@ function makeMaps() {
       5,
     );
   const maps = {
-    skin: map(skin, 2.6, 2),
+    skin: map(skin, 3, 3),
     shell: map(scute),
     keratin: map(horn),
     sail: map(web),
   };
   for (const [name, intensity] of Object.entries({
-    skin: 0.0061,
-    shell: 0.009,
+    skin: 0.011,
+    shell: 0.014,
     keratin: 0.008,
     sail: 0.008,
   })) {
@@ -222,16 +250,21 @@ export function materials(type, scale, armor, band, bone, web, glow) {
   const ivory = organic(0xe1c396, keratin, 0.058, 0.14, 0.32);
   // The keratin lightens toward the worn tips. The fleck pattern lives
   // in bind space, so it travels with the scales instead of swimming over them.
+  const damp = { value: 0 };
   for (const material of [hide, metal, ridge, bronze, horn]) {
     const point = material === horn;
     material.customProgramCacheKey = () => (point ? "horn-tip" : "living-hide");
     material.onBeforeCompile = (shader) => {
+      shader.uniforms.plates = { value: skin };
+      shader.uniforms.damp = damp;
       shader.vertexShader =
-        "varying vec3 pigment;\n" +
+        "varying vec3 restP, restN, pigment;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `
        #include <begin_vertex>
+       restP=position;
+       restN=normal;
        vec3 pos=position*vec3(11.3,17.1,8.6);
        float variation=sin(pos.x+cos(pos.z+pos.y))*.061+.071*sin(pos.y*.47+pos.z*.51);
        float crest=smoothstep(.38,1.,uv.x);
@@ -239,25 +272,36 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       `,
         );
       shader.fragmentShader =
-        "varying vec3 pigment;\n" +
+        "varying vec3 restP, restN, pigment; uniform sampler2D plates; uniform float damp;\n" +
         shader.fragmentShader
           .replace(
             "#include <color_fragment>",
             `
         #include <color_fragment>
-        diffuseColor.rgb*=pigment;
+        // Project mottling across entire plates, including the seams of the UVs.
+        vec3 weight=pow(abs(restN),vec3(4.));
+        weight/=max(.0001,dot(weight,vec3(1.)));
+        vec3 p=restP*1.69;
+        float cell=dot(weight,vec3(texture2D(plates,p.zy).r,texture2D(plates,p.xz).r,texture2D(plates,p.xy).r));
+        float fleck=texture2D(plates,p.zy*.145+p.xx*.103).r;
+        float pore=texture2D(plates,p.zy*3.23+p.xx*3.77).r;
+        float relief=cell*.74+pore*.26;
+        vec3 wear=mix(vec3(.41,.33,.34),vec3(1.43,1.31,1.11),smoothstep(.06,.91,relief));
+        diffuseColor.rgb*=pigment*mix(vec3(1.),wear,${point ? "0.21" : "0.84"})*(.76+.39*fleck);
+        diffuseColor.rgb+=vec3(.052,.036,.017)*smoothstep(.71,.92,pore)*smoothstep(.36,.82,cell);
+        diffuseColor.rgb*=1.-.25*damp;
       `,
           )
           .replace(
             "#include <roughnessmap_fragment>",
             `
         #include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+.145-.21*texture2D(map,vMapUv).g,.26,.78);
+        roughnessFactor=clamp(roughnessFactor+.122-.22*texture2D(map,vMapUv).g+.21*(.58-relief)-damp*(.19+.11*pore),.18,.82);
       `,
           );
     };
   }
-  const sail = { time: { value: 0 }, load: { value: 0 } };
+  const sail = { damp, time: { value: 0 }, load: { value: 0 } };
   const membrane = organic(web, sailMap, 0.148, 0.018, 0.66, {
     side: T.DoubleSide,
   });
@@ -276,8 +320,10 @@ export function materials(type, scale, armor, band, bone, web, glow) {
       float span=smoothstep(1.,4.,position.x+abs(position.z)*.37);
       float trailing=uv.x*uv.x;
       thin=.45+.55*panel;
+      float wrinkle=sin(uv.y*32.+sin(uv.x*17.+position.z)*.65-airTime*1.2);
       float ripple=sin(uv.x*18.-airTime*10.+position.x)*.043+sin(uv.x*39.+uv.y*8.-airTime*17.+position.z)*.019;
-      transformed.y+=panel*span*trailing*(ripple+pressure*.24);
+      transformed.y+=panel*span*trailing*(ripple*(.67+.46*abs(pressure))+pressure*.32+.039*wrinkle);
+      transformed.z+=.068*panel*span*trailing*cos(uv.x*13.-airTime*9.+position.z);
     `,
       );
     shader.fragmentShader =
@@ -297,7 +343,9 @@ export function materials(type, scale, armor, band, bone, web, glow) {
         }
       #endif
       vec3 dye=${["vec3(1.,.119,.021)", "vec3(.21,.72,1.)", "vec3(.75,.35,.075)"][type]};
-      outgoingLight=outgoingLight*mix(.52,.98,thin)+dye*thickness*(trans+.048);
+      float marrow=texture2D(map,vec2(.21,.17)+vMapUv*vec2(.62,.67)).r;
+      float tissueMask=.67+.39*marrow;
+      outgoingLight=(outgoingLight*mix(.4,1.,thin)+dye*thickness*(trans+.028))*tissueMask;
       #include <opaque_fragment>
     `,
       );
