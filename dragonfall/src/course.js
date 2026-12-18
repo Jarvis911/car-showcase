@@ -88,7 +88,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   const fx = particles(world, map);
 
   const trick = rollControl();
-  const wake = downwash(world, map);
+  const wake = downwash(world, map, land.charge);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const transform = ignitionFX(world, vehicle, reduced);
   let rollRate = 0,
@@ -119,6 +119,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
   world.add(flare);
   const radiance = new T.PointLight(0xff6b20, 0, 18);
   world.add(radiance);
+  const lighting = lights && { ...lights, radiance };
   let mode,
     d,
     x,
@@ -151,8 +152,8 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     rollRate = pressure = pursuit = wet = 0;
     scene.background = null;
     scene.fog = new T.FogExp2(0x8899aa, 0.0039);
-    mode = view === "fly" ? "fly" : "drive";
-    d = mode === "fly" ? launch : 0;
+    mode = view === "fly" || view === "storm" ? "fly" : "drive";
+    d = view === "storm" ? 738 : mode === "fly" ? launch : 0;
     x =
       vx =
       vy =
@@ -167,6 +168,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       entry =
       flightTime =
         0;
+    if (mode === "fly") x = east(d);
     roll = 0;
     pitch = -0.042;
     phase = 0;
@@ -177,6 +179,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
     finished = false;
     flare.material.color.set(drake.glow);
     radiance.color.set(drake.glow);
+    radiance.distance = 18;
     land.reset();
   }
   function frame(dt, t) {
@@ -486,7 +489,7 @@ export async function course(scene, camera, keys, update, ending, map, lights) {
       t,
       camera,
       scene,
-      lights,
+      lighting,
       x + arc.x,
       y + arc.y,
       drake,

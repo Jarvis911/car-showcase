@@ -72,21 +72,31 @@ export function hit(start = 115, end = 40, vol = 0.28, len = 0.53) {
   o.start();
   o.stop(t + len + 0.03);
 }
-export function thunder() {
+export function thunder(side = 0) {
   if (!enabled) return;
   const t = context.currentTime;
   const noise = context.createBufferSource();
   noise.buffer = wind.buffer;
   const low = context.createBiquadFilter(),
     amp = context.createGain();
-  low.frequency.setValueAtTime(630, t);
+  // Near strikes crack on the leading side before the low echo fills the gorge.
+  if (side) {
+    const pan = context.createStereoPanner();
+    pan.pan.setValueAtTime(side * 0.74, t);
+    pan.pan.linearRampToValueAtTime(-side * 0.23, t + 0.21);
+    pan.pan.linearRampToValueAtTime(0, t + 0.63);
+    amp.connect(pan).connect(master);
+  } else amp.connect(master);
+  low.frequency.setValueAtTime(side ? 4800 : 630, t);
+  if (side) low.frequency.exponentialRampToValueAtTime(620, t + 0.095);
   low.frequency.exponentialRampToValueAtTime(76, t + 1.57);
   amp.gain.setValueAtTime(0, t);
-  amp.gain.linearRampToValueAtTime(3.1, t + 0.052);
+  if (side) amp.gain.linearRampToValueAtTime(0.87, t + 0.004);
+  amp.gain.linearRampToValueAtTime(3.1, t + (side ? 0.115 : 0.052));
   amp.gain.exponentialRampToValueAtTime(0.84, t + 0.33);
   amp.gain.linearRampToValueAtTime(1.79, t + 0.51);
   amp.gain.exponentialRampToValueAtTime(0.001, t + 2.84);
-  noise.connect(low).connect(amp).connect(master);
+  noise.connect(low).connect(amp);
   rumble = noise;
   noise.start();
   noise.stop(t + 2.97);

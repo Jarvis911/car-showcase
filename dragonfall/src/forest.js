@@ -189,7 +189,7 @@ export function forestBuilder(rand, rock) {
    `,
       );
     shader.fragmentShader =
-      `uniform float tide; uniform vec3 rider,joints[4]; varying vec3 flow;
+      `uniform float tide,discharge; uniform vec3 rider,joints[4],forks[2]; varying vec3 flow;
       float stroke(vec2 p,vec2 a,vec2 b,float w,float tip){
         vec2 d=b-a;
         float s=clamp(dot(p-a,d)/max(.001,dot(d,d)),0.,1.);
@@ -250,6 +250,21 @@ export function forestBuilder(rand, rock) {
        vec3 reflected=reflect(ray,normalize(vec3(.047*a,1.,.036*b)));
        vec3 glint=horizon(reflected);
        water+=glint*(.052+.24*pow(1.-abs(ray.y),4.))*reflectivity;
+    }
+    // Project the two channels into the river, broken up by the same ripples
+    // as the silhouette. Restrict this cost to the low crossing.
+    if(discharge>0. && altitude<40. && abs(trail)<50.){
+       float level=rider.y-altitude;
+       vec2 probe=flow.zy+vec2(.33*swirl+.27*b,.29*g+.32*a);
+       for(int i=0;i<2;i++){
+          vec3 fork=forks[i];
+          vec2 foot=mirrorPoint(vec3(fork.x,level,fork.z),level);
+          vec2 bend=mirrorPoint(fork,level);
+          vec2 crown=mirrorPoint(fork+vec3((.5-float(i))*19.,19.,0.),level);
+          float glare=max(stroke(probe,foot,bend,1.9,1.15),stroke(probe,bend,crown,1.15,.35));
+          float core=max(stroke(probe,foot,bend,.33,.18),stroke(probe,bend,crown,.18,.075));
+          water+=discharge*(.21+.79*eddy)*vec3(.24,.64,1.)*(glare+3.*core);
+       }
     }
     float bodyShade=exp(-lateral*lateral*.28-trail*trail*.032);
     float wingShade=exp(-lateral*lateral*.014-(trail-.72)* (trail-.72)*.23);

@@ -5,14 +5,14 @@ import { smoke } from "./breath";
 
 // Sample the actual outermost finger bones. Keep old samples in world space
 // as the rider turns. Use elapsed time rather than frame count for the fade.
-export function downwash(world, map) {
+export function downwash(world, map, charge) {
   const clock = { value: 0 },
     humidity = { value: 0 };
   const ribbon = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    uniforms: { clock, humidity, mist: { value: smoke() } },
+    uniforms: { clock, humidity, charge, mist: { value: smoke() } },
     vertexShader: `
       varying vec2 st;
       void main(){
@@ -21,14 +21,17 @@ export function downwash(world, map) {
       }`,
     fragmentShader: `
       varying vec2 st;
-      uniform float clock,humidity;
+      uniform float clock,humidity,charge;
       uniform sampler2D mist;
       void main(){
         float seed=texture2D(mist,vec2(st.x*.71+clock*.31,.12*st.y+clock*.17)).r;
         float f=2.*st.y-1.+(seed-.5)*st.x;
         float filaments=exp(-46.*f*f)+.57*exp(-4.*f*f);
         float fade=smoothstep(0.,.09,st.x)*(1.-smoothstep(.16,1.,st.x));
-        gl_FragColor=vec4(.78,.86,.96,filaments*fade*humidity*seed);
+        float spark=charge*(.52+.48*sin(42.*st.x+seed*8.-clock*19.));
+        float glow=charge*exp(-8.*f*f)*(.17+.39*spark);
+        vec3 tint=mix(vec3(.78,.86,.96),vec3(.17,.59,1.),charge);
+        gl_FragColor=vec4(tint,fade*(filaments*humidity*seed+glow));
         #include <colorspace_fragment>
       }`,
   });

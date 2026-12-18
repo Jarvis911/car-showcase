@@ -1,6 +1,7 @@
 import * as T from "three";
 import { V, clamp, mesh, lerp } from "./forge";
 import { east, height, storm, moisture, banks, ease } from "./route";
+import { nearStrike } from "./lightning";
 import { thunder } from "./audio";
 
 // Soft billows with an illuminated upper lip and a cooler, heavier base.
@@ -230,7 +231,10 @@ export function weather(parent, sky, map, rand) {
     cloud: { value: 0 },
     bolt: { value: 0 },
   };
-  distanceHaze(parent, uniforms);
+  const charge = { value: 0 };
+  const discharge = { value: 0 };
+  const forks = { value: [V(), V()] };
+  distanceHaze(parent, { ...uniforms, discharge, forks });
   const dome = mesh(
     parent,
     new T.PlaneGeometry(2, 2),
@@ -277,16 +281,18 @@ export function weather(parent, sky, map, rand) {
     }
   }
   const strikes = [
-    { at: 850, d: 999, side: -1 },
     { at: 1030, d: 1152, side: 1 },
     { at: 1220, d: 1360, side: -1 },
-    { at: 1432, d: 1550, side: 1 },
   ];
   for (const s of strikes) {
     s.object = fork(parent, s, map, rand);
     s.object.name = "Lightning";
   }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const crossings = [
+    nearStrike(parent, map, 850, -1, reduced),
+    nearStrike(parent, map, 1432, 1, reduced),
+  ];
   const drops = Array.from({ length: 820 }, () => [rand(), rand(), rand()]);
   const rainGeo = new T.BufferGeometry(),
     lines = new T.BufferAttribute(new Float32Array(drops.length * 6), 3);
@@ -307,7 +313,7 @@ export function weather(parent, sky, map, rand) {
   const afterglow = new T.Color(0xffac65),
     sunset = new T.Color(0xffd9b2),
     cool = new T.Color(0xa6cfff);
-  function frame(d, t, camera, scene, lights, x, y) {
+  function frame(d, t, camera, scene, lights, x, y, dragon) {
     const squall = storm(d),
       wet = moisture(d, y),
       cam = camera.position;
@@ -330,6 +336,30 @@ export function weather(parent, sky, map, rand) {
       flash = Math.max(flash, amount);
     }
     if (reduced) flash *= 0.1;
+    let close = 0,
+      source,
+      clearing = 0;
+    charge.value = 0;
+    for (const crossing of crossings) {
+      const strength = crossing.frame(d, t, x, y, dragon);
+      if (strength > 0) {
+        close = strength;
+        source = crossing.source;
+        forks.value = crossing.forks;
+      }
+      const offset = d - crossing.at;
+      if (!reduced)
+        charge.value = Math.max(
+          charge.value,
+          ease(4, 16, offset) * (1 - ease(20, 80, offset)),
+        );
+      clearing = Math.max(
+        clearing,
+        ease(-52, -9, offset) * (1 - ease(22, 66, offset)),
+      );
+    }
+    discharge.value = close;
+    flash = Math.max(flash, close);
     uniforms.cloud.value = squall;
     uniforms.bolt.value = flash;
     for (const { o, x: base, d: z, offset } of clouds) {
@@ -344,6 +374,7 @@ export function weather(parent, sky, map, rand) {
         base + Math.sin(0.32 * t + offset) * 7 + Math.sign(dx) * wake * 12;
       o.material.opacity =
         (0.49 + wet * 0.09) *
+        (1 - clearing * 0.57) *
         (1 - 0.64 * wake) *
         ease(2, 27, ahead) *
         (1 - ease(220, 337, ahead));
@@ -357,7 +388,8 @@ export function weather(parent, sky, map, rand) {
       .copy(sunFog)
       .lerp(stormFog, squall)
       .lerp(white, wet * 0.47 + flash * 0.34);
-    scene.fog.density = 0.00395 + 0.00153 * squall + 0.0093 * wet;
+    scene.fog.density =
+      0.00395 + 0.00153 * squall + 0.0093 * wet * (1 - 0.52 * clearing);
     if (lights) {
       const dusk = ease(1510, 1720, d);
       // A warm, low source at the visible sun and skylight scattered by
@@ -374,15 +406,23 @@ export function weather(parent, sky, map, rand) {
       lights.side.color.set(0x9bd5ff);
       if (flash > 0.002) {
         const strike = strikes.find((s) => s.object.visible);
-        if (strike) {
-          const source = strike.object.children.at(-1).position;
+        if (strike) source = strike.object.children.at(-1).position;
+        if (source) {
           lights.side.position.set(
             source.x - x,
-            source.y - y + 28,
+            source.y - y + (close ? 2 : 28),
             source.z + d,
           );
           lights.side.color.set(0xc7dcff);
         }
+      }
+      if (close && lights.radiance) {
+        // Reuse the ignition light for local spill on the wing and cliff.
+        const lamp = lights.radiance;
+        lamp.position.copy(source);
+        lamp.color.set(0x71bfff);
+        lamp.distance = 42;
+        lamp.intensity = 1280 * close;
       }
       lights.sun.color.copy(sunset).lerp(cool, squall).lerp(afterglow, dusk);
       lights.sun.intensity =
@@ -410,9 +450,11 @@ export function weather(parent, sky, map, rand) {
     return squall;
   }
   return {
+    charge,
     frame,
     reset() {
       for (const s of strikes) s.heard = false;
+      for (const crossing of crossings) crossing.reset();
     },
   };
 }

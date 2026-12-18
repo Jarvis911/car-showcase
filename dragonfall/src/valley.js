@@ -397,6 +397,7 @@ export async function valley(parent, glow) {
   return {
     sky,
     reset: air.reset,
+    charge: air.charge,
     frame(d, t, camera, scene, lights, x, y, dragon) {
       updateSites(d, t);
       road.visible = d < 264;
@@ -404,7 +405,7 @@ export async function valley(parent, glow) {
       woods.streamTime.value = t;
       woods.rider.value.set(x, y, -d);
       if (y < -97) woods.pose(dragon);
-      return air.frame(d, t, camera, scene, lights, x, y);
+      return air.frame(d, t, camera, scene, lights, x, y, dragon);
     },
   };
 }

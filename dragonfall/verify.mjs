@@ -5,7 +5,7 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
   await page.goto("http://localhost:5174/");
   const runs = await page.evaluate(async () => {
     const { course } = await import("/src/course.js");
@@ -36,6 +36,10 @@ try {
     );
     const world = scene.children[1],
       car = world.children[0];
+    const crossings = world.children[1].children.filter(
+      (o) => o.name === "Forked lightning",
+    );
+    if (crossings.length !== 2) throw Error("Missing storm crossings");
     const result = [];
     for (const [dt, control] of [
       [1 / 30, 0],
@@ -45,11 +49,17 @@ try {
       [1 / 30, 3],
       [0.08, 4],
       [1 / 60, 5],
+      [1 / 30, 6],
     ]) {
       finished = false;
       keys.clear();
       status = null;
-      ride.start(control === 2 ? "fly" : "ride", dragon);
+      ride.start(
+        control === 6 ? "storm" : control === 2 ? "fly" : "ride",
+        dragon,
+      );
+      const anchors = new Map();
+      const joined = new Set();
       let air = 0,
         rolls = 0,
         prev = Infinity,
@@ -114,6 +124,27 @@ try {
             )
           )
             lightning = true;
+          for (const crossing of crossings) {
+            if (!crossing.visible) continue;
+            if (!anchors.has(crossing))
+              anchors.set(crossing, crossing.position.clone());
+            if (!anchors.get(crossing).equals(crossing.position))
+              throw Error("Lightning moved after striking");
+            const contacts = crossing.children[1];
+            if (!contacts.visible) continue;
+            for (const [j, arc] of contacts.children.entries()) {
+              const p = arc.geometry.attributes.position;
+              const start = V()
+                .fromBufferAttribute(p, 0)
+                .add(crossing.position);
+              if (
+                !p.array.every(Number.isFinite) ||
+                start.distanceTo(dragon.tips[j].getWorldPosition(tip)) > 0.0001
+              )
+                throw Error("Arc detached from wingtip");
+            }
+            joined.add(crossing);
+          }
           descent = Math.max(descent, -y);
         }
       }
@@ -125,6 +156,7 @@ try {
         bad,
         finished,
         modes: [...modes],
+        crossings: joined.size,
         fog,
         bank,
         lightning,
@@ -142,7 +174,8 @@ try {
     assert.ok(r.finished && r.lightning && r.trees);
     assert.ok(r.fog > 0.011 && r.bank > 0.1 && r.descent > 78);
     if (r.control >= 3) assert.ok(r.rolls > 12 && r.bank > 5.6);
-    if (r.control === 2) assert.deepEqual(r.modes, ["fly"]);
+    assert.equal(r.crossings, 2);
+    if (r.control === 2 || r.control === 6) assert.deepEqual(r.modes, ["fly"]);
     else {
       assert.deepEqual(r.modes, ["drive", "fall", "fly"]);
       assert.ok(r.air > 1.35 && r.air < 1.85);

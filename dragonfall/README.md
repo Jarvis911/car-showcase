@@ -16,6 +16,8 @@ Vaelor has hooked leading edges, Nivara has longer swept fingers and Rhaen has a
 
 Press **P** or tap the camera in the viewer or during a ride to freeze the scene. Drag to orbit, pinch or scroll to zoom, and change the field of view with the slider. **9:16** pulls the camera back on wide screens and frames a vertical shot. **Save PNG** exports a clean 1080 × 1920 image in portrait mode or an image with a 1920-pixel long edge in screen mode. Press **P**, **Escape** or **Return** to continue.
 
+Open [Fly the storm](https://dragonfall-tianmen.vercel.app/?storm) or choose **Fly the storm** from the pause menu to start a few seconds before the first close strike. The same crossings happen on a full ride. Watch for the first fork as you climb out of the pines and another beside the falls on the low river pass. Try a barrel roll as the sky lights up. The electrical arcs follow the wingtips, and the glow lingers in the wake. Reduced motion dims the strike and disables the wing arcs and charged trails.
+
 For a sunset photo, wait for the mist to clear on the last climb and the first floating lanterns to appear. For a storm shot, watch for the suspension bridge after the first pair of waterfalls.
 
 ## Play
@@ -51,7 +53,7 @@ With the development server running, set CHROME_PATH to a local Chromium executa
 - `node photo-test.mjs` tests photo mode in the viewer and on a touch viewport, including a 1080 × 1920 PNG download. Set URL to test the standalone HTML served over HTTP.
 - `node geometry.mjs` checks mesh indices, bone weights, eyelid closure, chest deformation and animated vertex positions across all three dragons.
 - `node inspect.mjs 0` captures model, eye, breath and flight views. Set COUNT=6 to include a blink. Choose 1 for Nivara or 2 for Rhaen.
-- `node verify.mjs` simulates seven runs including repeated barrel rolls at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, wingtip clearance above river level and finish.
+- `node verify.mjs` simulates eight runs including the storm shortcut and repeated barrel rolls at different time steps and checks the free fall, flight path, storm, cloud cover, steering limits, both world-locked lightning strikes, wing arc alignment, wingtip clearance above river level and finish.
 - `node smoke.mjs` checks the mobile menu, route, pause, resume, return and 3D controls with audio enabled.
 - `node timeline.mjs` records test screenshots for the drive, tumble, transformation, storm, forest and finish. Add MOBILE=1 for portrait framing. Set STUNTS=1 to check the speed toggle, clean view and barrel rolls. This uses an instrumented development build.
 - `node test.mjs viewer` captures the viewer and head detail. Test screenshots go to /tmp.
