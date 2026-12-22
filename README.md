@@ -2,7 +2,22 @@
 
 [Open the studio](https://gt3-rs-studio.vercel.app/) · [Start filming in Miami](https://gt3-rs-studio.vercel.app/#film/miami) · [Drive](https://gt3-rs-studio.vercel.app/#drive)
 
-Inspect a silver 2023 Porsche 911 GT3 RS, take a car out on the road, or direct a short 3D film. Four 576-metre loops are designed for portrait video. All four cars work in every setting. The GT3 RS has additional interactive mechanisms and an instrumented cockpit.
+Use the make at the top left to switch between five interactive cars. The Porsche also opens Drive, Film and the Noob vs Pro comparison. Drive and Film retain their four touring cars and four 576-metre loops.
+
+## Garage
+
+| Model | Engine | Close-up |
+| --- | --- | --- |
+| [Ferrari LaFerrari](https://gt3-rs-studio.vercel.app/?car=laferrari) | 6.3 L V12 | [Open the clamshell](https://gt3-rs-studio.vercel.app/?car=laferrari#bay) |
+| [Lamborghini Centenario](https://gt3-rs-studio.vercel.app/?car=centenario) | 6.5 L V12 | [Raise the doors](https://gt3-rs-studio.vercel.app/?car=centenario#open) |
+| [McLaren P1](https://gt3-rs-studio.vercel.app/?car=p1) | 3.8 L twin-turbo V8 | [Sit behind the wheel](https://gt3-rs-studio.vercel.app/?car=p1#cockpit) |
+| [Toyota Supra Mk IV](https://gt3-rs-studio.vercel.app/?car=supra) | 3.0 L twin-turbo inline-six | [Inspect the 2JZ-GTE](https://gt3-rs-studio.vercel.app/?car=supra#engine) |
+
+Select a panel or use **Inspect**. Choose **Engine stand**, then **Remove covers** and **Cutaway**. Press **Run** or drag the crank through two revolutions. Choose any wheel and press **Separate tire** to inspect the brake, rim and tire. Drag to orbit, pinch or scroll to zoom and press **H** for a clean frame. The camera saves a PNG.
+
+The garage loads a single vehicle at a time. `src/garage/assemblies.json` records alternating exclusive triangle ends and part IDs in mesh traversal order. The entries match the GLBs under `public/tour`. Reordering geometry or changing mesh compression can invalidate those assignments. IDs 1–7 cover doors, lids, steering and glazing. IDs 10–21 cover tires, rims and brake assemblies in front-left, front-right, rear-left, rear-right order. ID 22 selects interior trim and 99 omits replaced geometry. The mechanical assemblies and motion are illustrative. See [the model credits](public/credits.txt) for authors and licenses.
+
+Run `node tests/garage.mjs` against the local Vite server, or point `URL` at a served build.
 
 ![Silver 911 GT3 RS on a palm-lined boulevard in Miami at sunset](public/miami.webp)
 

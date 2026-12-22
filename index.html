@@ -7,7 +7,6 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#eeeef0" />
-    <link rel="preload" href="/rs.glb" as="fetch" crossorigin />
     <title>911 GT3 RS — Interactive Studio &amp; Film Tours</title>
     <meta
       name="description"
@@ -45,7 +44,7 @@
       </filter>
     </svg>
     <main id="studio" aria-label="Interactive 3D car viewer">
-      <img id="poster" src="/studio.webp" alt="" fetchpriority="high" />
+      <img id="poster" data-src="/studio.webp" alt="" fetchpriority="high" />
       <canvas
         id="viewport"
         aria-label="911 GT3 RS. Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Select a part to inspect it."
@@ -575,7 +574,9 @@
       <p id="export-message" role="alert" hidden></p>
       <p class="credit-line">
         Include the
-        <a href="/credits.txt" target="_blank" rel="noopener">model credit</a>
+        <a id="model-credits" href="/credits.txt" target="_blank" rel="noopener"
+          >model credit</a
+        >
         when posting.
         <button id="copy-credit">Copy credit</button>
       </p>
@@ -641,6 +642,6 @@
         </p>
       </section>
     </dialog>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/entry.js"></script>
   </body>
 </html>

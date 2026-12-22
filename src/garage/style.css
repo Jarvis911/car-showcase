@@ -1,0 +1,362 @@
+.fleet {
+  position: relative;
+  pointer-events: auto;
+  z-index: 9;
+}
+.fleet .choose {
+  height: var(--button);
+  gap: 8px;
+}
+.fleet svg {
+  width: 15px;
+  height: 15px;
+}
+#inventory,
+#components {
+  position: absolute;
+  background: var(--float);
+  backdrop-filter: blur(28px);
+  border-radius: 21px;
+  padding: 9px;
+  box-shadow: 0 14px 56px #181c2b24;
+  z-index: 10;
+  max-height: 70dvh;
+  overflow-y: auto;
+}
+#inventory {
+  top: calc(100% + 9px);
+  left: 0;
+  width: min(301px, 86vw);
+}
+#inventory a,
+#components button[data-part] {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 15px;
+  border-radius: 13px;
+  width: 100%;
+}
+#inventory span,
+#components p,
+#components small {
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+#inventory strong {
+  font-weight: 630;
+  letter-spacing: -0.03em;
+}
+#inventory a:hover,
+#components button[data-part]:hover {
+  background: var(--edge);
+}
+#inventory a[aria-current] strong:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 2px 0;
+  border-radius: 100%;
+  background: var(--red);
+}
+.showroom .marque {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-weight: 820;
+  font-size: clamp(15px, 1.4vw, 26px);
+}
+.showroom h1 {
+  font-size: clamp(44px, 5.5vw, 114px);
+  letter-spacing: -0.082em;
+  font-weight: 770;
+  line-height: 0.95;
+  font-style: italic;
+}
+.showroom .title {
+  pointer-events: none;
+}
+#components {
+  right: var(--pad);
+  top: calc(6vh + var(--button));
+  width: min(312px, 90vw);
+  padding: 13px;
+  max-height: 76dvh;
+}
+#components > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 14px;
+  font-size: 1.4rem;
+  letter-spacing: -0.045em;
+}
+#components p {
+  margin: 3px 14px 12px;
+}
+#components small {
+  line-height: 1.55;
+  display: block;
+  margin: 16px 14px;
+}
+#components a {
+  color: inherit;
+}
+#components [data-part] svg {
+  width: 16px;
+  height: 16px;
+}
+.showroom #clean {
+  position: absolute;
+  right: var(--pad);
+  bottom: calc(5.45vh + var(--button) + 12px);
+  background: var(--float);
+}
+.showroom.clean :is(header, footer, .title, #context),
+.showroom.inCar :is(.title, .paint, .utilities),
+.showroom.detailMode .title,
+.showroom.detailMode .paint,
+.showroom.detailMode .selector {
+  display: none;
+}
+.showroom.clean #clean {
+  opacity: 0.08;
+}
+.showroom.clean #clean:hover {
+  opacity: 0.86;
+}
+.showroom.detailMode footer {
+  justify-content: flex-end;
+}
+.showroom #loading,
+#context {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  border-radius: 60px;
+  background: var(--float);
+  box-shadow: 0 10px 30px #17171f11;
+  backdrop-filter: blur(18px);
+  padding: 5px;
+  white-space: nowrap;
+}
+.showroom #loading {
+  top: 48%;
+  padding: 15px 24px;
+}
+#context {
+  bottom: 5.45vh;
+  gap: 0.23rem;
+  z-index: 2;
+}
+#context button {
+  height: var(--button);
+  border-radius: 50px;
+  padding: 0 16px;
+  font-size: 0.94rem;
+}
+#context button:hover {
+  background: var(--edge);
+}
+#context button:last-child,
+.showroom #lights[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--sheet);
+}
+#context input {
+  accent-color: var(--red);
+  width: clamp(80px, 12vw, 215px);
+}
+.showroom.detailMode header {
+  background: var(--float);
+  border-radius: 50px;
+  padding: 4px 8px 4px 20px;
+  backdrop-filter: blur(18px);
+}
+.showroom:not(.ready) :is(.tools, footer, #clean) {
+  visibility: hidden;
+}
+@media (max-width: 920px) {
+  .showroom .title {
+    top: 15%;
+  }
+  .showroom .paint .swatch {
+    width: 23px;
+  }
+  .showroom .paint #colors {
+    gap: 11px;
+  }
+  .showroom #view {
+    width: 8rem;
+  }
+  .showroom #context {
+    left: var(--pad);
+    transform: none;
+  }
+}
+@media (max-width: 740px), (orientation: portrait) {
+  .showroom .marque {
+    font-size: clamp(11px, 3.4vw, 18px);
+    letter-spacing: 0.089em;
+  }
+  .showroom .tools {
+    gap: 4px;
+  }
+  .showroom #inspect {
+    padding: 0 13px;
+  }
+  .showroom #inspect svg {
+    display: none;
+  }
+  .showroom .selector {
+    bottom: 61px;
+  }
+  .showroom #colors {
+    gap: 10px;
+  }
+  .showroom .paint .swatch {
+    width: clamp(16px, 4.77vw, 26px);
+  }
+  .showroom .utilities {
+    gap: 5px;
+  }
+  .showroom footer {
+    bottom: 4vh;
+  }
+  .showroom #clean {
+    bottom: calc(4vh + 61px);
+  }
+  .showroom #context {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(4vh + 58px);
+    gap: 0;
+    font-size: 0.85rem;
+  }
+  .showroom.inCar #context {
+    bottom: 4vh;
+  }
+  .showroom #context button {
+    height: 37px;
+    font-size: 12px;
+    padding: 0 10px;
+    gap: 4px;
+  }
+  .showroom #context input {
+    width: 20vw;
+  }
+  .showroom.detailMode #clean {
+    bottom: 4vh;
+    right: auto;
+    left: var(--pad);
+  }
+  .showroom.detailMode.clean #clean {
+    bottom: 4vh;
+  }
+  .showroom .title {
+    top: 15%;
+  }
+  .showroom h1 {
+    font-size: min(13vw, 75px);
+  }
+  .showroom .choose {
+    gap: 3px;
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  .showroom .title {
+    top: 21%;
+  }
+  .showroom h1 {
+    font-size: 34px;
+    margin-top: 7px;
+  }
+  .showroom .selector {
+    bottom: 0;
+  }
+  .showroom .paint {
+    transform: scale(0.78);
+    transform-origin: 0 50%;
+  }
+  .showroom #clean {
+    bottom: calc(5vh + 45px);
+  }
+  .showroom #context {
+    bottom: 4vh;
+    left: var(--pad);
+    transform: none;
+  }
+  .showroom.detailMode #clean {
+    right: var(--pad);
+    left: auto;
+    bottom: calc(4vh + 46px);
+  }
+}
+@media (max-width: 510px) {
+  #studio:not(.showroom) .choose .brand {
+    width: 24vw;
+  }
+  #studio:not(.showroom) .choose {
+    gap: 3px;
+  }
+  .showroom.detailMode header {
+    padding-left: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .showroom .marque {
+    letter-spacing: 0;
+  }
+  .showroom .tools button {
+    font-size: 12px;
+  }
+  .showroom .utilities button {
+    width: 34px;
+    height: 34px;
+  }
+  .showroom #inspect {
+    padding: 0 8px;
+  }
+  .showroom #context button {
+    padding: 0 7px;
+  }
+}
+.showroom #loading {
+  bottom: auto;
+}
+.showroom .choose {
+  height: var(--button);
+}
+.showroom.detailMode header {
+  pointer-events: auto;
+}
+.showroom.detailMode .choose {
+  pointer-events: auto;
+}
+.showroom.detailMode #context button {
+  flex-shrink: 0;
+}
+.showroom #context {
+  max-width: 97vw;
+}
+.showroom #context input {
+  min-width: 42px;
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .showroom .selector {
+    bottom: max(7.8vh, 56px);
+  }
+  .showroom .paint {
+    bottom: max(17vh, 119px);
+  }
+  .showroom #clean {
+    bottom: calc(4vh + max(7.8vh, 56px));
+  }
+  .showroom.detailMode #clean {
+    bottom: 4vh;
+  }
+}

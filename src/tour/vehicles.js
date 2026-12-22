@@ -24,7 +24,7 @@ export function loadVehicle(id) {
     );
   return inventory.get(id);
 }
-async function build(id) {
+export async function build(id, garage = false) {
   const { scene: root } = await new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
     .loadAsync(vehicleList[id].url);
@@ -73,7 +73,7 @@ async function build(id) {
     finish([30, 42, 36], 0xacb2bd, 0.89, 0.197);
   } else if (id === "supra") {
     await signFont("japan");
-    plate(root);
+    if (!garage) plate(root);
     finish([56, 10, 46, 8], 0x16151b, 0.06, 0.61);
     finish([5, 9, 25, 26, 37], 0x1a1921, 0.28, 0.3);
     finish([24, 13, 16, 49], 0xa8a6ae, 0.9, 0.2);
@@ -92,10 +92,11 @@ async function build(id) {
     finish([13], 0x16161c, 0.05, 0.63);
     finish([15, 16], 0xeaa115, 0.4, 0.32);
     finish([2], null, 0.37, 0.17);
-    highlight(
-      mats[2],
-      meshes.find((o) => o.material === mats[2]),
-    );
+    if (!garage)
+      highlight(
+        mats[2],
+        meshes.find((o) => o.material === mats[2]),
+      );
   }
   finish([p.glass], 0x14152a, 0.64, 0.137, id === "laferrari" ? 0.79 : 0.86);
   const original = mats[p.coat];
@@ -111,6 +112,7 @@ async function build(id) {
   lacquer.onBeforeCompile = occlusion;
   for (const m of meshes) if (m.material === original) m.material = lacquer;
   original.dispose();
+  if (garage) return { root, meshes, mats, lacquer, p };
   for (const m of p.head) mats[m].emissive.setRGB(3.35, 4.61, 6.98);
   for (const m of p.lamps) mats[m].emissive.setRGB(3.85, 0.003, 0.009);
   const spins = vehicleList[id].axles.map(([radius, z], index) => {
@@ -183,7 +185,7 @@ function highlight(mat, mesh) {
 }
 
 // Mount a fictional JDM plate inside the recessed cutout in the Supra bumper.
-function plate(root) {
+export function plate(root) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 384;
