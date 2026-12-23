@@ -46,7 +46,7 @@ import { createDrive } from "./drive/drive";
 import { studio } from "./studio";
 import { switches } from "./cockpit";
 import { car } from "./car";
-import { firingOrder } from "./engine/rotating";
+import { ignitionAngle, firingOrder } from "./engine/rotating";
 import { buildEngine } from "./engine";
 
 const $ = (id) => document.getElementById(id);
@@ -367,6 +367,10 @@ function closeup(id, step) {
         ? [2.88, 0.185, fit(6.08, 1.21), 0, 0.69, -1.72]
         : [-0.35, 0.26, fit(5.88, 1.15), 0, 0.607, 1.73];
     case "engine":
+      if (step === "fuel")
+        return [-1.89, 0.54, fit(1.15, 1.13), -0.354, 0.643, -0.061];
+      if (step === "ignition")
+        return [-2.92, 1.29, fit(0.37, 1.13), -0.266, 0.46, -0.031];
       if (step === "timing")
         return [
           Math.PI,
@@ -841,6 +845,26 @@ function actions() {
         actions();
         request();
       });
+      const detail = engine.cover.visible ? "fuel" : "ignition";
+      action(
+        mode === detail
+          ? "Overview"
+          : engine.cover.visible
+            ? "Fuel system"
+            : "Spark plug",
+        () => {
+          mode =
+            mode === detail
+              ? engine.cover.visible
+                ? "open"
+                : "cutaway"
+              : detail;
+          if (mode === "ignition" && !running)
+            engine.seek(ignitionAngle(-1, 0));
+          fly(closeup("engine", mode));
+          actions();
+        },
+      );
       if (!engine.cover.visible)
         action(mode === "timing" ? "Hide timing" : "Timing", () => {
           mode = mode === "timing" ? "cutaway" : "timing";
@@ -952,10 +976,13 @@ function draw(now) {
   }
   if (spinning && !flight) pose[0] += dt * 0.28;
 
-  parts.updateBays();
-  if (engine) engine.display(focused === "engine", parts.fansRear.visible);
-  if (fan) model.fans.forEach((o) => (o.rotation.y += dt * 5));
   if (running) engine.animate(dt);
+  parts.updateBays();
+  if (engine) {
+    engine.display(focused === "engine", parts.fansRear.visible);
+    engine.gear.visible = mode !== "ignition";
+  }
+  if (fan) model.fans.forEach((o) => (o.rotation.y += dt * 5));
   const t = rev ? clamp((now - rev) / 2100, 0, 1) : 0;
   const rpm = 900 + Math.round(810 * Math.sin(Math.PI * Math.sqrt(t))) * 10;
   model.dashboard(rpm, chassis);

@@ -1,3 +1,4 @@
+import { injection } from "./injection.js";
 import { valveTrain } from "./valves.js";
 import * as T from "three";
 import { finishes, kit } from "./parts.js";
@@ -21,6 +22,7 @@ export function assembly() {
     induction(shell, m, s);
   }
   ancillaries(shell, m);
+  injection(shell, fixed, m);
   const butterfly = new T.Group();
   butterfly.position.set(0, 277, -309);
   cover.add(butterfly);
@@ -28,8 +30,10 @@ export function assembly() {
   throttle(shell, m, valve);
   valve.finish();
   const drive = accessoryDrive(cover, shell, m);
-  const crank = internals(core, m),
-    cams = valveTrain(core, m);
+  const crank = internals(core, m);
+  const gear = new T.Group();
+  core.add(gear);
+  const cams = valveTrain(gear, m);
   fixed.finish();
   shell.finish();
   let angle = 0;
@@ -47,6 +51,7 @@ export function assembly() {
     core,
     base,
     butterfly,
+    gear,
     animate,
     seek,
     get angle() {

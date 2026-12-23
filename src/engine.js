@@ -1,3 +1,5 @@
+import { discharge } from "./engine/discharge.js";
+import { banks, cylinders, ignitionAngle, boreZ } from "./engine/rotating.js";
 import { applyShading } from "./engine/parts.js";
 import ao from "./engine/shading.ao?url&inline";
 import * as T from "three";
@@ -36,6 +38,16 @@ export function buildEngine(scene) {
   const engine = assembly(),
     { group, cover } = engine;
   applyShading([group], ao);
+  const arcs = discharge(
+    banks.flatMap((side) =>
+      cylinders.map((j) => ({
+        parent: engine.core,
+        side,
+        position: [side * 234.5, 0, boreZ(side, j)],
+        tdc: ignitionAngle(side, j),
+      })),
+    ),
+  );
   group.scale.setScalar(0.001);
   group.position.y = 0.46;
   const stand = new T.Group();
@@ -50,6 +62,7 @@ export function buildEngine(scene) {
   stand.position.y = 0.46;
   engine.display = (standalone, inBay) => {
     stand.visible = standalone;
+    if (standalone) arcs(engine.angle);
     // The installed crank and valvetrain are completely enclosed.
     engine.core.visible = standalone;
     group.visible = standalone || inBay;

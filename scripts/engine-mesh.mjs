@@ -1,7 +1,10 @@
 // Stream positions, normals and triangle indices for the offline occlusion bake.
 import { assembly } from "../src/engine/assembly.js";
 import { assemblies } from "../src/bays/assembly.js";
+import { assembly as garage } from "../src/garage/motor/assembly.js";
 function getParts() {
+  if (process.argv.includes("--garage"))
+    return garage(process.argv.at(-1)).parts;
   if (process.argv.includes("--bays")) {
     const { groups, fuse } = assemblies();
     fuse.rotation.x = -1.26;

@@ -54,7 +54,17 @@ def bake(target, other, strength, samples=64):
     return np.round(255 * light[reverse]).astype('u1').tobytes()
 
 
-if '--bays' in sys.argv:
+if '--garage' in sys.argv:
+    vehicle = sys.argv[-1]
+    crank, cast, service, cover, drive = (group() for _ in range(5))
+    (root / 'public/tour' / (vehicle + '.ao')).write_bytes(
+        bake(crank, [], .72, 32) +
+        bake(cast, [], .84, 32) +
+        bake(service, [cast], .9, 32) +
+        bake(cover, [cast, service], .92, 32) +
+        bake(drive, [cast, service], .76, 32)
+    )
+elif '--bays' in sys.argv:
     (root / 'src/bays/shading.ao').write_bytes(
         b''.join(bake(group(), [], strength) for strength in [.80, .67, .73, .68])
     )

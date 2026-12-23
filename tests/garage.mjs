@@ -66,6 +66,14 @@ try {
     await save("bay");
     await click("#stand");
     const full = await changed();
+    const view = page.locator("#engineView");
+    await view.selectOption("spark");
+    await page.locator("#crank").fill("217");
+    assert.equal(await page.locator("#degrees").textContent(), "217°");
+    assert.notEqual(await changed(), full);
+    await view.selectOption("gas");
+    assert.notEqual(await changed(), full);
+    await view.selectOption("all");
     await click("#layer");
     await click("#layer");
     const cut = await changed();

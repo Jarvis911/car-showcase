@@ -360,3 +360,40 @@
     bottom: 4vh;
   }
 }
+
+#engineTools {
+  position: absolute;
+  top: calc(clamp(22px, 3.6vh, 60px) + var(--button) + 18px);
+  left: var(--pad);
+  display: flex;
+  align-items: center;
+  background: var(--float);
+  backdrop-filter: blur(18px);
+  border-radius: 30px;
+  padding: 0 15px;
+  box-shadow: 0 6px 22px #17171f0b;
+  font-size: 0.87rem;
+  font-weight: 550;
+}
+#engineView {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  padding: 10px 0;
+  cursor: pointer;
+}
+#engineView option {
+  color: var(--text);
+  background: var(--sheet);
+}
+#degrees {
+  font-variant-numeric: tabular-nums;
+  min-width: 4em;
+  text-align: right;
+  margin-left: 10px;
+  border-left: 1px solid var(--edge);
+}
+.showroom.clean #engineTools {
+  display: none;
+}

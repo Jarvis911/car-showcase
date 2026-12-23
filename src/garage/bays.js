@@ -20,7 +20,57 @@ import {
   inscription,
 } from "./hardware";
 
-export function bay(parent, z, y, width, depth, service = false) {
+// The four throttle bores of the V12 connect to remote air boxes.
+// Coordinates are relative to the bay lip, in metres.
+function intakeDucts(p) {
+  for (const s of pair) {
+    const x = s * 0.414;
+    box(p, black, x, -0.092, 0, 0.158, 0.19, 0.623, 0.038);
+    box(p, steel, x, -0.014, 0, 0.166, 0.017, 0.627, 0.008);
+    box(p, rubber, x, -0.003, 0, 0.151, 0.029, 0.595, 0.013);
+    for (let i = -8; i <= 8; i++)
+      box(p, black, x, 0.011, 0.031 * i, 0.108, 0.008, 0.012, 0.004);
+    for (const f of pair) {
+      for (const z of [-0.28, 0, 0.28]) bolt(p, x + 0.067 * f, 0.008, z);
+      const inlet = 0.094 * s,
+        port = 0.428 * f;
+      pipe(
+        p,
+        rubber,
+        0.047,
+        [inlet, 0.064, port - f * 0.011],
+        [inlet, 0.064, port + f * 0.027],
+        [s * 0.132, 0.053, f * 0.498],
+        [s * 0.244, 0.025, f * 0.486],
+        [s * 0.35, 0.009, f * 0.398],
+        [x, -0.071, f * 0.277],
+      );
+      cyl(p, steel, inlet, 0.064, port, 0.051, 0.012, "z");
+      for (let j = 1; j < 6; j++)
+        ring(p, black, inlet, 0.064, port + j * f * 0.005, 0.047, 0.002);
+      cyl(p, black, x, -0.07, f * 0.298, 0.057, 0.035, "z");
+      ring(p, alloy, x, -0.07, f * 0.31, 0.054, 0.003);
+      for (let j = 0; j < 3; j++) {
+        const off = 0.009 * j;
+        pipe(
+          p,
+          j === 1 ? steel : rubber,
+          0.004,
+          [s * 0.377, -0.023, f * 0.243],
+          [s * (0.33 + off), -0.025, f * 0.206],
+          [s * (0.317 + off), -0.032, f * 0.11],
+          [s * (0.284 + off), -0.046, f * 0.04],
+          [s * (0.255 + off), -0.083, f * 0.018],
+        );
+      }
+      box(p, alloy, s * 0.336, -0.021, f * 0.164, 0.041, 0.009, 0.014, 0.003);
+      bolt(p, s * 0.336, -0.014, f * 0.164);
+    }
+    box(p, black, s * 0.492, -0.11, 0.546, 0.162, 0.25, 0.12, 0.013);
+  }
+}
+
+export function bay(parent, z, y, width, depth, service = false, id) {
   const p = group(parent, 0, y, z),
     w = width / 2,
     h = depth / 2;
@@ -72,6 +122,7 @@ export function bay(parent, z, y, width, depth, service = false) {
   cyl(p, steel, x, -0.021, h - 0.133, 0.045, 0.024);
   cyl(p, gold, x, -0.003, h - 0.133, 0.032, 0.02, "y", 12);
   box(p, rubber, x, 0.008, h - 0.133, 0.046, 0.009, 0.009);
+  if (id === "centenario") intakeDucts(p);
   if (service) {
     const c = group(p, -0.096, -0.055, -0.048);
     box(c, rubber, 0, -0.1, 0, 0.31, 0.183, 0.2, 0.012);

@@ -122,6 +122,7 @@ export async function mount(id, [make, model], picker) {
    .join("")}
  <small>Mechanical details and motion are illustrative. <a href="${credits}" ${credits?.startsWith("data:") ? 'download="Credits.txt"' : 'target="_blank" rel="noopener"'}>Model credits</a></small></aside>
  <div id="loading" role="status">Loading ${model}…</div>
+ <div id="engineTools" hidden><select id="engineView" aria-label="Engine close-up"></select><span id="degrees"></span></div>
  <div id="context" hidden></div>
  <footer><div class="paint"><div id="paintName"></div><div id="colors">${paints.map(([color, name], i) => `<button style="--paint:${color}" class="swatch" aria-label="${name}" title="${name}" data-paint="${i}"></button>`).join("")}</div></div>
  <div class="selector">${tool("previous", "chevron-left", "Previous view", "icon")}<button id="view">${icon("box")}<span>Front ¾</span></button>${tool("next", "chevron-right", "Next view", "icon")}
@@ -156,6 +157,79 @@ export async function mount(id, [make, model], picker) {
   }
   const { data, motor } = car,
     controls = new OrbitControls(camera, canvas);
+  // Each preset specifies an inspection layer, orbit, distance and a
+  // target measured from the centre of the crankshaft in millimetres.
+  const { half, inline, p1, tilt } = motor.spec;
+  const presets = {
+    all: ["Full engine", 0],
+    fuel: [
+      "Fuel & ignition",
+      0,
+      1.36,
+      0.69,
+      1.22,
+      inline ? 94 : 340,
+      inline ? 338 : 225,
+      10,
+    ],
+    gas:
+      p1 || inline
+        ? [
+            "Turbochargers",
+            0,
+            0.33,
+            0.26,
+            0.77,
+            inline ? 245 : 309,
+            inline ? 155 : 95,
+            inline ? 183 : -97,
+          ]
+        : ["Exhaust headers", 0, 1.89, 0.13, 1.57, 298, 57, 0],
+    belt: ["Belt drive", 0, 0.22, 0.19, 1.49, 0, 31, half + 85],
+    rear: ["Flywheel", 2, 2.94, 0.21, 1.1, 0, 0, -half - 30],
+    cams: [
+      "Valvetrain",
+      2,
+      1.22,
+      0.86,
+      0.98,
+      299 * Math.sin(tilt),
+      299 * Math.cos(tilt),
+      0,
+    ],
+    spark: [
+      "Spark plug",
+      2,
+      1.53,
+      0.04,
+      0.35,
+      252 * Math.sin(tilt),
+      252 * Math.cos(tilt),
+      motor.spec.gap / 2 + (inline ? 0 : 12),
+    ],
+    crank: ["Pistons & rods", 2, 1.43, 0.25, 1.33, 104 * Math.sin(tilt), 92, 0],
+  };
+  const engineView = $("#engineView");
+  for (const [id, [name]] of Object.entries(presets))
+    engineView.add(new Option(name, id));
+  const readAngle = () =>
+    ($("#degrees").textContent = Math.round((angle * 180) / pi) + "°");
+  engineView.onchange = () => {
+    layer = presets[engineView.value][1];
+    if (engineView.value === "spark" && !running) {
+      const z = presets.spark[7];
+      angle = motor.spec.cylinders.find((c) => c.z === z).tdc % (4 * pi);
+      motor.update(angle);
+      readAngle();
+    }
+    rotate(false);
+    motor.cut(
+      layer,
+      engineView.value === "gas" && (inline || p1) ? "turbo" : engineView.value,
+    );
+    panel();
+    frameView();
+  };
   controls.enableDamping = false;
   controls.minDistance = 0.11;
   controls.maxDistance = 65;
@@ -227,6 +301,15 @@ export async function mount(id, [make, model], picker) {
       e = 0.494;
       d = 3.51 * Math.max(1, 1.08 / ar);
       focus = [0, 0.354, 0];
+      if (engineView.value !== "all") {
+        const [, , azimuth, elevation, distance, x, y, z] =
+          presets[engineView.value];
+        a = azimuth;
+        e = elevation;
+        d = distance * Math.max(1, 1.32 / ar);
+        const scale = 0.001 * data.scale;
+        focus = [x * scale, 0.215 + y * scale, z * scale];
+      }
     }
     if (mode === "cockpit") {
       a = pi;
@@ -354,9 +437,14 @@ export async function mount(id, [make, model], picker) {
         $("#run").textContent = "Run";
         angle = (+e.target.value * pi) / 180;
         motor.update(angle);
+        readAngle();
         dirty = true;
       };
       $("#layer").onclick = () => {
+        if (engineView.value !== "all") {
+          engineView.value = "all";
+          frameView();
+        }
         layer = (layer + 1) % 3;
         motor.cut(layer);
         panel();
@@ -381,6 +469,12 @@ export async function mount(id, [make, model], picker) {
     layer = 0;
     hideMenus();
     mode = next;
+    $("#engineTools").hidden = next !== "engine";
+    engineView.value = "all";
+    if (next === "engine") {
+      motor.update(angle);
+      readAngle();
+    }
     target = blanks();
     if (next === "engine" || wasStand) {
       car.isolate(next === "engine");
@@ -490,7 +584,13 @@ export async function mount(id, [make, model], picker) {
       else if (app.classList.contains("clean")) $("#clean").click();
       else go("exterior");
     }
-    if (e.target.tagName === "INPUT" || e.ctrlKey || e.altKey || e.metaKey)
+    if (
+      e.target.tagName === "INPUT" ||
+      e.target.tagName === "SELECT" ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey
+    )
       return;
     const shortcut = {
       ArrowLeft: "previous",
@@ -566,6 +666,7 @@ export async function mount(id, [make, model], picker) {
       if (mode === "engine") {
         angle = (angle + dt * 3.4) % (4 * pi);
         motor.update(angle);
+        readAngle();
         $("#crank").value = (angle * 180) / pi;
       } else car.wheels[+mode.at(-1)].spin.rotation.x += dt * 2;
       dirty = true;

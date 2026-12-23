@@ -46,6 +46,7 @@ export function finishes() {
     return mat;
   };
   return {
+    ceramic: finish(0xeee9db, 0.03, 0.23),
     cast: finish(0xa19f99, 0.66, 0.49, 0.24),
     zinc: finish(0xc7c6bf, 0.76, 0.36, 0.15),
     alloy: finish(0x66676a, 0.76, 0.37, 0.13),

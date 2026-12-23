@@ -248,8 +248,10 @@ export async function assemble(id, scene) {
     su ? 0.623 : ce ? 0.739 : la ? 0.67 : 0.651,
     su ? 1.04 : 1.11,
     su ? 1.16 : 1.19,
+    false,
+    id,
   );
-  const motor = powertrain(rig, id);
+  const motor = await powertrain(rig, id);
   motor.root.scale.setScalar(data.scale);
   motor.root.position.set(ex, ey, ez);
   motor.root.userData.action = "engine";
@@ -283,7 +285,15 @@ export async function assemble(id, scene) {
     for (const i of p.lamps)
       mats[i].emissive.setRGB(3.3, 0.005, 0.016).multiplyScalar(on ? 1 : 0);
   }
+  const foot = shadow(scene, 1.87, 1.97, 0.39, 2.3);
+  foot.position.y = 0.018;
+  foot.visible = false;
+  const bounce = new T.DirectionalLight(0xe6efff, 1.28);
+  bounce.position.set(1.8, 3.2, 3.1);
+  bounce.visible = false;
+  scene.add(bounce);
   function isolate(on) {
+    foot.visible = bounce.visible = on;
     if (on) {
       scene.add(motor.root);
       motor.root.position.set(0, 0.215, 0);

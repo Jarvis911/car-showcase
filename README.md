@@ -17,6 +17,22 @@ Select a panel or use **Inspect**. Choose **Engine stand**, then **Remove covers
 
 The garage loads a single vehicle at a time. `src/garage/assemblies.json` records alternating exclusive triangle ends and part IDs in mesh traversal order. The entries match the GLBs under `public/tour`. Reordering geometry or changing mesh compression can invalidate those assignments. IDs 1–7 cover doors, lids, steering and glazing. IDs 10–21 cover tires, rims and brake assemblies in front-left, front-right, rear-left, rear-right order. ID 22 selects interior trim and 99 omits replaced geometry. The mechanical assemblies and motion are illustrative. See [the model credits](public/credits.txt) for authors and licenses.
 
+### Engine inspection
+
+On the [GT3 RS](https://gt3-rs-studio.vercel.app/#engine), choose **Fuel system** for the pumps, rails, lines and looms. **Cutaway → Spark plug** clears the cam gear for an unobstructed view of the electrodes. On the other four stands, use **Full engine** to select a component. With the engine paused, selecting **Spark plug** moves the crank to the selected cylinder’s compression TDC. **Run** animates the cycle at inspection speed.
+
+| Engine | Configuration | Bore × stroke (mm) | Layout reference |
+| --- | --- | --- | --- |
+| GT3 RS | flat-six | 102 × 81.5 | 4.0 L boxer |
+| [LaFerrari](https://gt3-rs-studio.vercel.app/?car=laferrari#engine) | 65° V12 | 94 × 75.2 | [F140](https://en.wikipedia.org/wiki/Ferrari_F140_engine) |
+| [Centenario](https://gt3-rs-studio.vercel.app/?car=centenario#engine) | 60° V12 | 95 × 76.4 | [L539](https://en.wikipedia.org/wiki/Lamborghini_V12) |
+| [P1](https://gt3-rs-studio.vercel.app/?car=p1#engine) | 90° flat-plane V8 | 93 × 69.9 | [M838T family](https://en.wikipedia.org/wiki/McLaren_M838T_engine) |
+| [Supra](https://gt3-rs-studio.vercel.app/?car=supra#engine) | inline-six | 86 × 86 | [2JZ](https://en.wikipedia.org/wiki/Toyota_JZ_engine) |
+
+The crank and rods use slider-crank geometry. Stroke dimensions drive actual piston travel. Pin spacing, rod lengths, cam profiles, ignition timing, turbo speeds, accessories and plumbing are approximations for visualization. Several assemblies share components. Spark visibility is extended for inspection. The models are unsuitable for servicing or manufacturing.
+
+Run `node tests/engine.mjs` and `node tests/powertrains.mjs` for motion and shading checks. After changing a garage engine mesh, run `python scripts/bake-engine.py --garage supra` with the appropriate ID (`supra`, `centenario`, `laferrari`, or `p1`). This needs NumPy and embreex.
+
 Run `node tests/garage.mjs` against the local Vite server, or point `URL` at a served build.
 
 ![Silver 911 GT3 RS on a palm-lined boulevard in Miami at sunset](public/miami.webp)
