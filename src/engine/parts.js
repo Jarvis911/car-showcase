@@ -16,13 +16,15 @@ export function finishes() {
   const finish = (color, metalness, roughness, grain = 0) => {
     const mat = new T.MeshStandardMaterial({ color, metalness, roughness });
     const kind =
-      color === 0xb7a18b || color === 0x755445
-        ? 2
-        : grain >= 0.22
-          ? 4
-          : metalness >= 0.75
-            ? 1
-            : 0;
+      color === 0x171719 || color === 0x28292b || color === 0xb10917
+        ? 5
+        : color === 0xb7a18b || color === 0x755445
+          ? 2
+          : grain >= 0.22
+            ? 4
+            : metalness >= 0.75
+              ? 1
+              : 0;
     mat.userData.kind = kind;
     mat.customProgramCacheKey = () => "engine-surface";
     mat.onBeforeCompile = (shader) => {
@@ -42,13 +44,13 @@ export function finishes() {
           .replace(
             "#include <roughnessmap_fragment>",
             `#include <roughnessmap_fragment>
-        vec3 cell = fract(floor(localPoint * 3.8) * vec3(.1031,.1030,.0973));
-        cell += dot(cell,cell.yzx+33.33);
-        float grit = (fract((cell.x+cell.y)*cell.z)-.5)*grain;
-        roughnessFactor = clamp(roughnessFactor + grit, .12, 1.);
-        diffuseColor.rgb *= 1. + grit;
-        machineFinish(localPoint,finishType,diffuseColor.rgb,roughnessFactor);
+        float microHeight=machineFinish(localPoint,finishType,visibility,diffuseColor.rgb,roughnessFactor);
       `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `#include <normal_fragment_maps>
+  normal=toolingNormal(normal,-vViewPosition,microHeight);`,
           )
           .replace(
             "#include <opaque_fragment>",

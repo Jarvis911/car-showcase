@@ -40,6 +40,16 @@ Choose **Workshop** on an engine stand or open the [GT3 RS](https://gt3-rs-studi
 
 Replace `#engine/workshop` with `#engine/bolts`, `#engine/wiring` or `#engine/cycle` for direct access. Use `node tests/workshop.mjs` for geometry, motion and reassembly checks. Run `node tests/workshop-ui.mjs` against the dev server, or `OFFLINE=1 node tests/workshop-ui.mjs` after building the offline HTML.
 
+#### Lighting and photography
+
+Use the sun icon to switch between **Studio**, **Low key** and **Warm**. The workshop reflects [Studio Small 09 by Sergej Majboroda](https://polyhaven.com/a/studio_small_09) from Poly Haven (CC0). The floor shadow is projected from the underside of the assembled engine. Separation and isolation remove that floor reference.
+
+- Enable the aperture icon and tap a point on the model to set focus. Orbit to see the depth of field change. Turn off the aperture to resume part selection. **Fit view** resets the camera and focus point.
+- Press **H** or the corner icon to hide the controls. Drag to orbit. Tap once or press **H** to restore the controls. The camera button downloads a clean PNG with a 2,560-pixel long edge.
+- Choose **Fasteners → Head detail** to inspect a die impression. In **Wiring**, isolate the terminal retainer or ignition coil. In **Four-stroke**, press **Chamber** and scrub through the end of compression. A representative Wiebe curve drives the flame front. Intake and exhaust paths follow the valve events and port geometry.
+
+The visual markings, wire identifiers and bolt grades are illustrative. The combustion view illustrates the process in a sectioned cylinder. It does not predict physical temperatures, flow rates or pressure.
+
 **Other inspection views**
 
 - [GT3 RS individual throttles](https://gt3-rs-studio.vercel.app/#engine/intake) removes the upper manifold. Drag the throttle slider, or start the engine and orbit to the other bank.

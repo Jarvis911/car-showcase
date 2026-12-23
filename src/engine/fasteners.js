@@ -185,11 +185,61 @@ export function threadedBatch(count) {
 // At inspection distance, resolve the thread crests and tooling marks.
 // Keep the extra vertices and shader off the assembled engines.
 const fineStud = shaft(72);
+// A small die impression, with a generic three-stroke maker symbol.
+// The grade is illustrative and omitted on brass-coloured hardware.
+let marks;
+function stamp() {
+  if (marks) return marks;
+  const sheet = document.createElement("canvas");
+  sheet.width = sheet.height = 512;
+  const ctx = sheet.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.translate(256, 256);
+  ctx.rotate(-Math.PI / 6);
+  ctx.fillStyle = "white";
+  ctx.font = "bold 42px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("10.9", 0, -132);
+  ctx.rotate(Math.PI);
+  ctx.transform(1, 0, -0.32, 1, -46, 0);
+  for (let i = -1; i <= 1; i++) ctx.fillRect(i * 20 - 6, -165, 12, 32);
+  marks = new T.CanvasTexture(sheet);
+  marks.anisotropy = 4;
+  return marks;
+}
+function impression(shader) {
+  shader.uniforms.die = { value: stamp() };
+  shader.fragmentShader =
+    "uniform sampler2D die;\n" +
+    shader.fragmentShader.replace(
+      "#include <metalnessmap_fragment>",
+      `#include <metalnessmap_fragment>
+ vec2 stampUV=toolPoint.xz*.5+.5;
+ float mark=texture2D(die,stampUV).r*step(1.03,toolPoint.y);
+ if(diffuseColor.r>diffuseColor.b*1.6 && dot(toolPoint.xz,vec2(.5,.866))>0.)mark=0.;
+ float lip=texture2D(die,stampUV+vec2(.002,-.003)).r*step(1.03,toolPoint.y);
+ diffuseColor.rgb*=1.-.53*mark+.23*(lip-mark);
+ roughnessFactor+=.09*mark;
+ `,
+    );
+}
+metal.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    "varying vec3 toolPoint;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\n toolPoint=position;",
+    );
+  shader.fragmentShader = "varying vec3 toolPoint;\n" + shader.fragmentShader;
+  impression(shader);
+};
 function machined(material) {
   const mat = material.clone();
   mat.metalness = 0.92;
   mat.roughness = 0.32;
   mat.onBeforeCompile = (shader) => {
+    if (material === metal) impression(shader);
     shader.vertexShader =
       "varying vec3 toolPoint;\n" +
       shader.vertexShader.replace(
@@ -215,6 +265,7 @@ function machined(material) {
   `,
       );
   };
+  mat.customProgramCacheKey = () => "machined-" + material.uuid;
   return mat;
 }
 const milled = machined(metal),

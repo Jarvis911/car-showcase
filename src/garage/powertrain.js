@@ -39,18 +39,18 @@ function surface() {
         .replace(
           "#include <roughnessmap_fragment>",
           `#include <roughnessmap_fragment>
-     vec3 tick = fract(floor(mm*2.9)*vec3(.1031,.1030,.0973));
-     tick+=dot(tick,tick.yzx+33.33);
-     float grain=(fract((tick.x+tick.y)*tick.z)-.5)*details.z;
-     float gloss=grain*.32;
-     diffuseColor.rgb*=1.+gloss;
-     roughnessFactor=clamp(details.y+gloss,.12,1.);
-     machineFinish(mm,floor(details.z*5.+.01),diffuseColor.rgb,roughnessFactor);`,
+     roughnessFactor=details.y;
+     float microHeight=machineFinish(mm,floor(details.z*5.+.01),details.w,diffuseColor.rgb,roughnessFactor);`,
         )
         .replace(
           "#include <metalnessmap_fragment>",
           `#include <metalnessmap_fragment>
      metalnessFactor=details.x;`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+  normal=toolingNormal(normal,-vViewPosition,microHeight);`,
         )
         .replace(
           "#include <opaque_fragment>",
@@ -103,7 +103,8 @@ export async function powertrain(parent, id) {
     engine = assembly(id);
   shade(engine.parts, ao);
   mountBolts(engine.root);
-  const { root, top, spec } = engine;
+  const { root, spec } = engine;
+  const top = engine.top.getObjectByName("Intake manifold");
   const { inline, lambo, p1 } = spec;
   if (inline) {
     inscription(top, "TOYOTA   3000", 0, 402, 42, 113, 24, "#d3d2ca");

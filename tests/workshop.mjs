@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { assembly } from "../src/engine/assembly.js";
 import { assembly as garage } from "../src/garage/motor/assembly.js";
 import { mountBolts } from "../src/engine/fasteners.js";
-import { cycleSpec, cycleState } from "../src/workshop/cycle.js";
+import { cycle, cycleSpec, cycleState } from "../src/workshop/cycle.js";
 import { teardown, boltStudy } from "../src/workshop/teardown.js";
 import { wiring } from "../src/workshop/wiring.js";
 import { Matrix4, Vector3 } from "three";
@@ -50,7 +50,24 @@ for (const id of ["porsche", "supra", "centenario", "p1", "laferrari"]) {
     loom.parts.filter((p) => p.label.startsWith("Wire ")).length,
     wire.n,
   );
+  assert(loom.parts.some((row) => row.label === "Terminal retainer"));
+  const chamber = cycle(id);
   const spec = cycleSpec(id);
+  let last = 0;
+  for (let t = -14; t <= 48; t++) {
+    const state = cycleState(spec, t);
+    assert(state.fraction >= last && state.fraction <= 1);
+    last = state.fraction;
+  }
+  assert(last > 0.99);
+  for (let t = 0; t <= 720; t += 9) {
+    const state = chamber.seek(t);
+    assert(Math.abs(chamber.gas.scale.y + state.crown - spec.deck) < 1e-6);
+    assert(chamber.flow.children[0].count > 0 === state.intake > 0.3);
+    assert(chamber.flow.children[2].count > 0 === state.exhaust > 0.3);
+    for (const o of chamber.flow.children)
+      assert(o.instanceMatrix.array.every(Number.isFinite));
+  }
   for (let angle = 0; angle <= 720; angle++) {
     const s = cycleState(spec, angle);
     assert(s.crown + Math.max(s.intake, s.exhaust) < spec.deck);

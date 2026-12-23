@@ -32,7 +32,7 @@ export function wiring(id) {
       k.box(mat, [x, 0, (s * (w - t)) / 2], [l, h - t, t], t * 0.35);
     }
   }
-  part("Ignition coil", [-14, 0, 0], (k) => {
+  const coilCase = part("Ignition coil", [-14, 0, 0], (k) => {
     k.box(m.polymer, [-45, -4, 0], [44, 33, 40], 6);
     for (const a of [-1, 1]) {
       k.box(m.iron, [-45, -9, a * 20], [37, 3, 4], 1);
@@ -68,6 +68,59 @@ export function wiring(id) {
     for (let i = 0; i < 4; i++)
       k.ring(m.polymer, [-45, -50 - i * 2, 0], 12, 0.85, up);
   });
+  if (typeof document !== "undefined") {
+    const plate = document.createElement("canvas");
+    plate.width = 512;
+    plate.height = 384;
+    const ctx = plate.getContext("2d");
+    ctx.fillStyle = "#c7c6bb";
+    ctx.fillRect(0, 0, 512, 384);
+    ctx.fillStyle = "#1b1c20";
+    ctx.font = "bold 63px monospace";
+    ctx.fillText(
+      {
+        porsche: "4.0 H6",
+        supra: "2JZ-GTE",
+        centenario: "L539",
+        laferrari: "F140 FE",
+        p1: "M838TQ",
+      }[id],
+      25,
+      78,
+    );
+    ctx.font = "40px monospace";
+    ctx.fillText("IGNITION   12V", 25, 139);
+    ctx.fillRect(26, 167, 457, 6);
+    ctx.font = "bold 38px sans-serif";
+    ctx.fillText("HIGH VOLTAGE", 105, 224);
+    ctx.beginPath();
+    ctx.moveTo(22, 240);
+    ctx.lineTo(57, 183);
+    ctx.lineTo(93, 240);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ecbc23";
+    ctx.font = "bold 40px monospace";
+    ctx.fillText("!", 45, 231);
+    ctx.fillStyle = "#292c31";
+    for (let i = 0; i < 66; i++)
+      ctx.fillRect(
+        26 + i * 7,
+        267,
+        2 + ((i * 7 + id.charCodeAt(i % id.length)) % 5),
+        84,
+      );
+    const map = new T.CanvasTexture(plate);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 8;
+    const label = new T.Mesh(
+      new T.PlaneGeometry(17, 12.75),
+      new T.MeshStandardMaterial({ map, roughness: 0.46, metalness: 0.18 }),
+    );
+    label.position.set(-37.4, 15, 0);
+    label.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+    coilCase.add(label);
+  }
   const ceramic = part("Spark plug", [-14, -48, 0], (k) =>
     sparkPlug(k, m, -121, 0),
   );
@@ -104,6 +157,16 @@ export function wiring(id) {
       k.box(latch, [1, 11, d * 5.6], [14, 2, 1.8], 0.4);
       k.box(latch, [-5, 9, d * 5.6], [2, 4, 1.8], 0.5);
     }
+  });
+  // Secondary terminal retainer. The open comb slips over the crimp barrels.
+  part("Terminal retainer", [29, -14, 0], (k) => {
+    k.box(m.iron, [11, -4, 0], [2.1, 1.6, width - 5], 0.42);
+    for (let j = 0; j <= n; j++) {
+      const z = (j - n * 0.5) * 5;
+      k.box(m.polymer, [11, -0.53, z], [2, 6, 1.03], 0.38);
+      k.box(m.iron, [11, 2.4, z], [2.1, 1.3, 1.21], 0.32);
+    }
+    k.box(latch, [11, -4.86, 0], [2.26, 0.7, 5.1], 0.2);
   });
   for (let j = 0; j < n; j++) {
     const z = (j - (n - 1) / 2) * 5;
@@ -147,6 +210,17 @@ export function wiring(id) {
         28,
         14,
       );
+      if (j === 0 || j === 2) {
+        const frames = path.computeFrenetFrames(46, false);
+        const tracer = Array.from({ length: 47 }, (_, a) =>
+          path
+            .getPointAt(a / 46)
+            .addScaledVector(frames.normals[a], 1.3 * Math.cos(a * 0.11))
+            .addScaledVector(frames.binormals[a], 1.3 * Math.sin(a * 0.11))
+            .toArray(),
+        );
+        k.pipe(j ? m.zinc : m.iron, 0.122, tracer, 46, 6);
+      }
       for (const t of [0.05, 0.085, 0.48])
         k.band(j === 1 ? m.zinc : m.iron, path, t, 1.42, 0.61);
     });

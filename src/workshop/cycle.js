@@ -37,6 +37,9 @@ export function cycleState(spec, degrees) {
     y,
     h,
     angle: Math.atan2(x, h - y),
+    // Representative Wiebe heat-release curve starting 14° before TDC.
+    fraction: 1 - Math.exp(-5.2 * (Math.min((t + 14) % 720, 62) / 62) ** 3),
+    t,
     intake: lift(466),
     exhaust: lift(253),
     crown: h + 27,
@@ -65,6 +68,7 @@ export function cycle(id) {
     return g;
   };
   const eye = [0, 0, 1];
+  const ducts = {};
   const wall = build("Water jacket", (k) => {
     const y = deck - 76;
     for (const [radius, mat] of [
@@ -108,7 +112,42 @@ export function cycle(id) {
           [d * 90, deck + 38, z],
           [d * 113, deck + 52, z],
         ];
-        const duct = k.pipe(d < 0 ? m.alloy : m.exhaust, 11, port, 24, 18);
+        const bend = new T.CatmullRomCurve3(
+          port.map((p) => new T.Vector3(...p)),
+        );
+        const duct = bend;
+        if (f === 1) ducts[d] = bend;
+        // Remove the near face of the front port so the stream follows the duct.
+        for (const radius of f === 1 ? [11, 9] : [11]) {
+          const tube = new T.TubeGeometry(bend, 32, radius, 24);
+          if (f === 1) {
+            const ix = tube.index.array,
+              verts = tube.attributes.position,
+              keep = [];
+            for (let j = 0; j < ix.length; j += 3) {
+              if (
+                (verts.getZ(ix[j]) +
+                  verts.getZ(ix[j + 1]) +
+                  verts.getZ(ix[j + 2])) /
+                  3 >
+                z + 2
+              )
+                continue;
+              if (radius === 9) keep.push(ix[j + 1], ix[j], ix[j + 2]);
+              else keep.push(ix[j], ix[j + 1], ix[j + 2]);
+            }
+            tube.setIndex(keep);
+            if (radius === 9) {
+              const n = tube.attributes.normal.array;
+              for (let j = 0; j < n.length; j++) n[j] *= -1;
+            }
+          }
+          k.add(
+            radius === 9 ? m.iron : d < 0 ? m.alloy : m.exhaust,
+            tube,
+            [0, 0, 0],
+          );
+        }
         for (const t of [0.46, 0.73, 0.95])
           k.band(m.steel, duct, t, 12.5, 4, 20);
         k.cyl(m.brass, [d * 21, deck + 22, z], 6, 30);
@@ -116,6 +155,24 @@ export function cycle(id) {
       }
     }
     sparkPlug(k, m, deck - 4, 0);
+    k.cyl(m.rubber, [0, deck + 59, 0], 6.4, 19);
+    for (let i = 0; i < 4; i++)
+      k.ring(m.black, [0, deck + 53 + i * 3.3, 0], 6.4, 0.9, up);
+    k.pipe(m.black, 3.7, [
+      [0, deck + 67, 0],
+      [0, deck + 79, -9],
+      [0, deck + 85, -33],
+      [6, deck + 73, -57],
+      [25, deck + 37, -51],
+    ]);
+    for (const d of [-1, 1]) {
+      k.box(m.cast, [d * 21, deck + 65, -34], [31, 20, 11], 4);
+      k.cyl(m.steel, [d * 21, deck + 72, -34], 14.5, 9, Z, 36);
+      k.strut(m.alloy, [d * 24, deck + 69, -36], [d * 54, deck + 5, -21], 5);
+      k.strut(m.alloy, [d * 19, deck + 63, -38], [d * 11, deck + 8, -28], 4.8);
+      k.box(m.cast, [d * 35, deck + 9, -21], [48, 17, 18], 3);
+      k.box(m.steel, [d * 42, deck + 3, -16], [42, 3, 32], 0.8);
+    }
     const needle = direct
       ? [
           [-31, deck + 2, 0],
@@ -169,6 +226,21 @@ export function cycle(id) {
         1.42,
         undefined,
         64,
+      );
+    }
+    for (let j = 0; j < 30; j++) {
+      const phase = (tau * j) / 30;
+      const axis = [Math.cos(phase), 0, Math.sin(phase)];
+      k.cyl(
+        m.void,
+        [axis[0] * (r - 0.81), 4, axis[2] * (r - 0.81)],
+        1.06,
+        1.15,
+        new T.Quaternion().setFromUnitVectors(
+          new T.Vector3(0, 1, 0),
+          new T.Vector3(...axis),
+        ),
+        10,
       );
     }
     for (const d of [-1, 1]) {
@@ -272,23 +344,64 @@ export function cycle(id) {
       cam.rotation.z = ((a - (d < 0 ? 466 : 253)) * rad) / 2;
     };
   });
-  // Gas shading occupies only the instantaneous volume above the crown.
+  // Integrate emission and absorption along the visible ray through the
+  // instantaneous cylinder volume. All distances here are millimetres.
   const gas = new T.Mesh(
-    new T.CylinderGeometry(r - 0.7, r - 0.7, 1, 64),
+    new T.CylinderGeometry(r - 0.7, r - 0.7, 1, 72),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { flame: { value: 0 }, fill: { value: 0 }, time: { value: 0 } },
-      vertexShader:
-        "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 p;uniform float flame,fill,time;
-  void main(){
-  float eddy=sin(.45*p.x+9.*p.y+time)*sin(.31*p.z-15.*p.y+time*.72)*.5+.5;
-  float fire=clamp(flame*1.8-p.y*.3+eddy*.23,0.,1.);
-  vec3 cold=mix(vec3(.44,.30,.2),vec3(.06,.53,1.),fill);
-  vec3 hot=mix(vec3(1.,.15,.008),vec3(1.,.95,.48),fire*fire);
-  gl_FragColor=vec4(mix(cold,hot,fire),.14+fire*.7+.05*eddy);
-  }`,
+      uniforms: {
+        radius: { value: r - 0.7 },
+        height: { value: 1 },
+        frontRadius: { value: 0 },
+        flame: { value: 0 },
+        fill: { value: 0 },
+        time: { value: 0 },
+      },
+      vertexShader: `
+    varying vec3 local,eye;uniform float height;
+    void main(){
+      local=position*vec3(1.,height,1.);
+      eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz*vec3(1.,height,1.);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+      fragmentShader: `
+    varying vec3 local,eye;
+    uniform float radius,height,frontRadius,flame,fill,time;
+    void main(){
+      vec3 ray=normalize(local-eye);
+      float dist=max(.0,-2.*dot(ray.xz,local.xz)/max(dot(ray.xz,ray.xz),.00001));
+      if(dot(local.xz,local.xz)<radius*radius*.994){
+        float b=dot(ray.xz,local.xz),c=dot(local.xz,local.xz)-radius*radius;
+        float a=max(dot(ray.xz,ray.xz),.00001);
+        dist=(-b+sqrt(max(0.,b*b-a*c)))/a;
+      }
+      if(abs(ray.y)>.0001)dist=min(dist,(sign(ray.y)*height*.5-local.y)/ray.y);
+      float stepLength=clamp(dist,0.,148.)/16.;
+      float transmission=1.;
+      vec3 sum=vec3(0.);
+      for(int i=0;i<16;i++){
+        vec3 p=local+ray*((float(i)+.5)*stepLength);
+        p.y-=height*.5;
+        vec3 eddies=sin(p.yzx*.18+time+sin(p.zxy*.11-time*.71));
+        float swirl=dot(eddies,cos(p*.22+eddies.zxy*1.4-time))*.33;
+        float turbulence=swirl+.29*sin(.62*p.y+.21*p.z+time*2.)*sin(.57*p.x-swirl*5.);
+        float path=length(vec3(p.x,p.y+4.,p.z)*vec3(1.,.83,1.));
+        float edge=path-frontRadius+7.3*turbulence;
+        float burning=(1.-smoothstep(-6.,4.,edge))*flame;
+        float shock=exp(-abs(edge)*.28)*flame;
+        float arc=(1.-smoothstep(0.,7.,path))*max(0.,1.-frontRadius*.045)*flame;
+        vec3 cold=mix(vec3(.38,.22,.115),vec3(.045,.37,.81),fill);
+        vec3 fire=mix(vec3(1.12,.086,.009),vec3(1.43,.87,.31),clamp(burning*.89+turbulence*.89,0.,1.));
+        vec3 rgb=mix(cold,fire,min(1.,burning*1.6))+shock*vec3(.38,.54,1.)+arc*vec3(3.,5.,8.);
+        float density=max(.0001,(.003+burning*.052+arc*.3+shock*.016)*(1.+.67*turbulence));
+        float absorb=1.-exp(-density*stepLength);
+        sum+=transmission*absorb*rgb;
+        transmission*=1.-absorb;
+      }
+      gl_FragColor=vec4(sum/max(.00001,1.-transmission),1.-transmission);
+    }`,
     }),
   );
   root.add(gas);
@@ -310,7 +423,7 @@ export function cycle(id) {
     return (a, state) => {
       let count = 0;
       for (let i = 0; i < n; i++) {
-        const t = (a / 51 + i * 0.6180339) % 1,
+        const t = (a / 48 + i * 0.6180339) % 1,
           phi = i * 2.39996;
         const pos = fn(t, Math.sin(phi), Math.cos(phi), state);
         if (pos) mesh.setMatrixAt(count++, mat.makeTranslation(...pos));
@@ -319,32 +432,36 @@ export function cycle(id) {
       mesh.instanceMatrix.needsUpdate = true;
     };
   }
+  function airflow(side, t, x, z, state) {
+    const lift = side < 0 ? state.intake : state.exhaust;
+    if (lift < 0.3) return null;
+    const q = side < 0 ? 1 - t : t;
+    if (q < 0.23) {
+      const depth = Math.min(deck - state.crown - 2, 29);
+      const f = 1 - q / 0.23;
+      return [
+        side * (21 - 11 * f) + x * (7 + 6 * f),
+        deck + 2 - depth * f,
+        14 + 5 * z,
+      ];
+    }
+    const center = ducts[side].getPointAt((q - 0.23) / 0.77);
+    return [center.x + x * 3, center.y + z * 3, center.z + x * 4];
+  }
   const streams = [
-    stream(0x73dbff, 79, 1, (t, x, z, s) =>
-      s.intake > 1
-        ? [
-            -119 + t * 112 + 6 * x,
-            deck + 55 - 64 * t - 15 * t * t + 6 * z,
-            24 + z * 4,
-          ]
-        : null,
-    ),
+    stream(0x73dbff, 122, 0.83, (...args) => airflow(-1, ...args)),
     stream(0xffbd58, 125, 0.72, (t, x, z, s) =>
       s.injection
         ? direct
           ? [
               -30 + t * (45 + x * 19),
-              deck - 4 - (deck - s.crown - 6) * t * 0.75,
-              14 * t * z,
+              deck - 4 - (deck - s.crown - 6) * t * (0.59 + 0.18 * z),
+              21 * t * z,
             ]
           : [-66 + 45 * t, deck + 41 - 37 * t + 6 * x, 18 + z * 6]
         : null,
     ),
-    stream(0xff8150, 81, 1.13, (t, x, z, s) =>
-      s.exhaust > 1
-        ? [13 + 112 * t + 6 * x, deck - 15 + 78 * t + 4 * z, 24 + 5 * z]
-        : null,
-    ),
+    stream(0xff8150, 130, 0.88, (...args) => airflow(1, ...args)),
     stream(0xf6b636, 41, 0.84, (t, x, z, s) => [
       r - 13 - 10 * t + x * t * 4,
       deck - 152 + (s.h - 26 - deck + 152) * t,
@@ -362,9 +479,14 @@ export function cycle(id) {
     gas.position.y = (state.crown + deck) / 2;
     gas.scale.y = deck - state.crown;
     const u = gas.material.uniforms;
-    u.time.value = a * 0.11;
+    u.height.value = deck - state.crown;
+    u.frontRadius.value = spec.r * 1.4 * Math.cbrt(state.fraction);
+    u.time.value = (state.t * Math.PI) / 30;
     u.flame.value = state.burn;
-    u.fill.value = a % 720 >= 360 ? 1 : 0;
+    u.fill.value =
+      state.t >= 360
+        ? Math.min(1, (state.t - 360) / 95) * (1 - state.fraction)
+        : 1 - state.fraction;
     light.intensity = state.burn * 760;
     for (const fn of streams) fn(a, state);
     return state;

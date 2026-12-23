@@ -1,3 +1,4 @@
+import { casting } from "../../engine/foundry.js";
 import { toyota, bankServices } from "./services.js";
 import * as T from "three";
 import {
@@ -347,7 +348,7 @@ function supra(k, m) {
     );
     for (const t of [0.086, 0.16, 0.84]) k.band(m.zinc, tube, t, 29, 8);
   }
-  k.box(m.cast, [-210, 315, -35], [117, 97, 463], 43);
+  casting(k, m, "supra", m.cast, [-210, 315, -35], 117, 97, 463);
   k.box(m.zinc, [-210, 287, -35], [118, 7, 451], 3);
   k.box(m.alloy, [-210, 364, -61], [48, 5, 318], 2);
   for (const s of sides) {
@@ -440,7 +441,7 @@ export function induction(root, m, spec) {
       }
       bankServices(k, m, s, x, y, spec);
       const shell = ferrari ? m.red : lambo ? m.polymer : m.carbon;
-      k.box(shell, [x, y, 0], [158, 99, L - 10], 47);
+      casting(k, m, spec.id, shell, [x, y, 0], 158, 99, L - 10);
       k.box(m.iron, [x, y - 9, 0], [161, 6, L - 21], 3);
       k.box(shell, [x, y + 38, 0], [124, 39, L - 60], 18);
       k.box(ferrari ? m.red : m.black, [x, y + 56, 0], [81, 7, L - 97], 3);

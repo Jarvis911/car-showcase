@@ -1,3 +1,4 @@
+import { casting } from "./foundry.js";
 import * as T from "three";
 
 import { kit, X, Z, up, front, tau } from "./parts.js";
@@ -7,7 +8,7 @@ export function induction(k, m, s, upper, cover, shutters) {
   const axis = [s, 0, 0];
   const p = (x, y, z) => [s * x, y, z];
   // Twin long plenums with a moulded seam, cover ribs and mounting ears.
-  upper.box(m.black, p(112, 279, 0), [146, 142, 475], 56);
+  casting(upper, m, "porsche", m.black, p(112, 279, 0), 146, 142, 475);
   upper.box(m.polymer, p(112, 294, 0), [150, 10, 465], 5);
   upper.box(m.polymer, p(112, 343, 0), [106, 20, 414], 10);
   upper.box(m.black, p(112, 353, 0), [63, 6, 371], 3);

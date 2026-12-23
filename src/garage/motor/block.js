@@ -1,8 +1,10 @@
+import { lead } from "../../engine/foundry.js";
 import {
   kit,
   build,
   sides,
   Z,
+  X,
   up,
   front,
   back,
@@ -189,6 +191,16 @@ export function block(root, m, spec) {
           t.cyl(m.iron, [rail, 287, z], 11, 10, undefined, 12);
           t.cyl(m.chrome, [rail, 309, z], 10, 6);
           t.box(m.black, [rail + dir * 7, 297, z], [16, 19, 16], 3);
+          for (const f of [-1, 1]) {
+            t.cyl(m.teal, [rail + dir * 15, 297, z + 3 * f], 2.78, 6, X, 10);
+            t.box(
+              m.polymer,
+              [rail + dir * 9, 297 + f * 6, z],
+              [15, 2, 17],
+              0.6,
+            );
+          }
+          t.box(m.red, [rail + dir * 8, 307, z], [10, 2, 9], 0.6);
           for (const a of sides)
             t.pipe(
               a < 0 ? m.teal : m.rubber,
@@ -272,18 +284,22 @@ export function covers(root, m, spec) {
           k.box(m.black, [0, 357, z], [30, 18, 41], 5);
           k.bolt([0, 367, z + 13], up, 4);
           plug(k, m, 0, 371, z - 8, dir);
-          k.pipe(
-            m.rubber,
-            4.6,
+          const slack = 4 * Math.sin(0.013 * z + dir);
+          lead(
+            k,
+            m,
             [
               [dir * 47, 365, z - 25],
-              [dir * 65, 384, z - 33],
-              [dir * 91, 369, z - 37],
+              [dir * 56, 380, z - 32],
+              [dir * 71, 386 + slack, z - 35],
+              [dir * (91 + slack), 370, z - 37],
               [dir * 105, 340, z - 18],
             ],
-            16,
-            9,
+            4.6,
+            inline ? m.zinc : p1 ? m.orange : ferrari ? m.wire : m.brass,
           );
+          k.box(m.polymer, [dir * 73, 376, z - 33], [8, 17, 8], 2);
+          k.box(m.black, [dir * 73, 384, z - 33], [10, 3, 15], 1);
         }
         if (s <= 0) {
           const x = -dir * 47,

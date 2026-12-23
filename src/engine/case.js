@@ -1,3 +1,4 @@
+import { lead } from "./foundry.js";
 import * as T from "three";
 import { banks, cylinders, boreZ } from "./rotating.js";
 import { front, up, tau, X, Z } from "./parts.js";
@@ -241,12 +242,23 @@ export function ignitionCover(k, m, s) {
         8,
         7,
       );
-    k.pipe(m.rubber, 6, [
-      [s * 458, 76, z + 13],
-      [s * 455, 96, z + 19],
-      [s * 420, 140, z + 12],
-      [s * 386, 149, z],
-    ]);
+    for (const i of [-1, 0, 1]) {
+      k.cyl(m.teal, [s * (469 + i * 5), 44, z], 2.52, 7, undefined, 10);
+      k.box(m.black, [s * 484, 22 + i * 4, z], [2.2, 1.5, 14], 0.55);
+    }
+    lead(
+      k,
+      m,
+      [
+        [s * 457, 77, z + 15],
+        [s * 455, 97, z + 19],
+        [s * 438, 121, z + 27 - j * 4],
+        [s * 417, 141, z + 12],
+        [s * 386, 149, z],
+      ],
+      6,
+      m.zinc,
+    );
   }
   const loom = k.pipe(
     m.rubber,

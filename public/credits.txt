@@ -310,3 +310,6 @@ Mirror https://github.com/lakhyach/McLaren-Landing-page/blob/HEAD/public/mclaren
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
 
 Garage adaptations of the four cars above include material and finish changes, panel separation, pivots, steering, lighting, mechanical detail and animation. The additional component geometry and movement are illustrative interpretations, not factory service data.
+
+Studio Small 09, HDR lighting by Sergej Majboroda, Poly Haven. CC0.
+https://polyhaven.com/a/studio_small_09
