@@ -1,32 +1,39 @@
 import * as T from "three";
 
-import { X, Z, up, front, tau } from "./parts.js";
+import { kit, X, Z, up, front, tau } from "./parts.js";
 import { banks, cylinders, boreZ } from "./rotating.js";
 
-export function induction(k, m, s) {
+export function induction(k, m, s, upper, cover, shutters) {
   const axis = [s, 0, 0];
   const p = (x, y, z) => [s * x, y, z];
   // Twin long plenums with a moulded seam, cover ribs and mounting ears.
-  k.box(m.black, p(112, 279, 0), [146, 142, 475], 56);
-  k.box(m.polymer, p(112, 294, 0), [150, 10, 465], 5);
-  k.box(m.polymer, p(112, 343, 0), [106, 20, 414], 10);
-  k.box(m.black, p(112, 353, 0), [63, 6, 371], 3);
+  upper.box(m.black, p(112, 279, 0), [146, 142, 475], 56);
+  upper.box(m.polymer, p(112, 294, 0), [150, 10, 465], 5);
+  upper.box(m.polymer, p(112, 343, 0), [106, 20, 414], 10);
+  upper.box(m.black, p(112, 353, 0), [63, 6, 371], 3);
   for (const f of banks) {
     for (let i = 0; i < 3; i++)
-      k.box(
+      upper.box(
         i === 0 ? m.alloy : m.black,
         p(112 + f * (34 + i * 6), 353, 0),
         [3, 5, 377 - 17 * i],
         1.5,
       );
     for (const z of [-174, -71, 71, 174]) {
-      k.cyl(m.black, p(112 + f * 74, 292, z), 11, 23, undefined, 16);
-      k.bolt(p(112 + f * 74, 304, z), up, 4);
+      upper.cyl(m.black, p(112 + f * 74, 292, z), 11, 23, undefined, 16);
+      upper.bolt(p(112 + f * 74, 304, z), up, 4);
     }
   }
   for (const j of cylinders) {
     const z = boreZ(s, j);
-    const runner = k.pipe(
+    // Spring clips and clamp screws on the removable intake boots.
+    for (const offset of [-1, 1]) {
+      const clampZ = z + offset * 30;
+      upper.box(m.alloy, p(303, 217, clampZ), [15, 11, 14], 2);
+      upper.cyl(m.chrome, p(307, 217, clampZ), 3.7, 23, Z, 12);
+      upper.bolt(p(307, 217, clampZ - 12), front, 3.8);
+    }
+    const runner = upper.pipe(
       m.polymer,
       44,
       [
@@ -34,7 +41,7 @@ export function induction(k, m, s) {
         p(205, 278, z * 0.96),
         p(248, 257, z),
         p(266, 213, z),
-        p(266, 159, z),
+        p(266, 195, z),
       ],
       24,
       26,
@@ -46,9 +53,9 @@ export function induction(k, m, s) {
       [0.73, 46, 6, m.black],
       [0.796, 46, 10, m.steel],
     ])
-      k.band(mat, runner, t, r, d, 32);
+      upper.band(mat, runner, t, r, d, 32);
     for (const f of banks)
-      k.pipe(
+      upper.pipe(
         m.black,
         2.1,
         [
@@ -61,17 +68,78 @@ export function induction(k, m, s) {
         18,
         8,
       );
-    k.cyl(m.cast, p(266, 166, z), 49, 59, undefined, 32);
-    for (const y of [133, 146, 187, 195])
-      k.cyl(m.zinc, p(266, y, z), 53, 5, undefined, 32);
+    // Individual throttle body. Turn the bore, flange and lip as one
+    // hollow casting so the plate can be viewed from above at any angle.
+    const profile = [
+      [34, 134],
+      [48, 134],
+      [48, 143],
+      [51, 143],
+      [51, 149],
+      [47, 149],
+      [47, 184],
+      [51, 184],
+      [51, 189],
+      [48, 189],
+      [48, 192],
+      [52, 192],
+      [52, 197],
+      [50, 199],
+      [43, 199],
+      [39, 195],
+      [34, 183],
+      [34, 134],
+    ];
+    k.add(
+      m.cast,
+      new T.LatheGeometry(
+        profile.map((a) => new T.Vector2(...a)),
+        52,
+      ),
+      p(266, 0, z),
+    );
+    k.ring(m.chrome, p(266, 198, z), 48, 1.75, up, 48);
+    k.ring(m.rubber, p(266, 198, z), 43, 1.3, up, 48);
+    k.ring(m.alloy, p(266, 143, z), 50, 1.5, up, 42);
+    k.cyl(m.void, p(266, 139, z), 34, 2, undefined, 40);
+    for (const h of [-1, 1]) {
+      k.box(m.alloy, p(225, 163, z + h * 27), [16, 55, 12], 3);
+      k.bolt(p(225, 191, z + 27 * h), up, 4);
+    }
+    const shutter = new T.Group();
+    shutter.name = "Throttle plate";
+    shutter.position.set(...p(266, 171, z));
+    cover.add(shutter);
+    shutters.push(shutter);
+    const leaf = kit(shutter, m);
+    leaf.cyl(m.brass, [0, 0, 0], 33.6, 1.6, undefined, 48);
+    leaf.cyl(m.steel, [0, 1.2, 0], 3.3, 121, X, 18);
+    leaf.ring(m.bronze, [0, 0.7, 0], 32.4, 0.5, up, 44);
+    for (const f of banks) {
+      leaf.bolt([f * 14, 3.5, 0], up, 2.7);
+      leaf.box(m.iron, [f * 14, 6.48, 0], [3.3, 0.28, 0.62]);
+    }
+    leaf.finish();
+    // Shaft bearing and torsion spring across the inboard boss.
+    k.cyl(m.iron, p(212, 171, z), 10, 14, X, 20);
+    const helix = Array.from({ length: 73 }, (_, i) =>
+      p(
+        218 - i * 0.182,
+        171 + 11 * Math.cos((i * tau) / 12),
+        z + 11 * Math.sin((i * tau) / 12),
+      ),
+    );
+    k.pipe(m.bronze, 1, helix, 72, 6);
+    k.cyl(m.steel, p(204, 171, z), 13, 3, X, 20);
+    k.bolt(p(202, 171, z), [-s, 0, 0], 6);
     k.box(m.alloy, p(266, 131, z), [118, 13, 119], 5);
     for (const f of banks) {
       k.bolt(p(313, 139, z + f * 48), up, 5);
       k.box(m.cast, p(311, 167, z + f * 23), [25, 47, 6], 2);
     }
-    k.cyl(m.steel, p(266, 166, z), 11, 125, X);
-    k.cyl(m.iron, p(333, 166, z), 17, 16, X);
-    k.bolt(p(342, 166, z), axis, 7);
+    k.cyl(m.steel, p(320, 171, z), 11, 17, X);
+    k.cyl(m.iron, p(333, 171, z), 17, 16, X);
+    k.bolt(p(342, 171, z), axis, 7);
     k.cyl(m.brass, p(328, 194, z + 38), 10, 35, undefined, 6);
     k.box(m.black, p(342, 199, z + 38), [28, 18, 17], 3);
     k.box(m.wire, p(349, 208, z + 38), [9, 4, 12], 1);
@@ -147,6 +215,23 @@ export function induction(k, m, s) {
     36,
     18,
   );
+  // Helical braid over the exposed flexible section of the return hose.
+  const frame = water.computeFrenetFrames(108, false);
+  for (const d of banks)
+    for (let j = 0; j < 9; j++) {
+      const strand = [];
+      for (let n = 32; n <= 72; n++) {
+        const angle = (j * tau) / 9 + d * n * 0.37;
+        strand.push(
+          water
+            .getPointAt(n / 108)
+            .addScaledVector(frame.normals[n], 19 * Math.cos(angle))
+            .addScaledVector(frame.binormals[n], 19 * Math.sin(angle))
+            .toArray(),
+        );
+      }
+      k.pipe(d === 1 ? m.iron : m.alloy, 0.72, strand, 48, 5);
+    }
   for (const t of [0.06, 0.115, 0.27, 0.69, 0.92, 0.96])
     k.band(m.steel, water, t, 22, 11, 24);
   for (let i = 0; i < 8; i++) k.band(m.polymer, water, 0.38 + i * 0.024, 20, 4);
@@ -239,6 +324,28 @@ export function throttle(k, m, butterfly) {
     [211, 220, -232],
     [231, 166, -199],
   ]);
+  // Twin locking tabs, actuator socket and individually terminated wires.
+  k.box(m.polymer, [143, 278, -300], [28, 36, 29], 4);
+  k.box(m.red, [146, 296, -300], [14, 5, 23], 1);
+  for (const d of [-1, 1]) {
+    k.box(m.iron, [132, 278, -300 + d * 15], [35, 6, 4], 1);
+    k.bolt([131, 278 + d * 28, -325], front, 3.5);
+  }
+  for (let i = -2; i <= 2; i++) {
+    k.cyl(m.black, [159, 279 + i * 5, -301], 2.4, 12, X, 9);
+    k.pipe(
+      [m.rubber, m.wire, m.teal, m.brass, m.black][i + 2],
+      1.6,
+      [
+        [164, 279 + i * 5, -301],
+        [179, 279 + i * 4, -299],
+        [193, 266 + i * 3, -289],
+        [202, 243, -261],
+      ],
+      12,
+      7,
+    );
+  }
   // Oil filler and cartridge cap
   for (const s of banks) {
     const x = s * 186,

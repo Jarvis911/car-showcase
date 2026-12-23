@@ -1,3 +1,4 @@
+import { installation } from "./installation.js";
 import { finishes } from "../../engine/parts.js";
 import { pivot } from "./geometry.js";
 import { specification } from "./specs.js";
@@ -29,6 +30,8 @@ export function assembly(id) {
   electrics(externals, m, spec);
   covers(top, m, spec);
   induction(top, m, spec);
+  const bay = pivot(root, "Chassis plumbing");
+  installation(bay, m, spec);
   function cut(layer, inspection) {
     const turbo = inspection === "turbo";
     core.visible = !turbo;
@@ -65,8 +68,9 @@ export function assembly(id) {
     externals,
     front,
     spec,
+    bay,
     update,
     cut,
-    parts: [core, housing, externals, top, front],
+    parts: [core, housing, externals, top, front, bay],
   };
 }

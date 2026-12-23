@@ -1,3 +1,4 @@
+import { toyota, bankServices } from "./services.js";
 import * as T from "three";
 import {
   pivot,
@@ -318,6 +319,7 @@ export function exhaust(root, m, spec) {
 }
 
 function supra(k, m) {
+  toyota(k, m);
   // Longitudinal cylinder head, timing case and six individual intake runners.
   k.box(m.black, [0, 387, 0], [62, 29, 502], 11);
   k.box(m.polymer, [0, 347, 296], [188, 109, 63], 27);
@@ -436,6 +438,7 @@ export function induction(root, m, spec) {
         k.band(m.zinc, runner, 0.16, 25, 9);
         k.band(m.steel, runner, 0.72, 24, 12);
       }
+      bankServices(k, m, s, x, y, spec);
       const shell = ferrari ? m.red : lambo ? m.polymer : m.carbon;
       k.box(shell, [x, y, 0], [158, 99, L - 10], 47);
       k.box(m.iron, [x, y - 9, 0], [161, 6, L - 21], 3);

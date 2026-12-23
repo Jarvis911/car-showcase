@@ -10,8 +10,12 @@ function getParts() {
     fuse.rotation.x = -1.26;
     return groups;
   }
-  const { base, cover, core } = assembly();
-  return [base, cover, core];
+  const { base, plenum, cover, core } = assembly();
+  // Bake the open intake with the upper plenum removed. The plenum is
+  // the first child of the cover, so the packed byte order stays identical.
+  if (cover.children[0] !== plenum) throw Error("Unexpected intake order");
+  cover.remove(plenum);
+  return [base, plenum, cover, core];
 }
 for (const part of getParts()) {
   part.updateMatrixWorld();

@@ -1,3 +1,4 @@
+import { camDrive } from "./engine/cam-drive.js";
 import { discharge } from "./engine/discharge.js";
 import { banks, cylinders, ignitionAngle, boreZ } from "./engine/rotating.js";
 import { applyShading } from "./engine/parts.js";
@@ -38,6 +39,7 @@ export function buildEngine(scene) {
   const engine = assembly(),
     { group, cover } = engine;
   applyShading([group], ao);
+  const drive = camDrive(engine.gear);
   const arcs = discharge(
     banks.flatMap((side) =>
       cylinders.map((j) => ({
@@ -55,13 +57,15 @@ export function buildEngine(scene) {
   const rim = new T.DirectionalLight(0xe2efff, 1.13);
   rim.position.set(2000, 3000, 3000);
   stand.add(rim);
-  for (const s of [-1, 1]) plaque(cover, s);
+  for (const s of [-1, 1]) plaque(engine.plenum, s);
   shadow(stand, 1770, 1410, 0.37, 2.6).position.y = -305;
   shadow(stand, 1060, 840, 0.31, 2.5).position.y = -304;
   stand.scale.setScalar(0.001);
   stand.position.y = 0.46;
   engine.display = (standalone, inBay) => {
     stand.visible = standalone;
+    drive.root.visible = standalone && !cover.visible;
+    if (drive.root.visible) drive.seek(engine.angle);
     if (standalone) arcs(engine.angle);
     // The installed crank and valvetrain are completely enclosed.
     engine.core.visible = standalone;

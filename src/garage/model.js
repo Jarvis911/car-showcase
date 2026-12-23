@@ -294,6 +294,7 @@ export async function assemble(id, scene) {
   scene.add(bounce);
   function isolate(on) {
     foot.visible = bounce.visible = on;
+    motor.bay.visible = !on;
     if (on) {
       scene.add(motor.root);
       motor.root.position.set(0, 0.215, 0);

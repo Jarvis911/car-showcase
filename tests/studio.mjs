@@ -134,6 +134,12 @@ try {
   console.log("Hood, cooling, wiring, driver door and cockpit passed");
   await part("Flat-six engine");
   await render();
+  await click("Intake");
+  await page.locator("#throttle").fill("90");
+  await render();
+  assert.equal(await page.locator("#opening").textContent(), "90%");
+  await click("Refit intake");
+  await render();
   const covered = await image();
   await click("Cutaway");
   await render();
@@ -143,6 +149,10 @@ try {
   await render();
   assert.notEqual(await image(), cutaway);
   await click("Stop engine");
+  await click("Cam drive");
+  await page.locator("#crank").fill("180");
+  await render();
+  assert.equal(await page.locator("#angle").textContent(), "180°");
   await click("Timing");
   await click("Cylinder 3");
   await render();

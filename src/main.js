@@ -367,10 +367,14 @@ function closeup(id, step) {
         ? [2.88, 0.185, fit(6.08, 1.21), 0, 0.69, -1.72]
         : [-0.35, 0.26, fit(5.88, 1.15), 0, 0.607, 1.73];
     case "engine":
+      if (step === "intake")
+        return [-1.41, 1.26, fit(1.09, 1.39), -0.24, 0.635, -0.031];
       if (step === "fuel")
         return [-1.89, 0.54, fit(1.15, 1.13), -0.354, 0.643, -0.061];
       if (step === "ignition")
         return [-2.92, 1.29, fit(0.37, 1.13), -0.266, 0.46, -0.031];
+      if (step === "chain")
+        return [-2.92, 0.158, fit(1.06, 1.34), -0.204, 0.46, -0.297];
       if (step === "timing")
         return [
           Math.PI,
@@ -551,7 +555,7 @@ $("reset").onclick = () => {
 $("back").onclick = () => exit();
 const wheels = ["rearL", "frontL", "rearR", "frontR"];
 function setAssembly() {
-  $("timing").hidden = $("firePin").hidden = true;
+  $("throttles").hidden = $("timing").hidden = $("firePin").hidden = true;
   const id = focused,
     opened = mode !== "closed";
   move(
@@ -648,6 +652,13 @@ function inspect(id, step = "open") {
   $("detail").hidden = $("actions").hidden = false;
   $("partname").textContent = entries[id][0];
   setAssembly();
+  if (
+    id === "engine" &&
+    ["cutaway", "timing", "chain", "ignition"].includes(step)
+  ) {
+    engine.cover.visible = false;
+    if (step === "ignition") engine.seek(ignitionAngle(-1, 0));
+  }
   if (id === "lights" && step === "open") {
     lit = true;
     model.lights(lit);
@@ -709,7 +720,7 @@ function showTiming() {
   const cylinder = firingOrder[active];
   const piston = engine.core.getObjectByName("piston" + cylinder);
   const p = piston.getWorldPosition(vec()).project(camera);
-  $("firePin").hidden = !!flight || Math.abs(p.z) > 1;
+  $("firePin").hidden = mode === "chain" || !!flight || Math.abs(p.z) > 1;
   $("firePin").textContent = cylinder;
   $("firePin").style.transform =
     "translate(" +
@@ -718,8 +729,16 @@ function showTiming() {
     ((1 - p.y) * innerHeight) / 2 +
     "px)";
 }
+$("throttle").oninput = () => {
+  const n = $("throttle").valueAsNumber;
+  $("opening").textContent = n + "%";
+  engine.butterfly.rotation.x = (0.88 * n) / 100;
+  moves.delete(engine.butterfly.rotation);
+  request();
+};
 function actions() {
-  $("timing").hidden = mode !== "timing";
+  $("throttles").hidden = mode !== "intake";
+  $("timing").hidden = mode !== "timing" && mode !== "chain";
   if (mode !== "timing") $("firePin").hidden = true;
   $("actions").replaceChildren();
   const id = focused,
@@ -871,6 +890,20 @@ function actions() {
           fly(closeup("engine", mode));
           actions();
         });
+      if (engine.cover.visible) {
+        action(mode === "intake" ? "Refit intake" : "Intake", () => {
+          mode = mode === "intake" ? "open" : "intake";
+          if (mode === "open")
+            move(engine.butterfly.rotation, "x", running ? 0.88 : 0);
+          fly(closeup("engine", mode));
+          actions();
+        });
+      } else
+        action(mode === "chain" ? "Return" : "Cam drive", () => {
+          mode = mode === "chain" ? "cutaway" : "chain";
+          fly(closeup("engine", mode));
+          actions();
+        });
       action("Rear deck", () => inspect("deck"));
       break;
     case "wing":
@@ -981,6 +1014,14 @@ function draw(now) {
   if (engine) {
     engine.display(focused === "engine", parts.fansRear.visible);
     engine.gear.visible = mode !== "ignition";
+    engine.plenum.visible = mode !== "intake";
+    const opening = clamp(engine.butterfly.rotation.x / 0.88, 0, 1);
+    engine.setThrottle(opening);
+    if (mode === "intake") {
+      const percent = Math.round(opening * 100);
+      $("throttle").value = percent;
+      $("opening").textContent = percent + "%";
+    }
   }
   if (fan) model.fans.forEach((o) => (o.rotation.y += dt * 5));
   const t = rev ? clamp((now - rev) / 2100, 0, 1) : 0;
@@ -1017,7 +1058,7 @@ function draw(now) {
       dt,
     });
   renderModel();
-  if (mode === "timing") showTiming();
+  if (mode === "timing" || mode === "chain") showTiming();
   layoutPins();
   if (!document.body.classList.contains("ready"))
     document.body.classList.add("ready");
@@ -1387,7 +1428,12 @@ function openLinkedPart() {
     if (Object.hasOwn(entries, id)) inspect(id);
     return;
   }
-  if (["#engine", "#hood", "#deck", "#cockpit"].includes(location.hash))
+  if (
+    mode === "engine" &&
+    ["chain", "timing", "cutaway", "intake", "fuel", "ignition"].includes(id)
+  )
+    inspect("engine", id);
+  else if (["#engine", "#hood", "#deck", "#cockpit"].includes(location.hash))
     inspect(location.hash.slice(1));
   else if (!location.hash && focused) exit();
 }

@@ -56,20 +56,22 @@ def bake(target, other, strength, samples=64):
 
 if '--garage' in sys.argv:
     vehicle = sys.argv[-1]
-    crank, cast, service, cover, drive = (group() for _ in range(5))
+    crank, cast, service, cover, drive, bay = (group() for _ in range(6))
     (root / 'public/tour' / (vehicle + '.ao')).write_bytes(
         bake(crank, [], .72, 32) +
         bake(cast, [], .84, 32) +
         bake(service, [cast], .9, 32) +
         bake(cover, [cast, service], .92, 32) +
-        bake(drive, [cast, service], .76, 32)
+        bake(drive, [cast, service], .76, 32) +
+        bake(bay,[cast,service,cover,drive],.92,32)
     )
 elif '--bays' in sys.argv:
     (root / 'src/bays/shading.ao').write_bytes(
         b''.join(bake(group(), [], strength) for strength in [.80, .67, .73, .68])
     )
 else:
-    base, cover, core = group(), group(), group()
+    base, plenum, cover, core = (group() for _ in range(4))
     (root / 'src/engine/shading.ao').write_bytes(
-        bake(base, [], .86) + bake(cover, [base], .97) + bake(core, [base], .68)
+        bake(base, [], .86) + bake(plenum, [base, cover], .92) +
+        bake(cover, [base], .86) + bake(core, [base], .68)
     )

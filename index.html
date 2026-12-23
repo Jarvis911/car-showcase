@@ -123,6 +123,13 @@
         <h2 id="partname"></h2>
       </section>
       <div id="firePin" hidden></div>
+      <section id="throttles" aria-label="Individual throttle bodies" hidden>
+        <div>
+          <label for="throttle">Throttle opening</label
+          ><output id="opening" for="throttle">0%</output>
+        </div>
+        <input id="throttle" type="range" min="0" max="100" value="0" />
+      </section>
       <section id="timing" aria-label="Engine timing" hidden>
         <div>
           <label for="crank">Firing order</label>

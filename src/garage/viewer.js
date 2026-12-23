@@ -186,6 +186,16 @@ export async function mount(id, [make, model], picker) {
           ]
         : ["Exhaust headers", 0, 1.89, 0.13, 1.57, 298, 57, 0],
     belt: ["Belt drive", 0, 0.22, 0.19, 1.49, 0, 31, half + 85],
+    timing: [
+      inline ? "Timing belt" : "Cam chains",
+      2,
+      0.12,
+      0.09,
+      1.32,
+      0,
+      145,
+      half + 40,
+    ],
     rear: ["Flywheel", 2, 2.94, 0.21, 1.1, 0, 0, -half - 30],
     cams: [
       "Valvetrain",
@@ -633,14 +643,25 @@ export async function mount(id, [make, model], picker) {
         break;
       }
   });
-  const hash = location.hash.slice(1);
-  go(
-    Object.hasOwn(views, hash) ||
-      ["driver", "passenger", "hood", "deck", "wheel1", "wheel3"].includes(hash)
-      ? hash
-      : "exterior",
-    true,
-  );
+  function linkedView() {
+    const [hash, detail] = location.hash.slice(1).split("/");
+    go(
+      Object.hasOwn(views, hash) ||
+        ["driver", "passenger", "hood", "deck", "wheel1", "wheel3"].includes(
+          hash,
+        )
+        ? hash
+        : "exterior",
+      true,
+    );
+    if (hash === "engine" && Object.hasOwn(presets, detail)) {
+      engineView.value = detail;
+      engineView.onchange();
+      frameView(true);
+    }
+  }
+  linkedView();
+  window.addEventListener("hashchange", linkedView);
   ready = true;
   document.body.classList.add("ready");
   function render(now) {

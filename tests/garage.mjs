@@ -67,6 +67,9 @@ try {
     await click("#stand");
     const full = await changed();
     const view = page.locator("#engineView");
+    await view.selectOption("timing");
+    await page.locator("#crank").fill("119");
+    assert.notEqual(await changed(), full);
     await view.selectOption("spark");
     await page.locator("#crank").fill("217");
     assert.equal(await page.locator("#degrees").textContent(), "217°");

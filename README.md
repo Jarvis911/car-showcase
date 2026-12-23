@@ -29,9 +29,18 @@ On the [GT3 RS](https://gt3-rs-studio.vercel.app/#engine), choose **Fuel system*
 | [P1](https://gt3-rs-studio.vercel.app/?car=p1#engine) | 90° flat-plane V8 | 93 × 69.9 | [M838T family](https://en.wikipedia.org/wiki/McLaren_M838T_engine) |
 | [Supra](https://gt3-rs-studio.vercel.app/?car=supra#engine) | inline-six | 86 × 86 | [2JZ](https://en.wikipedia.org/wiki/Toyota_JZ_engine) |
 
+**New inspection views**
+
+- [GT3 RS individual throttles](https://gt3-rs-studio.vercel.app/#engine/intake) removes the upper manifold. Drag the throttle slider, or start the engine and orbit to the other bank.
+- [GT3 RS chain drive](https://gt3-rs-studio.vercel.app/#engine/chain) exposes the chain runs. Scrub the crank angle to examine the two-to-one drive ratio.
+- [Supra belt](https://gt3-rs-studio.vercel.app/?car=supra#engine/timing), [P1 chains](https://gt3-rs-studio.vercel.app/?car=p1#engine/timing), [Centenario chains](https://gt3-rs-studio.vercel.app/?car=centenario#engine/timing) and [LaFerrari chains](https://gt3-rs-studio.vercel.app/?car=laferrari#engine/timing) use instanced links on tangent paths. The number of links and pulley sizes are chosen to fit the model.
+- [Supra engine bay](https://gt3-rs-studio.vercel.app/?car=supra#bay) shows vehicle-mounted hardware. The battery, strut towers, cooling hardware and air box stay in the car when you select **Inspect engine**.
+
+Photo references for this pass include [1995 Toyota Supra](https://commons.wikimedia.org/wiki/File:1995_Toyota_Supra_(83295).jpg), [Mk4 Supra engine bay](https://commons.wikimedia.org/wiki/File:MK4_supra_engine_bay.JPG), [Ferrari LaFerrari](https://www.ferrari.com/en-EN/auto/laferrari) and [Aventador V12](https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_Engine.JPG). Engine-family references guide shapes and routing. The photos are not bundled with the studio.
+
 The crank and rods use slider-crank geometry. Stroke dimensions drive actual piston travel. Pin spacing, rod lengths, cam profiles, ignition timing, turbo speeds, accessories and plumbing are approximations for visualization. Several assemblies share components. Spark visibility is extended for inspection. The models are unsuitable for servicing or manufacturing.
 
-Run `node tests/engine.mjs` and `node tests/powertrains.mjs` for motion and shading checks. After changing a garage engine mesh, run `python scripts/bake-engine.py --garage supra` with the appropriate ID (`supra`, `centenario`, `laferrari`, or `p1`). This needs NumPy and embreex.
+Run `node tests/engine.mjs`, `node tests/cam-drive.mjs` and `node tests/powertrains.mjs` for motion and shading checks. After changing a garage engine mesh, run `python scripts/bake-engine.py --garage supra` with the appropriate ID (`supra`, `centenario`, `laferrari`, or `p1`). This needs NumPy and embreex.
 
 Run `node tests/garage.mjs` against the local Vite server, or point `URL` at a served build.
 

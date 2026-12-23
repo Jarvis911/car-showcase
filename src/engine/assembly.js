@@ -13,21 +13,26 @@ export function assembly() {
     base = new T.Group(),
     core = new T.Group();
   group.add(base, cover, core);
+  const plenum = new T.Group(),
+    shutters = [];
+  cover.add(plenum);
   const m = finishes(),
     fixed = kit(base, m),
-    shell = kit(cover, m);
+    shell = kit(cover, m),
+    upper = kit(plenum, m);
   lowerCase(fixed, m);
   for (const s of banks) {
     casework(shell, m, s);
-    induction(shell, m, s);
+    induction(shell, m, s, upper, cover, shutters);
   }
   ancillaries(shell, m);
   injection(shell, fixed, m);
   const butterfly = new T.Group();
   butterfly.position.set(0, 277, -309);
-  cover.add(butterfly);
+  plenum.add(butterfly);
   const valve = kit(butterfly, m);
-  throttle(shell, m, valve);
+  throttle(upper, m, valve);
+  upper.finish();
   valve.finish();
   const drive = accessoryDrive(cover, shell, m);
   const crank = internals(core, m);
@@ -52,6 +57,11 @@ export function assembly() {
     base,
     butterfly,
     gear,
+    plenum,
+    shutters,
+    setThrottle(fraction) {
+      for (const plate of shutters) plate.rotation.x = 0.055 + fraction * 1.43;
+    },
     animate,
     seek,
     get angle() {

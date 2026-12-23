@@ -844,7 +844,13 @@ body:not(.ready) #viewport {
   }
 }
 
-#timing {
+@media (max-width: 540px) {
+  #actions:has(button:nth-child(6)) button {
+    font-size: clamp(9px, 2.65vw, 13px);
+    padding: 0 0.45em;
+  }
+}
+:is(#timing, #throttles) {
   position: absolute;
   bottom: calc(clamp(32px, 5.45vh, 84px) + var(--button) + 20px);
   left: 50%;
@@ -858,7 +864,7 @@ body:not(.ready) #viewport {
   font-weight: 560;
   font-variant-numeric: tabular-nums;
 }
-#timing div {
+:is(#timing, #throttles) div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -896,7 +902,8 @@ body:not(.ready) #viewport {
   font-size: 14px;
   font-weight: 650;
 }
-#crank {
+#crank,
+#throttle {
   display: block;
   width: 100%;
   margin: 1px 0 0;
@@ -905,14 +912,14 @@ body:not(.ready) #viewport {
   cursor: ew-resize;
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  #timing {
+  :is(#timing, #throttles) {
     bottom: calc(max(4.5vh, 24px) + 10vh + var(--button) + 18px);
     padding: 7px 11px;
     font-size: 12px;
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  #timing {
+  :is(#timing, #throttles) {
     bottom: calc(5vh + var(--button) + 10px);
     padding-block: 3px;
   }
@@ -1020,6 +1027,7 @@ body:not(.ready) #viewport {
     #message,
     #wipe,
     #timing,
+    #throttles,
     #firePin
   ) {
   display: none;

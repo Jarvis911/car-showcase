@@ -1,3 +1,4 @@
+import { camDrive } from "../engine/cam-drive.js";
 import { discharge } from "../engine/discharge.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -101,9 +102,12 @@ export async function powertrain(parent, id) {
   shade(engine.parts, ao);
   const { root, top, spec } = engine;
   const { inline, lambo, p1 } = spec;
-  if (inline)
-    inscription(top, "TOYOTA    3000    TWIN TURBO", 0, 402, 0, 466, 42);
-  else
+  if (inline) {
+    inscription(top, "TOYOTA   3000", 0, 402, 42, 113, 24, "#d3d2ca");
+    inscription(top, "TWIN TURBO", 0, 402, -103, 114, 20, "#d3d2ca");
+    const badge = inscription(top, "ETCS", -210, 374, 140, 38, 16);
+    badge.rotation.z = 0;
+  } else
     for (const s of [-1, 1]) {
       const label = inscription(
         top,
@@ -121,6 +125,9 @@ export async function powertrain(parent, id) {
   parent.add(holder);
   holder.add(root);
   root.scale.setScalar(0.001);
+  const drive = camDrive(engine.core, spec);
+  drive.root.visible = false;
+  let current = 0;
   const arcs = discharge(
     spec.cylinders.map((c) => ({
       parent: engine.core.getObjectByName("Bank " + c.bank),
@@ -132,7 +139,14 @@ export async function powertrain(parent, id) {
   return {
     ...engine,
     root: holder,
+    cut(layer, inspection) {
+      engine.cut(layer, inspection);
+      drive.root.visible = layer === 2 && inspection !== "spark";
+      if (drive.root.visible) drive.seek(current);
+    },
     update(angle) {
+      current = angle;
+      if (drive.root.visible) drive.seek(current);
       engine.update(angle);
       arcs(angle);
     },
