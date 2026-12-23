@@ -2,7 +2,7 @@ import * as T from "three";
 import { banks, cylinders, boreZ } from "./rotating.js";
 import { front, up, tau, X, Z } from "./parts.js";
 
-export function lowerCase(k, m) {
+export function lowerCase(k, m, exhaust) {
   k.box(m.cast, [0, -133, 0], [338, 54, 470], 21);
   k.box(m.iron, [0, -165, 0], [340, 14, 464], 6);
   k.box(m.alloy, [0, -191, 0], [303, 52, 424], 18);
@@ -70,11 +70,11 @@ export function lowerCase(k, m) {
       // Separate primary paths into a triangular three-into-one collector
       const track = 276 + 58 * j,
         end = 260 + 26 * j;
-      k.cyl(m.iron, [s * 295, -135, z], 39, 13);
-      k.cyl(m.zinc, [s * 295, -144, z], 34, 8);
+      exhaust.cyl(m.iron, [s * 295, -135, z], 39, 13);
+      exhaust.cyl(m.zinc, [s * 295, -144, z], 34, 8);
       for (const f of banks)
-        k.bolt([s * 295, -143, z + f * 36], [0, -1, 0], 5, m.brass);
-      const path = k.pipe(
+        exhaust.bolt([s * 295, -143, z + f * 36], [0, -1, 0], 5, m.brass);
+      const path = exhaust.pipe(
         m.exhaust,
         24,
         [
@@ -88,26 +88,26 @@ export function lowerCase(k, m) {
         22,
       );
       for (const t of [0.04, 0.24, 0.71, 0.91]) {
-        k.band(m.weld, path, t, 24.6, 10);
-        k.band(m.bronze, path, t, 25.5, 4);
-        k.band(m.blue, path, t + 0.019, 24.3, 3);
+        exhaust.band(m.weld, path, t, 24.6, 10);
+        exhaust.band(m.bronze, path, t, 25.5, 4);
+        exhaust.band(m.blue, path, t + 0.019, 24.3, 3);
       }
     }
-    k.cyl(m.exhaust, [s * 258, -238, -331], 38, 64, Z, 48, 54);
-    k.ring(m.weld, [s * 258, -238, -300], 53, 2, front, 48);
-    k.cyl(m.alloy, [s * 258, -238, -365], 47, 13, Z, 8);
+    exhaust.cyl(m.exhaust, [s * 258, -238, -331], 38, 64, Z, 48, 54);
+    exhaust.ring(m.weld, [s * 258, -238, -300], 53, 2, front, 48);
+    exhaust.cyl(m.alloy, [s * 258, -238, -365], 47, 13, Z, 8);
     for (const u of [-1, 1]) {
-      k.box(m.steel, [s * 258 + u * 45, -238, -365], [21, 25, 13], 4);
-      k.bolt([s * 258 + u * 47, -238, -372], front, 6, m.brass);
+      exhaust.box(m.steel, [s * 258 + u * 45, -238, -365], [21, 25, 13], 4);
+      exhaust.bolt([s * 258 + u * 47, -238, -372], front, 6, m.brass);
     }
-    k.cyl(m.exhaust, [s * 258, -238, -373], 38, 45, Z, 48);
+    exhaust.cyl(m.exhaust, [s * 258, -238, -373], 38, 45, Z, 48);
     for (const z of [-356, -387, -395])
-      k.ring(m.steel, [s * 258, -238, z], 39, 3, front, 42);
-    k.cyl(m.void, [s * 258, -238, -396], 35, 2, Z, 48);
-    k.ring(m.alloy, [s * 258, -238, -397], 34, 2, front);
-    k.cyl(m.brass, [s * 258, -188, -323], 11, 23, undefined, 6);
-    k.cyl(m.steel, [s * 258, -169, -323], 7, 22);
-    k.pipe(m.rubber, 3.7, [
+      exhaust.ring(m.steel, [s * 258, -238, z], 39, 3, front, 42);
+    exhaust.cyl(m.void, [s * 258, -238, -396], 35, 2, Z, 48);
+    exhaust.ring(m.alloy, [s * 258, -238, -397], 34, 2, front);
+    exhaust.cyl(m.brass, [s * 258, -188, -323], 11, 23, undefined, 6);
+    exhaust.cyl(m.steel, [s * 258, -169, -323], 7, 22);
+    exhaust.pipe(m.rubber, 3.7, [
       [s * 258, -158, -323],
       [s * 287, -133, -319],
       [s * 293, -117, -260],
@@ -216,6 +216,9 @@ export function casework(k, m, s) {
       k.box(m.zinc, [s * 436, y + 13 * h, 0], [4, 4, 434], 1.5);
   }
   k.box(m.cast, [s * 399, 0, 0], [53, 109, 474], 12);
+}
+export function ignitionCover(k, m, s) {
+  const axis = [s, 0, 0];
   k.box(m.iron, [s * 426, 0, 0], [20, 95, 460], 8);
   k.box(m.polymer, [s * 438, 0, 0], [8, 74, 449], 4);
   for (const j of cylinders) {

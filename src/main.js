@@ -1,3 +1,4 @@
+import { isWorkshop, openWorkshop } from "./workshop/index.js";
 import { firstBuild } from "./first-build";
 import * as T from "three";
 import {
@@ -736,7 +737,15 @@ $("throttle").oninput = () => {
   moves.delete(engine.butterfly.rotation);
   request();
 };
+function workshop(view) {
+  running = false;
+  spin(false);
+  actions();
+  openWorkshop("porsche", engine.group, view);
+}
+$("openBench").onclick = () => workshop("workshop");
 function actions() {
+  $("openBench").hidden = focused !== "engine";
   $("throttles").hidden = mode !== "intake";
   $("timing").hidden = mode !== "timing" && mode !== "chain";
   if (mode !== "timing") $("firePin").hidden = true;
@@ -1423,6 +1432,11 @@ function openLinkedPart() {
     return;
   }
   driveOff();
+  if (mode === "engine" && isWorkshop(id)) {
+    inspect("engine");
+    workshop(id);
+    return;
+  }
   if (isBuild(mode)) {
     chooseBuild(mode);
     if (Object.hasOwn(entries, id)) inspect(id);

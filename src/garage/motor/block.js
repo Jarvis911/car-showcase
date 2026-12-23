@@ -11,6 +11,12 @@ import {
   hose,
   nipple,
 } from "./geometry.js";
+import {
+  cylinderDeck,
+  gasket,
+  castDetails,
+  gallery,
+} from "../../engine/castings.js";
 import { accessoryDrive } from "../../engine/drive.js";
 
 export function block(root, m, spec) {
@@ -32,16 +38,22 @@ export function block(root, m, spec) {
     L + 4,
     5,
   );
+  castDetails(k, m, spec);
+  const sump = kit(
+    build(root, "Oil pan", m, () => {}),
+    m,
+  );
   // Two-piece sump, flange and drain.
-  k.box(m.iron, [0, -87, 0], [216, 9, L + 6], 4);
-  k.box(m.cast, [0, -95, 0], [214, 9, L], 4);
-  k.box(m.alloy, [0, -114, 12], [180, 38, L - 48], 12);
-  k.box(m.iron, [0, -130, -h * 0.38], [165, 37, L * 0.5], 10);
+  sump.box(m.iron, [0, -87, 0], [216, 9, L + 6], 4);
+  sump.box(m.cast, [0, -95, 0], [214, 9, L], 4);
+  sump.box(m.alloy, [0, -114, 12], [180, 38, L - 48], 12);
+  sump.box(m.iron, [0, -130, -h * 0.38], [165, 37, L * 0.5], 10);
   for (let j = -5; j <= 5; j++) {
-    k.box(m.cast, [j * 14, -131, h * 0.46], [5, 9, h * 0.85], 2);
-    k.box(m.alloy, [j * 14, -148, -h * 0.38], [6, 11, L * 0.44], 2);
+    sump.box(m.cast, [j * 14, -131, h * 0.46], [5, 9, h * 0.85], 2);
+    sump.box(m.alloy, [j * 14, -148, -h * 0.38], [6, 11, L * 0.44], 2);
   }
-  k.bolt([48, -149, -h * 0.71], [0, -1, 0], 10);
+  sump.bolt([48, -149, -h * 0.71], [0, -1, 0], 10);
+  sump.finish();
   for (const s of sides) {
     for (let j = -5; j <= 5; j++) {
       k.bolt([s * 99, -99, j * h * 0.175], [0, -1, 0], 5);
@@ -60,11 +72,32 @@ export function block(root, m, spec) {
     const dir = s || 1;
     build(
       root,
+      "Cylinder liners",
+      m,
+      (t) => cylinderDeck(t, m, spec, s),
+      0,
+      0,
+      0,
+      -s * tilt,
+    );
+    gasket(
+      root,
+      m,
+      spec.cylinders.filter((c) => c.bank === s).map((c) => c.z),
+      spec.bore,
+      217,
+      spec.length + 20,
+      -s * tilt,
+      s === -1 ? "L" : s ? "R" : "",
+    );
+    build(
+      root,
       "Cylinder head",
       m,
       (t) => {
-        t.box(inline ? m.iron : m.cast, [0, 136, 0], [148, 189, L], 9);
-        for (const y of [209, 217, 221, 233, 286, 300, 317])
+        gallery(t, m, spec, s);
+
+        for (const y of [221, 233, 286, 300, 317])
           t.box(
             y === 217 || y === 317 ? m.iron : m.zinc,
             [0, y, 0],

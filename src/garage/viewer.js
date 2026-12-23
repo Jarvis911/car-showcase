@@ -1,7 +1,11 @@
+import { isWorkshop, openWorkshop } from "../workshop/index.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   createIcons,
+  Play,
+  Download,
+  Share,
   Moon,
   Sun,
   Maximize,
@@ -29,6 +33,9 @@ const icon = (name) => `<i data-lucide="${name}"></i>`;
 const drawIcons = () =>
   createIcons({
     icons: {
+      Play,
+      Download,
+      Share,
       Moon,
       Sun,
       Maximize,
@@ -122,7 +129,7 @@ export async function mount(id, [make, model], picker) {
    .join("")}
  <small>Mechanical details and motion are illustrative. <a href="${credits}" ${credits?.startsWith("data:") ? 'download="Credits.txt"' : 'target="_blank" rel="noopener"'}>Model credits</a></small></aside>
  <div id="loading" role="status">Loading ${model}…</div>
- <div id="engineTools" hidden><select id="engineView" aria-label="Engine close-up"></select><span id="degrees"></span></div>
+ <div id="engineTools" hidden><select id="engineView" aria-label="Engine close-up"></select><span id="degrees"></span><button id="openBench">Workshop</button></div>
  <div id="context" hidden></div>
  <footer><div class="paint"><div id="paintName"></div><div id="colors">${paints.map(([color, name], i) => `<button style="--paint:${color}" class="swatch" aria-label="${name}" title="${name}" data-paint="${i}"></button>`).join("")}</div></div>
  <div class="selector">${tool("previous", "chevron-left", "Previous view", "icon")}<button id="view">${icon("box")}<span>Front ¾</span></button>${tool("next", "chevron-right", "Next view", "icon")}
@@ -643,6 +650,13 @@ export async function mount(id, [make, model], picker) {
         break;
       }
   });
+  const workshop = (view) => {
+    running = false;
+    rotate(false);
+    panel();
+    openWorkshop(id, motor.root.children[0], view);
+  };
+  $("#openBench").onclick = () => workshop("workshop");
   function linkedView() {
     const [hash, detail] = location.hash.slice(1).split("/");
     go(
@@ -654,6 +668,7 @@ export async function mount(id, [make, model], picker) {
         : "exterior",
       true,
     );
+    if (hash === "engine" && isWorkshop(detail)) workshop(detail);
     if (hash === "engine" && Object.hasOwn(presets, detail)) {
       engineView.value = detail;
       engineView.onchange();

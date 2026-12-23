@@ -1,3 +1,5 @@
+import { finishGLSL } from "../engine/finish.js";
+import { mountBolts } from "../engine/fasteners.js";
 import { camDrive } from "../engine/cam-drive.js";
 import { discharge } from "../engine/discharge.js";
 import * as T from "three";
@@ -13,7 +15,7 @@ const baked = {
 };
 
 // Pack the static material properties into vertex attributes, so each
-// moving part needs just one draw call, including its washers and fasteners.
+// moving part needs just one draw call, plus separate hardware instances.
 function surface() {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -31,6 +33,7 @@ function surface() {
    details=vec4(finish,cavity);`,
       );
     shader.fragmentShader =
+      finishGLSL +
       "varying vec4 details;varying vec3 mm;\n" +
       shader.fragmentShader
         .replace(
@@ -39,11 +42,10 @@ function surface() {
      vec3 tick = fract(floor(mm*2.9)*vec3(.1031,.1030,.0973));
      tick+=dot(tick,tick.yzx+33.33);
      float grain=(fract((tick.x+tick.y)*tick.z)-.5)*details.z;
-     float weave=sin((mm.x+mm.z)*1.4)*sin((mm.x-mm.z)*1.45);
-     float cf=step(.9,details.z);
-     float gloss=mix(grain,.056*weave,cf);
+     float gloss=grain*.32;
      diffuseColor.rgb*=1.+gloss;
-     roughnessFactor=clamp(details.y+gloss,.12,1.);`,
+     roughnessFactor=clamp(details.y+gloss,.12,1.);
+     machineFinish(mm,floor(details.z*5.+.01),diffuseColor.rgb,roughnessFactor);`,
         )
         .replace(
           "#include <metalnessmap_fragment>",
@@ -74,7 +76,7 @@ function shade(parts, ao) {
       const properties = [
         m.metalness * 255,
         m.roughness * 255,
-        m.name === "carbon" ? 255 : m.roughness * 101,
+        m.name === "carbon" ? 153 : (m.userData.kind || 0) * 51,
       ];
       for (let j = 0; j < n; j++) {
         color.set(c, j * 3);
@@ -100,6 +102,7 @@ export async function powertrain(parent, id) {
   const ao = new Uint8Array(await response.arrayBuffer()),
     engine = assembly(id);
   shade(engine.parts, ao);
+  mountBolts(engine.root);
   const { root, top, spec } = engine;
   const { inline, lambo, p1 } = spec;
   if (inline) {

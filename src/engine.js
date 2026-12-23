@@ -1,3 +1,4 @@
+import { mountBolts } from "./engine/fasteners.js";
 import { camDrive } from "./engine/cam-drive.js";
 import { discharge } from "./engine/discharge.js";
 import { banks, cylinders, ignitionAngle, boreZ } from "./engine/rotating.js";
@@ -39,6 +40,7 @@ export function buildEngine(scene) {
   const engine = assembly(),
     { group, cover } = engine;
   applyShading([group], ao);
+  mountBolts(group);
   const drive = camDrive(engine.gear);
   const arcs = discharge(
     banks.flatMap((side) =>

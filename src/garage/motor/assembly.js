@@ -11,6 +11,7 @@ export function assembly(id) {
   const m = finishes(),
     spec = specification(id),
     root = new T.Group();
+  m.service = true;
   m.orange = m.gold.clone();
   m.orange.color.set(0xf85d06);
   m.carbon = m.black.clone();
@@ -27,9 +28,9 @@ export function assembly(id) {
   block(housing, m, spec);
   const auxiliary = drive(front, m, spec);
   const compressor = exhaust(externals, m, spec);
-  electrics(externals, m, spec);
+  electrics(pivot(externals, "Coolers and electrics"), m, spec);
   covers(top, m, spec);
-  induction(top, m, spec);
+  induction(pivot(top, "Intake manifold"), m, spec);
   const bay = pivot(root, "Chassis plumbing");
   installation(bay, m, spec);
   function cut(layer, inspection) {

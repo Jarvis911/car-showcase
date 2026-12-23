@@ -1,4 +1,5 @@
 @import "./garage/style.css";
+@import "./workshop/style.css";
 @import "@fontsource-variable/inter";
 :root {
   font-family: "Inter Variable", Arial, sans-serif;

@@ -29,7 +29,18 @@ On the [GT3 RS](https://gt3-rs-studio.vercel.app/#engine), choose **Fuel system*
 | [P1](https://gt3-rs-studio.vercel.app/?car=p1#engine) | 90° flat-plane V8 | 93 × 69.9 | [M838T family](https://en.wikipedia.org/wiki/McLaren_M838T_engine) |
 | [Supra](https://gt3-rs-studio.vercel.app/?car=supra#engine) | inline-six | 86 × 86 | [2JZ](https://en.wikipedia.org/wiki/Toyota_JZ_engine) |
 
-**New inspection views**
+### Workshop
+
+Choose **Workshop** on an engine stand or open the [GT3 RS](https://gt3-rs-studio.vercel.app/#engine/workshop), [Supra](https://gt3-rs-studio.vercel.app/?car=supra#engine/workshop), [P1](https://gt3-rs-studio.vercel.app/?car=p1#engine/workshop), [LaFerrari](https://gt3-rs-studio.vercel.app/?car=laferrari#engine/workshop) or [Centenario](https://gt3-rs-studio.vercel.app/?car=centenario#engine/workshop) directly.
+
+- **Assembly** separates groups along their modeled axes. Tap an assembly or select it from the list, then isolate, remove or refit it. Closing the workshop discards the teardown.
+- **Fasteners** lets you extract a selected bolt, inspect its thread and washer, and locate the mounting point on the isolated parent assembly. The model contains 398 selectable bolts on the Porsche, 231 on the Toyota, 308 on the McLaren, 334 on the Ferrari and 328 on the Lamborghini.
+- **Wiring** includes a separate ignition coil, spark plug, terminals, seals and 19-strand conductors. **Pin detail** frames the connector. Select **Wire 1** and isolate it to inspect the copper. Pin counts, colors and routing are illustrative.
+- **Four-stroke** shows one cylinder upright for every engine. Scrub the crank from 0 to 720 degrees or jump to a stroke. The colored flow paths, combustion, fastener dimensions and disassembly sequence are visual approximations.
+
+Replace `#engine/workshop` with `#engine/bolts`, `#engine/wiring` or `#engine/cycle` for direct access. Use `node tests/workshop.mjs` for geometry, motion and reassembly checks. Run `node tests/workshop-ui.mjs` against the dev server, or `OFFLINE=1 node tests/workshop-ui.mjs` after building the offline HTML.
+
+**Other inspection views**
 
 - [GT3 RS individual throttles](https://gt3-rs-studio.vercel.app/#engine/intake) removes the upper manifold. Drag the throttle slider, or start the engine and orbit to the other bank.
 - [GT3 RS chain drive](https://gt3-rs-studio.vercel.app/#engine/chain) exposes the chain runs. Scrub the crank angle to examine the two-to-one drive ratio.

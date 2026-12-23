@@ -13,6 +13,7 @@ const throwRadius = 40.75,
 export function internals(root, m) {
   const crank = new T.Group(),
     moving = [];
+  crank.name = "Crankshaft and flywheel";
   root.add(crank);
   const k = kit(crank, m);
   // Interrupted main shaft. The webs carry the offset pins across each gap.
@@ -52,6 +53,9 @@ export function internals(root, m) {
       const piston = new T.Group(),
         rod = new T.Group();
       piston.name = "piston" + cylinderNumber(s, i);
+      rod.name = "Connecting rod " + cylinderNumber(s, i);
+      piston.userData.travel = [s * 162, 0, 0];
+      rod.userData.travel = [s * 68, 0, 0];
       root.add(piston, rod);
       const p = kit(piston, m),
         l = kit(rod, m);

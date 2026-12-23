@@ -1,3 +1,4 @@
+import { finishGLSL } from "./finish.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -14,8 +15,18 @@ const align = (axis) =>
 export function finishes() {
   const finish = (color, metalness, roughness, grain = 0) => {
     const mat = new T.MeshStandardMaterial({ color, metalness, roughness });
+    const kind =
+      color === 0xb7a18b || color === 0x755445
+        ? 2
+        : grain >= 0.22
+          ? 4
+          : metalness >= 0.75
+            ? 1
+            : 0;
+    mat.userData.kind = kind;
     mat.customProgramCacheKey = () => "engine-surface";
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.finishType = { value: kind };
       shader.uniforms.grain = { value: grain };
       shader.vertexShader =
         "attribute float cavity; varying float visibility; varying vec3 localPoint;\n" +
@@ -25,7 +36,8 @@ export function finishes() {
       visibility=cavity; localPoint=position;`,
         );
       shader.fragmentShader =
-        "uniform float grain; varying float visibility; varying vec3 localPoint;\n" +
+        finishGLSL +
+        "uniform float finishType; uniform float grain; varying float visibility; varying vec3 localPoint;\n" +
         shader.fragmentShader
           .replace(
             "#include <roughnessmap_fragment>",
@@ -35,6 +47,7 @@ export function finishes() {
         float grit = (fract((cell.x+cell.y)*cell.z)-.5)*grain;
         roughnessFactor = clamp(roughnessFactor + grit, .12, 1.);
         diffuseColor.rgb *= 1. + grit;
+        machineFinish(localPoint,finishType,diffuseColor.rgb,roughnessFactor);
       `,
           )
           .replace(
@@ -134,6 +147,18 @@ export function kit(parent, m) {
   function bolt(p, axis = up, r = 5, mat = m.zinc) {
     const at = (d) => p.map((x, i) => x + axis[i] * r * d),
       rot = align(axis);
+    if (m.service) {
+      // Seats stay on the casting. Socket heads are instanced after lighting.
+      (parent.userData.seats ??= []).push({
+        p,
+        axis,
+        r,
+        color: mat.color.getHex(),
+      });
+      cyl(m.iron, at(0.012), r * 1.3, r * 0.06, rot, 16);
+      cyl(m.void, at(0.048), r * 0.57, r * 0.03, rot, 14);
+      return;
+    }
     cyl(m.alloy, at(0.12), 1.35 * r, 0.28 * r, rot, 12);
     cyl(mat, at(0.65), r, 0.85 * r, rot, 6);
     cyl(m.iron, at(1.08), 0.49 * r, 0.04 * r, rot, 6);
