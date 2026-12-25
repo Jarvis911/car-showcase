@@ -444,3 +444,121 @@
     right: 5vw;
   }
 }
+
+#workshop nav [data-tab="dyno"]:not([aria-pressed="true"]) {
+  color: #ff8791;
+}
+#workshop #standReadout {
+  font-size: 0.87rem;
+  letter-spacing: 0.06em;
+  color: #b4b8be;
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  margin-top: 15px;
+}
+#standReadout output {
+  color: #fff;
+  line-height: 1;
+  font-weight: 570;
+  font-size: clamp(42px, 4.8vw, 74px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.056em;
+}
+#dyno .standMeter {
+  height: 10px;
+  background: #393b42;
+  margin: 12px 0 18px;
+  mask: repeating-linear-gradient(
+    to right,
+    #000 0 calc(2.5% - 2px),
+    transparent calc(2.5% - 2px) 2.5%
+  );
+}
+#dyno #needle {
+  background: linear-gradient(
+    90deg,
+    #fafafa 0%,
+    #fafafa 65%,
+    #ffc049 77%,
+    #ff2641 92%
+  );
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+#dyno #standStatus {
+  color: #e7e7eb;
+}
+#dyno .benchRow {
+  gap: 7px;
+  margin-top: 12px;
+}
+#dyno .switches {
+  flex-wrap: wrap;
+}
+#workshop #dyno .switches button {
+  background: #2b2f35;
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: #d0d2da;
+}
+#workshop #dyno button[aria-pressed="true"] {
+  background: #f0f0f0;
+  color: #16161a;
+}
+#workshop #dyno #standRev {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#dyno #pedal:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+#workshop:has(#dyno:not([hidden])) .benchFacts {
+  padding-top: 15px;
+}
+@media (max-width: 1000px) {
+  #workshop nav button {
+    padding-inline: 0.76em;
+  }
+}
+@media (max-width: 825px) and (orientation: portrait) {
+  #workshop nav button {
+    font-size: clamp(10px, 2.8vw, 13px);
+    padding: 0 0.22em;
+  }
+  #workshop #dyno #standReadout {
+    margin-top: 6px;
+  }
+  #standReadout output {
+    font-size: 34px;
+  }
+  #dyno .benchRow {
+    margin-top: 7px;
+  }
+  #dyno .standMeter {
+    margin: 7px 0;
+    height: 8px;
+  }
+  #dyno .benchRow + .benchHeading {
+    margin-top: 8px;
+  }
+  #workshop:has(#dyno:not([hidden])) .benchFacts {
+    display: none;
+  }
+}
+@media (max-height: 550px) {
+  #workshop nav button {
+    font-size: 11px;
+    padding: 0 0.36em;
+  }
+}
+
+#workshop .photoBar #benchFocal {
+  width: auto;
+  padding-inline: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

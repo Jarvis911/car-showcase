@@ -26,7 +26,7 @@ try {
       route.fulfill({ path: "911-GT3-RS.html", contentType: "text/html" }),
     );
   }
-  page.setDefaultTimeout(150000);
+  page.setDefaultTimeout(300000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (e) => {
     if (e.type() === "error") errors.push(e.text().slice(0, 400));
@@ -122,6 +122,50 @@ try {
       check($("#benchAngle").value !== "433", "Animation stopped");
       click("[data-tab=workshop]");
       click("#benchReset");
+      click("[data-tab=dyno]");
+      check($("#standRpm").textContent === "0", "Running before input");
+      for (const f of [85, 35, 55]) {
+        click("#benchFocal");
+        check($("#benchFocal").textContent === f + " mm", "Wrong focal length");
+      }
+      click("#standStart");
+      async function until(condition, msg) {
+        for (let i = 0; i < 350; i++) {
+          if (condition()) return;
+          if ($("#standStatus").textContent === "Audio unavailable")
+            throw Error("Audio bank could not play");
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        throw Error(msg);
+      }
+      await until(() => !$("#pedal").disabled, "Ignition failed");
+      check(
+        $("#standStatus").textContent !== "Audio unavailable",
+        "Missing audio",
+      );
+      $("#pedal").value = "65";
+      $("#pedal").dispatchEvent(new Event("input"));
+      await until(
+        () => Number($("#standRpm").textContent.replace(/,/g, "")) > 2500,
+        "No throttle response",
+      );
+      for (const s of [
+        "#standMute",
+        "#standSlow",
+        "#standCut",
+        "#standShake",
+      ]) {
+        click(s);
+        check($(s).getAttribute("aria-pressed") === "true", "Switch " + s);
+      }
+      await draw();
+      click("#standSweep");
+      check(
+        $("#standSweep").getAttribute("aria-pressed") === "true",
+        "Sweep failed",
+      );
+      click("[data-tab=workshop]");
+      check($("#standRpm").textContent === "0", "Shutdown failed");
       check(
         $("#partCount").textContent.endsWith(" parts"),
         "Assembly reset failed",

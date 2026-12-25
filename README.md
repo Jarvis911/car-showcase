@@ -34,16 +34,25 @@ On the [GT3 RS](https://gt3-rs-studio.vercel.app/#engine), choose **Fuel system*
 Choose **Workshop** on an engine stand or open the [GT3 RS](https://gt3-rs-studio.vercel.app/#engine/workshop), [Supra](https://gt3-rs-studio.vercel.app/?car=supra#engine/workshop), [P1](https://gt3-rs-studio.vercel.app/?car=p1#engine/workshop), [LaFerrari](https://gt3-rs-studio.vercel.app/?car=laferrari#engine/workshop) or [Centenario](https://gt3-rs-studio.vercel.app/?car=centenario#engine/workshop) directly.
 
 - **Assembly** separates groups along their modeled axes. Tap an assembly or select it from the list, then isolate, remove or refit it. Closing the workshop discards the teardown.
-- **Fasteners** lets you extract a selected bolt, inspect its thread and washer, and locate the mounting point on the isolated parent assembly. The model contains 398 selectable bolts on the Porsche, 231 on the Toyota, 308 on the McLaren, 334 on the Ferrari and 328 on the Lamborghini.
+- **Fasteners** lets you extract a selected bolt, inspect its thread and washer, and locate the mounting point on the isolated parent assembly. The model contains 398 selectable bolts on the Porsche, 229 on the Toyota, 301 on the McLaren, 329 on the Ferrari and 330 on the Lamborghini.
 - **Wiring** includes a separate ignition coil, spark plug, terminals, seals and 19-strand conductors. **Pin detail** frames the connector. Select **Wire 1** and isolate it to inspect the copper. Pin counts, colors and routing are illustrative.
 - **Four-stroke** shows one cylinder upright for every engine. Scrub the crank from 0 to 720 degrees or jump to a stroke. The colored flow paths, combustion, fastener dimensions and disassembly sequence are visual approximations.
 
-Replace `#engine/workshop` with `#engine/bolts`, `#engine/wiring` or `#engine/cycle` for direct access. Use `node tests/workshop.mjs` for geometry, motion and reassembly checks. Run `node tests/workshop-ui.mjs` against the dev server, or `OFFLINE=1 node tests/workshop-ui.mjs` after building the offline HTML.
+Replace `#engine/workshop` with `#engine/dyno`, `#engine/bolts`, `#engine/wiring` or `#engine/cycle` for direct access. Use `node tests/workshop.mjs` for geometry, motion and reassembly checks. Run `node tests/workshop-ui.mjs` against the dev server, or `OFFLINE=1 node tests/workshop-ui.mjs` after building the offline HTML.
+
+#### Running the engines
+
+Choose [Dyno](https://gt3-rs-studio.vercel.app/#engine/dyno) and press **Start engine**. Drag the throttle to hold a speed, hold Space to rev, or run a **Sweep**. **Cutaway** exposes the running gear and **Slow motion** makes the motion easier to follow without changing the pitch. **Vibration** starts off for browsers that request reduced motion. The engine shuts down when you hide the page or leave the dyno. Returning to Assembly preserves the parts you removed.
+
+Each motor has its own idle, redline, starter, throttle response, mounting motion and accessory drive. The mixer blends generated engine effects with live firing pulses, induction, turbo spool where applicable and short stereo reflections. The audio assets in `public/tour/stand-*.wav` are already processed. The optional preparation script requires NumPy, SciPy and the original source takes. The sounds and motion are interpretations. These are not field recordings, hardware measurements, torque curves or belt service diagrams.
+
+Run `node tests/dyno.mjs` to check speed ratios, rev limits, boost and motion. With the development server running, `node tests/stand-audio.mjs` renders each engine in Chromium and checks the peak and half-second RMS levels.
 
 #### Lighting and photography
 
 Use the sun icon to switch between **Studio**, **Low key** and **Warm**. The workshop reflects [Studio Small 09 by Sergej Majboroda](https://polyhaven.com/a/studio_small_09) from Poly Haven (CC0). The floor shadow is projected from the underside of the assembled engine. Separation and isolation remove that floor reference.
 
+- Click **55 mm** to cycle through 85, 35 and 55 mm. The camera moves to hold the subject scale as perspective changes.
 - Enable the aperture icon and tap a point on the model to set focus. Orbit to see the depth of field change. Turn off the aperture to resume part selection. **Fit view** resets the camera and focus point.
 - Press **H** or the corner icon to hide the controls. Drag to orbit. Tap once or press **H** to restore the controls. The camera button downloads a clean PNG with a 2,560-pixel long edge.
 - Choose **Fasteners → Head detail** to inspect a die impression. In **Wiring**, isolate the terminal retainer or ignition coil. In **Four-stroke**, press **Chamber** and scrub through the end of compression. A representative Wiebe curve drives the flame front. Intake and exhaust paths follow the valve events and port geometry.

@@ -25,10 +25,11 @@ function surface() {
   });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      "attribute vec3 finish; attribute float cavity; varying vec4 details; varying vec3 mm;\n" +
+      "attribute vec3 finish; attribute vec2 braid; varying vec2 braidUV; attribute float cavity; varying vec4 details; varying vec3 mm;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+   braidUV=braid;
    mm=position;
    details=vec4(finish,cavity);`,
       );
@@ -147,6 +148,13 @@ export async function powertrain(parent, id) {
       engine.cut(layer, inspection);
       drive.root.visible = layer === 2 && inspection !== "spark";
       if (drive.root.visible) drive.seek(current);
+    },
+    testStand(angle, throttle, cut) {
+      engine.update(angle);
+      if (cut) {
+        drive.seek(angle);
+        arcs(angle);
+      }
     },
     update(angle) {
       current = angle;

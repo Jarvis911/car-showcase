@@ -31,10 +31,11 @@ export function finishes() {
       shader.uniforms.finishType = { value: kind };
       shader.uniforms.grain = { value: grain };
       shader.vertexShader =
-        "attribute float cavity; varying float visibility; varying vec3 localPoint;\n" +
+        "attribute vec2 braid; varying vec2 braidUV; attribute float cavity; varying float visibility; varying vec3 localPoint;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
+   braidUV=braid;
       visibility=cavity; localPoint=position;`,
         );
       shader.fragmentShader =
@@ -99,6 +100,22 @@ export function kit(parent, m) {
       g.setIndex(
         Array.from({ length: g.attributes.position.count }, (_, i) => i),
       );
+    // Preserve arc length and integer turns around the loom before batching
+    // the tubes with the rest of the part. 0,0 denotes an unwrapped surface.
+    const braid = new Float32Array(g.attributes.position.count * 2);
+    if (mat === m.rubber && g.type === "TubeGeometry") {
+      const { radius, path } = g.parameters;
+      if (radius >= 3 && radius <= 12) {
+        const length = path.getLength(),
+          turns = 2 * Math.round(radius * 2.55);
+        const uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          braid[2 * i] = 1 + length * uv.getX(i);
+          braid[2 * i + 1] = turns * uv.getY(i);
+        }
+      }
+    }
+    g.setAttribute("braid", new T.BufferAttribute(braid, 2));
     g.deleteAttribute("uv");
     if (!bins.has(mat)) bins.set(mat, []);
     bins.get(mat).push(g);

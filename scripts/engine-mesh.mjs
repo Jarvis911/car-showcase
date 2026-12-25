@@ -23,8 +23,17 @@ for (const part of getParts()) {
     if (!o.isMesh) return;
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
     const n = g.attributes.position.count;
+    // Linear reflectance for the first diffuse hit. Rough metals return a
+    // small part of their specular lobe into the surrounding hemisphere.
+    const { r, g: green, b } = o.material.color;
+    const y = 0.2126 * r + 0.7152 * green + 0.0722 * b;
+    const reflectance = Math.min(
+      0.84,
+      y * (1 - 0.58 * (o.material.metalness || 0)),
+    );
     for (const data of [
       new Uint32Array([n, g.index.count]),
+      new Float32Array([reflectance]),
       g.attributes.position.array,
       g.attributes.normal.array,
       new Uint32Array(g.index.array),

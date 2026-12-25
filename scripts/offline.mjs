@@ -9,12 +9,13 @@ const mime = {
   jpg: "image/jpeg",
   m4a: "audio/mp4",
   glb: "model/gltf-binary",
+  wav: "audio/wav",
   hdr: "application/octet-stream",
   ao: "application/octet-stream",
 };
 function inlineTour(source) {
   return source.replace(
-    /\/tour\/[\w-]+\.(webp|woff|m4a|glb|jpg|hdr|ao)/g,
+    /\/tour\/[\w-]+\.(webp|woff|m4a|glb|jpg|hdr|wav|ao)/g,
     (path, type) => inline(path, mime[type]),
   );
 }

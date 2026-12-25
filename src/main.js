@@ -741,7 +741,12 @@ function workshop(view) {
   running = false;
   spin(false);
   actions();
-  openWorkshop("porsche", engine.group, view);
+  const saved = engine.angle,
+    throttle = engine.butterfly.rotation.x / 0.88;
+  openWorkshop("porsche", engine.group, view, {
+    seek: engine.testStand,
+    restore: () => engine.testStand(saved, throttle, true),
+  });
 }
 $("openBench").onclick = () => workshop("workshop");
 function actions() {

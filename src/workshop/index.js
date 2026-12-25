@@ -1,3 +1,4 @@
+import { controller, rig as makeStand, panel } from "./dyno.js";
 import { lens } from "./lens.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -15,6 +16,7 @@ const models = {
 };
 const tabs = {
   workshop: "Assembly",
+  dyno: "Dyno",
   bolts: "Fasteners",
   wiring: "Wiring",
   cycle: "Four-stroke",
@@ -25,7 +27,7 @@ const pad = (n) => String(n).padStart(3, "0");
 const within = (value, min, max) => Math.min(max, Math.max(min, value));
 const modeButton = (key, label) =>
   `<button data-tab="${key}">${label}</button>`;
-export function openWorkshop(id, source, start = "workshop") {
+export function openWorkshop(id, source, start = "workshop", solver) {
   if (document.getElementById("workshop")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "workshop";
@@ -39,6 +41,7 @@ export function openWorkshop(id, source, start = "workshop") {
  <div class="benchScene"><canvas id="benchCanvas" aria-label="Interactive engine. Drag to orbit, pinch or scroll to zoom."></canvas>
    <div class="photoBar">
    <button id="benchLight" title="Change lighting" aria-label="Change lighting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3M18 18l2 2M4 20l2-2M18 6l2-2"/></svg><span>Studio</span></button>
+   <button id="benchFocal" title="Change focal length · 55, 85, 35 mm">55 mm</button>
    <button id="benchLens" title="Shallow focus · Tap the subject to focus" aria-label="Shallow focus" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.4"/><path d="M14 3l-5 8m11-4H12M21 15l-5-8m-6 14 5-8M4 17h8M3 9l5 8"/></svg></button>
    <button id="benchClean" title="Hide controls (H) · Tap to restore" aria-label="Hide controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
    <button id="benchPhoto" title="Save clean PNG" aria-label="Save clean PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
@@ -47,6 +50,7 @@ export function openWorkshop(id, source, start = "workshop") {
    <div class="benchTools"><button id="benchFit">Fit view</button><button id="benchChamber" hidden>Chamber</button><button id="benchHead" hidden>Head detail</button><button id="benchPins" hidden>Pin detail</button></div><span id="benchHint"></span>
  </div>
  <div class="benchPanel">
+ ${panel}
  <section id="mechanical">
   <div class="benchHeading"><label for="benchPart">Component</label><span id="partCount"></span></div>
   <select id="benchPart"></select>
@@ -74,7 +78,12 @@ export function openWorkshop(id, source, start = "workshop") {
   const $ = (key) => dialog.querySelector("#" + key);
   const canvas = $("benchCanvas");
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(24, 1, 0.05, 25000);
+    camera = new T.PerspectiveCamera(
+      (2 * Math.atan(12 / 55) * 180) / Math.PI,
+      1,
+      0.05,
+      25000,
+    );
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -129,6 +138,21 @@ export function openWorkshop(id, source, start = "workshop") {
     chamberView = false;
   const aperture = lens(renderer);
   let focus = false;
+  let focal = 55;
+  $("benchFocal").onclick = () => {
+    const next = focal === 55 ? 85 : focal === 85 ? 35 : 55;
+    // Dolly by the focal length ratio so the subject holds its scale.
+    camera.position
+      .sub(controls.target)
+      .multiplyScalar(next / focal)
+      .add(controls.target);
+    focal = next;
+    camera.fov = (2 * Math.atan(12 / focal) * 180) / Math.PI;
+    camera.updateProjectionMatrix();
+    controls.update();
+    $("benchFocal").textContent = focal + " mm";
+    dirty = true;
+  };
   $("benchLens").onclick = () => {
     focus = !focus;
     aperture.aim();
@@ -192,6 +216,17 @@ export function openWorkshop(id, source, start = "workshop") {
     $("benchSubject").textContent = subject;
     $("benchDescription").textContent = text;
   };
+  let dynoRig;
+  const stand = controller(
+    id,
+    $,
+    () => {
+      dirty = true;
+      photo.floor.mark();
+      renderer.shadowMap.needsUpdate = true;
+    },
+    describe,
+  );
   function fit(keepAngle = false) {
     if (!mode) return;
     aperture.aim();
@@ -233,7 +268,7 @@ export function openWorkshop(id, source, start = "workshop") {
         .add(vec(0.62, 0.23, 0.68).cross(normal).normalize());
       span = r * 20 * Math.max(1, 1 / a);
       scale = 1450;
-    } else if (active.solo) {
+    } else if (active.solo && mode !== "dyno") {
       const b = new T.Box3();
       active.root.updateMatrixWorld(true);
       active.solo.node.traverseVisible((o) => {
@@ -258,17 +293,17 @@ export function openWorkshop(id, source, start = "workshop") {
       direction = vec(0.48, 0.45, 1);
       scale = 400;
     } else {
+      const distance = mode === "dyno" ? 0 : active.gap;
       center = vec(
         id === "supra" ? -69 : 0,
-        id === "porsche" ? -12 + active.gap * 16 : 100 + active.gap * 32,
+        id === "porsche" ? -12 + distance * 16 : 100 + distance * 32,
         0,
       );
       span =
         (id === "porsche"
-          ? 1240 + active.gap * 820
+          ? 1240 + distance * 820
           : (id === "centenario" || id === "laferrari" ? 1110 : 1030) +
-            active.gap * 910) *
-        Math.max(1, (id === "porsche" ? 1.1 : 1.19) / a);
+            distance * 910) * Math.max(1, (id === "porsche" ? 1.1 : 1.19) / a);
       direction = id === "porsche" ? vec(-0.86, 0.68, -1) : vec(0.94, 0.72, 1);
       scale = 1950;
     }
@@ -436,7 +471,11 @@ export function openWorkshop(id, source, start = "workshop") {
     driven = false;
   }
   function change(key) {
+    if (mode === key) return;
+    if (mode === "dyno") stand.leave();
     mode = key;
+    photo.floor.mark();
+    $("dyno").hidden = mode !== "dyno";
     $("benchChamber").hidden = mode !== "cycle";
     $("benchHead").hidden = mode !== "bolts" || !macro;
     $("benchPins").hidden = mode !== "wiring";
@@ -445,13 +484,25 @@ export function openWorkshop(id, source, start = "workshop") {
     finishMotion();
     for (const b of dialog.querySelectorAll("[data-tab]"))
       b.setAttribute("aria-pressed", String(b.dataset.tab === mode));
-    $("mechanical").hidden = mode === "cycle" || mode === "bolts";
+    $("mechanical").hidden =
+      mode === "cycle" || mode === "bolts" || mode === "dyno";
     $("hardware").hidden = mode !== "bolts";
     $("chamber").hidden = mode !== "cycle";
     active = mode === "wiring" ? loom : assembly;
     for (const root of roots) root.visible = false;
     $("benchHint").textContent = "Drag to orbit  ·  Scroll or pinch to zoom";
-    if (mode === "bolts") showBolt();
+    if (mode === "dyno") {
+      if (!dynoRig) {
+        dynoRig = makeStand(source, solver);
+        dynoRig.root.traverse((o) => {
+          if (o.isMesh && !o.material.transparent)
+            o.castShadow = o.receiveShadow = true;
+        });
+        roots.push(dynoRig.root);
+        scene.add(dynoRig.root);
+      }
+      stand.enter(dynoRig);
+    } else if (mode === "bolts") showBolt();
     else if (mode === "cycle") {
       scope.root.visible = true;
       seek(angle);
@@ -581,7 +632,7 @@ export function openWorkshop(id, source, start = "workshop") {
     if (
       !down ||
       Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 ||
-      (!focus && (mode === "cycle" || mode === "bolts"))
+      (!focus && (mode === "cycle" || mode === "bolts" || mode === "dyno"))
     )
       return;
     const rect = canvas.getBoundingClientRect();
@@ -627,10 +678,10 @@ export function openWorkshop(id, source, start = "workshop") {
   controls.addEventListener("change", () => (dirty = true));
   function draw() {
     photo.floor.show(
-      mode === "workshop" &&
-        !assembly.solo &&
-        assembly.gap === 0 &&
+      ((mode === "workshop" && !assembly.solo && assembly.gap === 0) ||
+        (mode === "dyno" && !stand.cut)) &&
         camera.position.y > 0,
+      mode === "dyno" ? dynoRig.root : engine,
     );
     if (focus) {
       photo.linear(true);
@@ -645,6 +696,10 @@ export function openWorkshop(id, source, start = "workshop") {
   function tick(now) {
     const dt = Math.min(0.1, (now - last) * 0.001);
     last = now;
+    if (mode === "dyno" && stand.tick(now, camera)) {
+      dirty = true;
+      renderer.shadowMap.needsUpdate = true;
+    }
     if (run) seek((angle + dt * 126) % 720);
     if (driven) {
       const b = current(),
@@ -662,6 +717,11 @@ export function openWorkshop(id, source, start = "workshop") {
   const observer = new ResizeObserver(resize);
   const keyboard = (e) => {
     e.stopPropagation();
+    if (mode === "dyno" && stand.live && e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) stand.hold(true);
+      return;
+    }
     if (e.key === "Escape" && clean) {
       e.preventDefault();
       toggleChrome();
@@ -675,11 +735,17 @@ export function openWorkshop(id, source, start = "workshop") {
     )
       toggleChrome();
   };
+  const up = (e) => {
+    if (e.code === "Space") stand.hold(false);
+  };
+  document.addEventListener("keyup", up, true);
   document.addEventListener("keydown", keyboard, true);
   dialog.addEventListener(
     "close",
     () => {
       document.removeEventListener("keydown", keyboard, true);
+      document.removeEventListener("keyup", up, true);
+      stand.dispose();
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
@@ -709,6 +775,9 @@ export function openWorkshop(id, source, start = "workshop") {
     { once: true },
   );
   $("benchClose").onclick = () => dialog.close();
+  dialog
+    .querySelector('[data-tab="' + start + '"]')
+    ?.setAttribute("autofocus", "");
   dialog.showModal();
   change(start);
   observer.observe(canvas);

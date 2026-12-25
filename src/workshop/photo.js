@@ -51,15 +51,15 @@ function contact(renderer, scene, engine) {
     mark() {
       invalid = true;
     },
-    show(on) {
+    show(on, model = engine) {
       pad.visible = on;
       if (!on || !invalid) return;
       invalid = false;
       let y = Infinity;
       const box = new T.Box3(),
         hidden = [];
-      engine.updateMatrixWorld(true);
-      engine.traverseVisible((o) => {
+      model.updateMatrixWorld(true);
+      model.traverseVisible((o) => {
         if (!o.isMesh) return;
         if (o.isInstancedMesh || o.material.transparent) {
           hidden.push(o);
@@ -84,7 +84,7 @@ function contact(renderer, scene, engine) {
       renderer.shadowMap.enabled = false;
       renderer.setRenderTarget(target);
       const others = scene.children.filter(
-        (o) => o.visible && o !== engine && !o.isLight,
+        (o) => o.visible && o !== model && !o.isLight,
       );
       for (const o of others) o.visible = false;
       scene.overrideMaterial = depth;

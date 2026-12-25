@@ -341,7 +341,7 @@ export function drive(root, m, spec) {
   );
   p.rotation.y = Math.PI;
   const k = kit(p, m),
-    update = accessoryDrive(p, k, m);
+    update = accessoryDrive(p, k, m, spec.id);
   k.finish();
   return update;
 }

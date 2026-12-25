@@ -13,6 +13,7 @@ shared/
 GT3-RS-*/
 *.mp4
 *.wav
+!public/tour/stand-*.wav
 *.raw
 *.rgba
 *.rgb

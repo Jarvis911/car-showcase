@@ -13,6 +13,7 @@ export function lens(renderer) {
   const plane = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const uniforms = {
     colorMap: { value: buffer.texture },
+    focal: { value: 55 },
     zMap: { value: buffer.depthTexture },
     viewport: { value: size },
     distanceToSubject: { value: 1 },
@@ -29,7 +30,7 @@ export function lens(renderer) {
       fragmentShader: `varying vec2 v;
    uniform sampler2D colorMap,zMap;
    uniform vec2 viewport,clip;
-   uniform float distanceToSubject;
+   uniform float focal,distanceToSubject;
    float inverseDepth(vec2 uv){
      float raw=texture2D(zMap,uv).x;
      return mix(1./clip.x,1./clip.y,raw);
@@ -37,7 +38,7 @@ export function lens(renderer) {
    void main(){
      float center=inverseDepth(v);
      float delta=1.-center*distanceToSubject;
-     float radius=min(1.,abs(delta)*2.8)*viewport.y*.012;
+     float radius=min(1.,abs(delta)*2.8*focal/55.)*viewport.y*.012;
      vec3 rgb=texture2D(colorMap,v).rgb;
      float total=1.;
      if(radius>.38){
@@ -52,7 +53,9 @@ export function lens(renderer) {
        total+=weight;
       }
      }
-     gl_FragColor=vec4(rgb/total,1.);
+     vec2 film=(v-.5)*vec2(viewport.x/viewport.y,1.)*24./focal;
+     float falloff=1./(1.+dot(film,film));
+     gl_FragColor=vec4((rgb/total)*mix(1.,falloff*falloff,.46),1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
    }`,
@@ -67,6 +70,7 @@ export function lens(renderer) {
     draw(scene, camera, target) {
       renderer.getDrawingBufferSize(size);
       buffer.setSize(size.x, size.y);
+      uniforms.focal.value = 12 / Math.tan((camera.fov * Math.PI) / 360);
       uniforms.clip.value.set(camera.near, camera.far);
       camera.updateMatrixWorld();
       uniforms.distanceToSubject.value = subject

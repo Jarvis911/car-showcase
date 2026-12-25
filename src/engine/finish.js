@@ -1,6 +1,7 @@
 // Millimetre-scale finishes stay attached to moving components. Use the
 // screen footprint to roll off the fine detail before it starts to alias.
 export const finishGLSL = `
+varying vec2 braidUV;
 float pore(vec3 p){
  p=fract(p*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);
  return fract((p.x+p.y)*p.z);
@@ -19,6 +20,15 @@ float machineFinish(vec3 p,float kind,float visibility,inout vec3 base,inout flo
  float height=.006*stipple;
  float detail=stipple*.066;
  if(kind==1.){
+   // A few thumb-sized deposits break up the reflections on polished metal.
+   vec3 cell=floor((p+23.)/54.);
+   float touch=smoothstep(.79,.96,pore(cell+8.7));
+   vec3 q=mod(p+23.,54.)-27.;
+   vec2 u=vec2(q.x+.5*q.y,q.z-.4*q.y)*vec2(.87,1.06);
+   float zone=(1.-smoothstep(4.,10.,length(u)))*(1.-smoothstep(12.,23.,length(q)));
+   float printOil=touch*zone*(.52+.38*fine*sin(13.*length(u+vec2(.8*sin(.58*u.y),.18*u.x)))+.23*stipple);
+   rough+=.17*printOil;
+   base*=1.-.13*printOil;
    float tool=sin(p.y*23.+.2*sin(p.x)+.13*p.z)*.43+sin(17.3*length(p.xy))*.57;
    float scratch=pow(max(0.,sin(p.x*8.7+p.z*.9+p.y*.17)),28.)*max(0.,bloom);
    detail+=fine*(tool*.135+scratch*.39);
@@ -37,11 +47,26 @@ float machineFinish(vec3 p,float kind,float visibility,inout vec3 base,inout flo
    detail+=mid*(yarn*.32+.22*twill-.22)+fine*.1*sin(uv*41.);
    height+=mid*.019*yarn;
  }else if(kind==4.){
+   float oxide=smoothstep(.15,.85,.36*stain+.45*recess+.35*stipple+.21*bloom);
+   base=mix(base,base*vec3(.83,.79,.72),oxide);
+   rough+=.12*oxide;
    detail+=.22*stipple+.056*bloom;
    height+=.036*stipple;
  }else if(kind==5.){
    detail+=.105*stipple;
    height+=.011*stipple;
+   if(braidUV.x>.5){
+     vec2 yarns=vec2(.74*braidUV.x+braidUV.y,.74*braidUV.x-braidUV.y);
+     float over=mod(floor(yarns.x)+floor(yarns.y),2.);
+     float strand=mix(yarns.x,yarns.y,over);
+     float cord=sin(fract(strand)*3.14159);
+     float turn=fract(braidUV.x/16.-braidUV.y*.5);
+     float seam=1.-smoothstep(.0,.065,abs(turn-.5));
+     detail+=mid*(.55*(cord-.52)+.16*(over-.5)-.27*seam)+fine*.13*sin(37.7*strand);
+     height+=mid*(.055*cord-.037*seam);
+     base*=1.48;
+     rough+=.13;
+   }
  }
  base*=1.+detail+.029*bloom;
  base=mix(base,base*vec3(.57,.46,.36),oil*.61);

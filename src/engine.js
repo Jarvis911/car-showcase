@@ -76,5 +76,14 @@ export function buildEngine(scene) {
     if (standalone) group.position.set(0, 0.46, 0);
     else group.position.set(0, 0.554, -1.801);
   };
+  engine.testStand = (angle, throttle, cut) => {
+    engine.seek(angle);
+    engine.butterfly.rotation.x = 0.88 * throttle;
+    engine.setThrottle(throttle);
+    if (cut) {
+      drive.seek(angle);
+      arcs(angle);
+    }
+  };
   return engine;
 }

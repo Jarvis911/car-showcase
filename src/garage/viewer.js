@@ -654,7 +654,10 @@ export async function mount(id, [make, model], picker) {
     running = false;
     rotate(false);
     panel();
-    openWorkshop(id, motor.root.children[0], view);
+    openWorkshop(id, motor.root.children[0], view, {
+      seek: motor.testStand,
+      restore: () => motor.testStand(angle, 0, true),
+    });
   };
   $("#openBench").onclick = () => workshop("workshop");
   function linkedView() {
