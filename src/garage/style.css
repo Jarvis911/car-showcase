@@ -62,11 +62,19 @@
   border-radius: 100%;
   background: var(--red);
 }
-.showroom .marque {
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  font-weight: 820;
-  font-size: clamp(15px, 1.4vw, 26px);
+/* The other wordmarks are taller than the Porsche lettering. Keep their
+   native aspect ratios and reserve room for the switcher and tools. */
+.showroom .choose .brand {
+  width: clamp(135px, 11.5vw, 242px);
+  max-width: 29vw;
+  height: auto;
+  max-height: calc(var(--button) * 0.79);
+  object-fit: contain;
+  object-position: left center;
+}
+.showroom .choose .brand[alt="Ferrari"] {
+  width: clamp(114px, 9.1vw, 205px);
+  max-width: 24vw;
 }
 .showroom h1 {
   font-size: clamp(44px, 5.5vw, 114px);
@@ -199,10 +207,6 @@
   }
 }
 @media (max-width: 740px), (orientation: portrait) {
-  .showroom .marque {
-    font-size: clamp(11px, 3.4vw, 18px);
-    letter-spacing: 0.089em;
-  }
   .showroom .tools {
     gap: 4px;
   }
@@ -308,9 +312,6 @@
   }
 }
 @media (max-width: 360px) {
-  .showroom .marque {
-    letter-spacing: 0;
-  }
   .showroom .tools button {
     font-size: 12px;
   }

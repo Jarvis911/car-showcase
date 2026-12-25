@@ -313,3 +313,10 @@ Garage adaptations of the four cars above include material and finish changes, p
 
 Studio Small 09, HDR lighting by Sergej Majboroda, Poly Haven. CC0.
 https://polyhaven.com/a/studio_small_09
+
+Showroom wordmarks
+Ferrari, Lamborghini, McLaren and Toyota wordmarks are trademarks of their respective owners. Monochrome header artwork adapted from the following vector files, with backgrounds removed and bounds fitted to the lettering.
+https://worldvectorlogo.com/logo/ferrari-2
+https://worldvectorlogo.com/logo/lamborghini-2
+https://worldvectorlogo.com/logo/mclaren-2
+https://worldvectorlogo.com/logo/toyota-1

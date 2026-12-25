@@ -27,6 +27,12 @@ import { studio } from "../studio";
 import { assemble, cars } from "./model";
 import { v, pi } from "./hardware";
 
+import laferrari from "./ferrari.svg?inline";
+import centenario from "./lamborghini.svg?inline";
+import p1 from "./mclaren.svg?inline";
+import supra from "./toyota.svg?inline";
+
+const wordmarks = { laferrari, centenario, p1, supra };
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)];
 const icon = (name) => `<i data-lucide="${name}"></i>`;
@@ -100,7 +106,7 @@ export async function mount(id, [make, model], picker) {
   app.className = "showroom";
   const credits = $("#model-credits").href;
   app.innerHTML = `<canvas id="viewport" aria-label="${make} ${model}. Drag to orbit, pinch to zoom or select a component."></canvas>
- <header><strong class="marque">${make}</strong>
+ <header><img class="brand" src="${wordmarks[id]}" alt="${make}" />
  <div class="tools">
  ${tool("night", "moon", "Dark studio", "icon")}${tool("full", "maximize", "Full screen", "icon")}${tool("lights", "lightbulb", "Lights")}
  <button class="pill solid" id="inspect">${icon("scan-line")} Inspect</button></div></header>
@@ -138,7 +144,7 @@ export async function mount(id, [make, model], picker) {
    .join("")}</div></div>
  <div class="utilities">${tool("spin", "rotate-3d", "Auto rotate")}${tool("reset", "rotate-ccw", "Reset view and close parts")}${tool("snap", "camera", "Save photo")}</div></footer>
  ${tool("clean", "eye", "Hide controls (H)", "circle")}`;
-  picker($(".marque"));
+  picker($(".brand"));
   drawIcons();
   const canvas = $("#viewport"),
     scene = new T.Scene(),
