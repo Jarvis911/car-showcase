@@ -691,6 +691,23 @@ kbd {
   margin-top: 1rem;
   color: #dac8bc;
 }
+#modelCredit {
+  font-size: 0.87rem;
+  margin-top: 0.8rem;
+  overflow-wrap: anywhere;
+  color: #dac8bc;
+}
+#modelCredit summary {
+  cursor: pointer;
+}
+#sourceCredit {
+  user-select: text;
+}
+#modelCredit button {
+  width: auto;
+  padding: 0.6rem 1rem;
+  margin-top: 0.7rem;
+}
 #scriptLink {
   color: var(--gold);
   text-underline-offset: 0.2em;

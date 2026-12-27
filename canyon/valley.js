@@ -22,6 +22,12 @@ const sand = `
 uniform sampler2D salt,dirt;
 uniform float boost;uniform vec2 thrust;
 uniform vec3 hero;
+uniform vec2 heroAxis;
+uniform float stopLight;
+vec2 underCar(vec2 p) {
+  vec2 delta=p-hero.xz;
+  return vec2(dot(delta,vec2(heroAxis.x,-heroAxis.y)),dot(delta,heroAxis.yx));
+}
 void main(){
  if(mirror&&wp.y<.018)discard;
  vec2 p=wp.xz;
@@ -60,8 +66,14 @@ void main(){
  c+=vec3(1.,.39,.075)*level(13.)*boost*.68*(1.-smoothstep(.16,1.47,length((p-thrust)*vec2(1.,.77))))*(1.-smoothstep(0.,3.,hero.y-wp.y));
  c=mix(vec3(.97,.51,.14),c,level(2.));
  if(level(5.)>.5){
-  float dist=length((p-hero.xz)*vec2(1.,.67));
-  c*=1.-.68*(1.-smoothstep(.51,1.72,dist))*(1.-smoothstep(.1,2.,hero.y-wp.y));
+  vec2 axle=abs(underCar(p));
+  float height=hero.y-wp.y;
+  float under=length(max(axle-vec2(.53,1.58),vec2(0.))*vec2(1.28,.85));
+  float contact=length((axle-vec2(.77,1.225))*vec2(1.,.78));
+  c*=1.-.68*(1.-smoothstep(.15,.92,under))*(1.-smoothstep(.12,1.6,height));
+  c*=1.-.78*(1.-smoothstep(.083,.31,contact))*(1.-smoothstep(.09,.38,height));
+  vec2 rear=underCar(p)-vec2(0.,2.14);
+  c+=vec3(1.,.024,.003)*stopLight*.22*exp(-dot(rear,rear)*1.25)*(1.-smoothstep(.1,1.45,height));
  }
  gl_FragColor=vec4(atmosphere(c,wp),1.);
 }`;
@@ -101,12 +113,19 @@ const river = `
 uniform sampler2D lake;
 uniform mat4 projection;
 uniform vec3 hero;
+uniform vec2 heroAxis;
+uniform float stopLight;
+vec2 underCar(vec2 p) {
+  vec2 delta=p-hero.xz;
+  return vec2(dot(delta,vec2(heroAxis.x,-heroAxis.y)),dot(delta,heroAxis.yx));
+}
 void main(){
  vec3 view=normalize(eye-wp);
  vec2 a=wp.xz;
  vec2 p=a*vec2(1.8,4.)+tick*vec2(.7,1.);
- float line=wp.z-hero.z;
- float wake=smoothstep(-2.,.5,line)*(1.-smoothstep(1.,12.,line))*(1.-smoothstep(.14,.68,abs(abs(wp.x-hero.x)-.96-.19*line)));
+ vec2 local=underCar(a);
+ float line=local.y;
+ float wake=smoothstep(-2.,.5,line)*(1.-smoothstep(1.,12.,line))*(1.-smoothstep(.14,.68,abs(abs(local.x)-.77-.19*line)));
  float w=noise2(p)+.4*noise2(p*4.23);
  vec2 shift=vec2(w-.7,noise2(p*.91)-.5);
  vec3 n=normalize(vec3(shift.x*(.105+.56*wake),1.,shift.y*(.18+.51*wake)));
@@ -118,6 +137,8 @@ void main(){
  float glint=pow(max(dot(reflect(-sun,n),view),.0),320.);
  water+=vec3(1.,.84,.49)*glint*3.*visibility(wp,n);
  water+=vec3(.53,.48,.37)*wake*w;
+ vec2 tail=vec2(local.x*1.25,(line-2.38)*.6);
+ water+=vec3(.78,.012,.005)*(.08+.46*stopLight)*w*exp(-dot(tail,tail)*1.6);
  float physical=level(8.);
  gl_FragColor=vec4(mix(vec3(.185,.49,.8),water,physical),mix(1.,.52+.47*f,physical));
 }`;
@@ -351,6 +372,8 @@ export async function landscape(scene, light) {
   scene.add(pool);
   return {
     barriers,
+    cliffs: groups.map(({ chunk }) => chunk.children[1].geometry),
+    rock,
     step(d) {
       for (const { chunk, a } of groups) {
         chunk.visible = a < d + 520 && a > d - 196;

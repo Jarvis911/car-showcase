@@ -1,3 +1,4 @@
+import { credit } from "../src/tour/credits.js";
 const $ = (id) => document.getElementById(id);
 
 export function exportPanel({ circuit, canvas, lock, restore }) {
@@ -8,6 +9,25 @@ export function exportPanel({ circuit, canvas, lock, restore }) {
   let job,
     objectUrl,
     closing = false;
+  const caption = credit("porsche");
+  $("sourceCredit").textContent = caption;
+  $("modelCredit").ontoggle = () => {
+    if ($("modelCredit").open)
+      $("modelCredit").scrollIntoView({ block: "nearest" });
+  };
+  $("copyCredit").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(caption);
+      $("copyCredit").textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents($("sourceCredit"));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      $("copyCredit").textContent = "Select Copy to save the credit";
+    }
+  };
   function forget() {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
@@ -32,6 +52,8 @@ export function exportPanel({ circuit, canvas, lock, restore }) {
     msg.textContent = "";
     lock();
     refresh();
+    $("modelCredit").open = false;
+    $("copyCredit").textContent = "Copy credit";
     dlg.showModal();
   };
   $("mix").onchange = refresh;

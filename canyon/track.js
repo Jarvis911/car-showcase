@@ -99,7 +99,11 @@ export function driver(t) {
       2.7 * sin(t * 1.29) +
       1.65 * cos(t * 0.55) -
       1.65 * smooth(21, 23, t) * smooth(26, 24, t);
-  return { d, x: center(d) + offset };
+  return {
+    d,
+    x: center(d) + offset,
+    brake: smooth(40.45, 40.62, t) * smooth(41.08, 40.92, t),
+  };
 }
 export const stages = [
   [
@@ -128,9 +132,9 @@ export const stages = [
   ],
   [
     12,
-    "Surface wear",
-    "Paint, bare steel and rust",
-    "Polish the steel. Leave the rust rough.",
+    "GT Silver Metallic",
+    "Clear coat over metallic paint",
+    "Watch the canyon slide across the paint.",
   ],
   [
     15.1,
@@ -228,6 +232,32 @@ export function pathSample(at, t) {
     speed: (q.d - r.d) / 0.05,
   };
 }
+// A wheel follows the length of the driving line, including its bends.
+// Cache the integral so seeking in the breakdown gives the same tire phase
+// as continuous playback, without accumulating any frame-to-frame drift.
+const travelRate = 60;
+const odometer = new Float64Array(duration * travelRate + 1);
+for (let i = 1; i < odometer.length; i++) {
+  const p = driver(i / travelRate),
+    q = driver((i - 1) / travelRate);
+  odometer[i] = odometer[i - 1] + hypot(p.d - q.d, p.x - q.x);
+}
+export function replay(t) {
+  const pose = pathSample(driver, t);
+  const before = driver(t - 0.05),
+    after = driver(t + 0.05);
+  const segment = hypot(after.d - before.d, after.x - before.x);
+  const curvature =
+    (2 *
+      (Math.atan2(after.x - pose.x, after.d - pose.d) -
+        Math.atan2(pose.x - before.x, pose.d - before.d))) /
+    segment;
+  const sample = max(0, min(t, duration)) * travelRate;
+  const index = min(odometer.length - 2, Math.floor(sample));
+  pose.travel = mix(odometer[index], odometer[index + 1], sample - index);
+  pose.steer = max(-1, min(1, Math.atan(2.454 * curvature) / 0.246));
+  return pose;
+}
 export function trial() {
   let speed = 0,
     x = 0,
@@ -240,6 +270,8 @@ export function trial() {
     boost = 0,
     steer = 0,
     accel = 0,
+    braking = false,
+    travel = 0,
     shake = 0,
     cool = 0;
   function reset() {
@@ -248,11 +280,14 @@ export function trial() {
     lateral = slope(0) * speed;
     d = clock = vy = accel = steer = boost = shake = cool = 0;
     charge = 1;
+    braking = false;
+    travel = 0;
     h = ground(x, d);
   }
   function step(dt, input, rocks) {
     if (d >= finish) return;
     clock += dt;
+    braking = !!input.brake;
     const side = input.side,
       old = speed;
     steer = mix(steer, side, 1 - exp(-dt * 8));
@@ -273,6 +308,7 @@ export function trial() {
       speed * (0.37 * steer + slope(d + 5)),
       1 - exp(-dt * 5.1),
     );
+    travel += hypot(lateral, speed) * dt;
     x += lateral * dt;
     d += speed * dt;
     if (d >= finish) {
@@ -347,7 +383,8 @@ export function trial() {
         boost,
         clock,
         shake,
-        brake: sat(-accel / 14),
+        travel,
+        brake: braking ? 1 : 0,
       };
     },
   };

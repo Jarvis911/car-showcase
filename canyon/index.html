@@ -7,11 +7,14 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#21120d" />
-    <title>Dustwake — Red Mesa Sprint</title>
-    <meta property="og:title" content="Dustwake — Red Mesa Sprint" />
+    <title>Dustwake — Porsche 911 GT3 RS · Red Mesa Sprint</title>
+    <meta
+      property="og:title"
+      content="Dustwake — Porsche 911 GT3 RS · Red Mesa Sprint"
+    />
     <meta
       property="og:description"
-      content="Race five rivals through Red Mesa, or watch the canyon go from raw geometry to golden hour in 48 seconds."
+      content="Drive the silver Porsche 911 GT3 RS against five rivals, or watch the canyon go from raw geometry to golden hour in 48 seconds."
     />
     <meta
       property="og:image"
@@ -24,13 +27,17 @@
     />
     <meta
       name="description"
-      content="A six-car sprint through sandstone canyons at golden hour. Take the wheel or watch the 48-second rendering breakdown."
+      content="Drive the garage’s GT Silver Porsche 911 GT3 RS through Red Mesa at golden hour. Take the wheel or watch the 48-second rendering breakdown."
     />
+    <link rel="preload" href="/rs.glb" as="fetch" crossorigin />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body data-mode="show">
     <main>
-      <canvas id="view" aria-label="Third-person desert race"></canvas>
+      <canvas
+        id="view"
+        aria-label="Silver Porsche 911 GT3 RS racing through Red Mesa in third-person view"
+      ></canvas>
       <section id="loading" role="status">
         <img id="cover" src="/canyon/poster.jpg" alt="" /><b class="logo"
           >Dustwake</b
@@ -221,6 +228,11 @@
             >
           </p>
         </div>
+        <details id="modelCredit">
+          <summary>Model credit for your post</summary>
+          <p id="sourceCredit"></p>
+          <button id="copyCredit">Copy credit</button>
+        </details>
         <p id="exportStatus" role="status"></p>
         <progress id="renderProgress" max="1" value="0" hidden></progress>
         <div class="actions">

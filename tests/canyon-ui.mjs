@@ -4,7 +4,14 @@ import { existsSync } from "node:fs";
 import { createServer } from "vite";
 
 const server = await createServer({
-  server: { host: "127.0.0.1", port: 0, strictPort: false, open: false },
+  server: {
+    host: "127.0.0.1",
+    port: 0,
+    strictPort: false,
+    open: false,
+    hmr: false,
+    watch: null,
+  },
 });
 await server.listen();
 const url = server.resolvedUrls.local[0] + "canyon/";
@@ -24,7 +31,11 @@ const page = await browser.newPage({
   reducedMotion: "no-preference",
 });
 page.setDefaultTimeout(90000);
-const errors = [];
+const errors = [],
+  assets = new Set();
+page.on("response", (r) => {
+  if (r.ok()) assets.add(new URL(r.url()).pathname);
+});
 page.on("pageerror", (err) => errors.push(err.message));
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text().slice(-380));
@@ -32,12 +43,18 @@ page.on("console", (m) => {
 try {
   await page.goto(url + "?still&t=12", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#interface");
+  assert.ok(assets.has("/rs.glb"), "Garage Porsche did not load");
   const text = (id) => page.locator("#" + id).innerText();
-  const click = (id) => page.locator("#" + id).click();
+  const click = (id) => page.locator("#" + id).click({ noWaitAfter: true });
   const key = (k) => page.keyboard.press(k);
   assert.equal(await text("rank"), "5th");
+  const engineLoad = page.waitForResponse(
+    (r) => r.ok() && r.url().endsWith("/tour/stand-porsche.wav"),
+  );
   await click("listen");
+  await engineLoad;
   await click("listen");
+  console.log("Garage GLB and Porsche flat-six sound loaded.");
   await click("story");
   await key("p");
   assert.equal(await text("effect"), "01 / 17");
@@ -55,10 +72,14 @@ try {
   await page.touchscreen.tap(167, 360);
   assert.ok(await page.locator("#tools").isVisible());
   await click("save");
+  await page.locator("#modelCredit summary").click();
+  assert.match(await text("sourceCredit"), /Black Snow/);
+  await page.locator("#modelCredit summary").click();
   await page.selectOption("#mix", "voice");
   await click("exportStart");
   assert.match(await text("exportStatus"), /recording first/);
   await click("closeExport");
+  console.log("17-stage timeline, water shader and export settings verified.");
   await click("raceNow");
   await page.waitForSelector("#pedals");
   const cdp = await page.context().newCDPSession(page);
@@ -92,6 +113,7 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll("#pedals button.down").length === 0,
   );
+  console.log("Two-finger touchscreen driving verified.");
   await key("p");
   assert.ok(await page.locator("#panel").isVisible());
   await click("continue");
@@ -101,6 +123,7 @@ try {
   );
   await page.keyboard.up("s");
   await key("p");
+  console.log("Race braking and resume verified.");
   await click("leave");
   await key("p");
   assert.equal(await page.getAttribute("body", "data-mode"), "show");
@@ -119,7 +142,7 @@ try {
     const { filmSound } = await import("/canyon/audio.js");
     const { world } = await import("/canyon/world.js");
     const { renderFilm } = await import("/canyon/film.js");
-    const sample = await (await fetch("/tour/stand-p1.wav")).blob();
+    const sample = await (await fetch("/tour/stand-porsche.wav")).blob();
     const signal = new AbortController().signal;
     const track = await filmSound(0, 48, true, sample, signal);
     const data = track.getChannelData(0);
@@ -180,6 +203,7 @@ try {
   assert.deepEqual(result.dims, [180, 320]);
   assert.ok(result.size > 1000);
   assert.ok(result.contrast > 60, "Decoded race frame has no detail");
+  assert.ok(!assets.has("/tour/stand-p1.wav"));
   assert.deepEqual(errors, []);
   console.log("Video and audio verified", result);
 } finally {

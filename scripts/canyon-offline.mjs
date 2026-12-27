@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { zipSync, strToU8 } from "three/addons/libs/fflate.module.js";
 import assert from "node:assert/strict";
 
-// No garage models, remote assets or server required. Compile a second time
+// Embed the shared garage Porsche, no server required. Compile a second time
 // to keep the normal site's Three.js and sound modules shared between routes.
 const bundle = await build({
   configFile: false,
@@ -32,7 +32,8 @@ const media = [
   ["/canyon/dirt.webp", "image/webp"],
   ["/canyon/salt.webp", "image/webp"],
   ["/canyon/rock.webp", "image/webp"],
-  ["/tour/stand-p1.wav", "audio/wav"],
+  ["/tour/stand-porsche.wav", "audio/wav"],
+  ["/rs.glb", "model/gltf-binary"],
 ];
 for (const [url, mime] of media) {
   assert.ok(js.includes(url), url);
@@ -49,10 +50,10 @@ const style =
   files
     .find((f) => f.fileName.endsWith(".css"))
     .source.replace(/@font-face\s*\{[^}]*\}/g, "");
+const studioCredits = readFileSync("public/credits.txt", "utf8");
 const credits =
-  readFileSync("public/credits.txt", "utf8")
-    .split("DUSTWAKE / RED MESA SPRINT")
-    .at(-1) +
+  studioCredits.split("“Lamborghini Centenario")[0] +
+  studioCredits.slice(studioCredits.indexOf("DUSTWAKE / RED MESA SPRINT")) +
   ["three", "lucide", "@fontsource-variable/inter", "mediabunny"]
     .map(
       (name) =>
@@ -88,6 +89,7 @@ const html = readFileSync("canyon/index.html", "utf8")
       js.replace(/<\/script/gi, "<\\/script") +
       "</script>",
   )
+  .replace(/<link[^>]*rel="preload"[^>]*>/g, "")
   .replace(/<img[^>]*id="cover"[^>]*>/, "")
   // file:// tabs can have opaque origins, so a sibling SRT may open as a page.
   .replace(
@@ -101,17 +103,20 @@ const html = readFileSync("canyon/index.html", "utf8")
 assert.ok(
   html.includes("data:image/webp") &&
     html.includes("data:audio/wav") &&
+    html.includes("data:model/gltf-binary") &&
     html.includes("data:font/woff2"),
 );
 assert.ok(!html.includes('src="./main.js"'));
+assert.ok(!html.includes("/rs.glb"));
 const howTo = [
-  "DUSTWAKE  /  RED MESA SPRINT",
+  "DUSTWAKE  /  RED MESA SPRINT  /  PORSCHE 911 GT3 RS",
   "",
   "Unzip the folder. Open Dustwake.html in a WebGL 2 browser such as Chrome, Edge, or Safari.",
   "Race starts a new sprint. Steer with A and D or the arrow keys. W boosts the throttle, S brakes, and Space uses nitro.",
   "Breakdown replays the race in 17 stages. Use the timeline to scrub or the arrow keys to step through effects.",
   "M toggles sound. N toggles narration when a device voice is available. H hides the controls. P pauses. R restarts.",
   "Choose the filmstrip button for a 9:16 video. A compatible WebCodecs browser is required. Voiceover.srt contains all 17 spoken cues.",
+  "The export panel includes a model credit to copy into your post. See Credits.txt for the full license.",
   "The garage link returns to the live site and requires internet access. Some system voices may also require a connection.",
 ].join("\n");
 const archive = zipSync(

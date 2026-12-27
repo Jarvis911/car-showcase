@@ -1,3 +1,4 @@
+import { gtSilver } from "./rs-model.js";
 import { isWorkshop, openWorkshop } from "./workshop/index.js";
 import { firstBuild } from "./first-build";
 import * as T from "three";
@@ -94,7 +95,7 @@ const icons = () =>
     },
   });
 const paints = [
-  ["GT Silver Metallic", 0xa6a6a8, "#a1a4ad"],
+  ["GT Silver Metallic", gtSilver, "#a1a4ad"],
   ["White", 0xf7f7f4, "#fff"],
   ["Jet Black Metallic", 0x19191b, "#131316"],
   ["Guards Red", 0xe20416, "#e60417"],

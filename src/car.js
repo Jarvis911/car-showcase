@@ -4,14 +4,11 @@ import { dashboard } from "./cockpit";
 import { mechanics } from "./mechanics";
 import { livery } from "./livery";
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { gtSilver, loadRS } from "./rs-model.js";
 import { shadow, lightSpill } from "./studio";
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => i + a);
 export async function car(scene, progress) {
-  const { scene: root } = await new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync("/rs.glb", progress);
+  const root = await loadRS(progress);
   scene.add(root);
   const meshes = {},
     materials = {},
@@ -58,7 +55,7 @@ export async function car(scene, progress) {
       mat.forceSinglePass = true;
     }
   };
-  finish([1], 0xa6a6a8, 0.81, 0.235);
+  finish([1], gtSilver, 0.81, 0.235);
   finish([0, 16, 48, 83], 0x141519, 0.35, 0.34);
   finish([2, 8, 15, 26, 64, 86], 0x939599, 0.9, 0.23);
   finish([28], 0x242427, 0.83, 0.29);

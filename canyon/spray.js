@@ -1,4 +1,5 @@
 import * as T from "three";
+import { hub, exhaust } from "./rs-rig.js";
 import { PI, random, cos, sin, wet, smooth, mix, sat } from "./track.js";
 
 const plumeVert = `
@@ -45,6 +46,7 @@ void main(){
  float a=(1.-smoothstep(.18,.92,abs(d)+.59*v-.23*f))*(1.-smoothstep(.3,1.,v));
  vec3 c=mix(vec3(1.39,.24,.02),vec3(2.9,1.94,.68),core);
  c+=vec3(.5,1.,1.3)*smoothstep(.28,.65,core);
+ c=mix(vec3(.23,.48,1.32)+vec3(.62,.55,1.)*core,c,smoothstep(.025,.245,v));
  vec3 basicFire=vec3(1.,.26+.23*v,.006);
  gl_FragColor=vec4(mix(basicFire,c,advanced),mix(step(d,.54-.36*v),a,advanced)*boost);
 }`;
@@ -75,10 +77,10 @@ export function spray(scene, light, car) {
   });
   trailMat.forceSinglePass = true;
   const flames = [];
-  for (let j = 0; j < 4; j++) {
-    const geo = new T.PlaneGeometry(0.59, 1, 1, 18);
+  for (const side of [-1, 1]) {
+    const geo = new T.PlaneGeometry(0.15, 1, 1, 26);
     const m = new T.Mesh(geo, trailMat);
-    m.position.set((j - 1.5) * 0.222, 0.56, 2.43);
+    m.position.set(side * exhaust.side, exhaust.y, exhaust.z);
     m.rotation.x = PI / 2;
     m.renderOrder = 5;
     m.layers.set(2);
@@ -108,7 +110,9 @@ export function spray(scene, light, car) {
       while (history.length > 1 && time - history.at(-1).t > 1.36)
         history.pop();
       if (p.d - cars[0].d < -9 || p.d - cars[0].d > 160) continue;
-      const wetness = wet(p.d),
+      const wheelOffset = k ? 1.08 : hub.side,
+        rear = k ? 1.68 : hub.rear,
+        wetness = wet(p.d),
         fraction = sat(p.speed / 24),
         fog = smooth(0, 0.63, p.y - p.base);
       for (const e of [-1, 1])
@@ -126,7 +130,10 @@ export function spray(scene, light, car) {
               d: p.d - age * p.speed,
             };
           const dx =
-            e * (1.08 + 0.415 * (c - 0.5) + age * (wetness * 3.8 + 2.96 * b));
+            e *
+            (wheelOffset +
+              (k ? 0.415 : 0.292) * (c - 0.5) +
+              age * (wetness * 3.8 + 2.96 * b));
           const scale = pebble
             ? 0.028 + c * 0.064
             : mix(
@@ -134,11 +141,11 @@ export function spray(scene, light, car) {
                 0.09 + u * (1.47 + 1.56 * c),
                 wetness,
               );
-          const x = q.x + dx * cos(q.yaw) + sin(q.yaw) * 1.68;
+          const x = q.x + dx * cos(q.yaw) + sin(q.yaw) * rear;
           const d =
             q.d +
             dx * sin(q.yaw) -
-            cos(q.yaw) * 1.68 +
+            cos(q.yaw) * rear +
             age * (p.speed * 0.124 + 3 * b);
           const h = pebble
             ? 0.12 + sin(u * PI) * (0.3 + 0.83 * b)
@@ -164,22 +171,22 @@ export function spray(scene, light, car) {
     geometry.setDrawRange(0, total);
     pos.needsUpdate = true;
     type.needsUpdate = true;
-    for (let i = 0; i < 4; i++) {
-      const m = flames[i];
+    for (const [i, m] of flames.entries()) {
       m.visible = boost > 0.02;
       if (!m.visible) continue;
       const g = m.geometry.attributes.position;
       const len =
         boost *
-        (3.91 + 0.73 * sin(time * 35 + i * 4) + 0.32 * cos(time * 55 + i));
+        (2.62 + 0.42 * sin(time * 35 + i * 4) + 0.21 * cos(time * 55 + i));
       for (let j = 0; j < g.count; j++) {
         const u = m.geometry.attributes.uv.getY(j);
         g.setXYZ(
           j,
-          ((j % 2) - 0.5) * (0.298 + 0.32 * u) +
-            0.058 * u * sin(u * 12 - time * 27 + i),
+          ((j % 2) - 0.5) * (0.112 + 0.54 * u) +
+            0.051 * u * sin(u * 12 - time * 27 + i) +
+            (i - 0.5) * 0.18 * u,
           u * len,
-          -0.37 * u * u + 0.05 * u * sin(time * 33 + i + u * 6),
+          -0.26 * u * u + 0.05 * u * sin(time * 33 + i + u * 6),
         );
       }
       g.needsUpdate = true;

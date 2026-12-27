@@ -5,7 +5,6 @@ import { sin, cos, sat, max, min, PI, ground } from "./track.js";
 const tau = 2 * PI,
   V = T.Vector3;
 const chassis = `
-uniform float stopLight;
 void main(){
  if(mirror&&wp.y<0.)discard;
  vec3 n=normalize(wn);
@@ -63,7 +62,7 @@ void main(){
  c+=level(10.)*fres*vec3(.96,.71,.37)*(.08+.55*polish)*(.39+.61*max(0.,dot(n,sun)));
  if(id>3.5&&id<4.5){
    float rings=sin(132.*vLocal.y+16.*sin(vLocal.x*35.));
-   c+=paint*vec3(1.2,.62,.33)*(.17+.036*rings+stopLight*1.52);
+   c+=paint*vec3(1.2,.62,.33)*(.17+.036*rings);
  }
  if(id>2.5&&id<3.5){
   float tread=smoothstep(.37,.52,length(vLocal.yz));
@@ -96,8 +95,7 @@ const steel = 0xa19787,
   iron = 0x3d3735,
   tire = 0x211e20,
   black = 0x120e11,
-  silver = 0xd4c6ad,
-  brass = 0xd59954;
+  silver = 0xd4c6ad;
 // Batch the body, each axle assembly and the cloth separately. All shading
 // uses vehicle-local coordinates so the corrosion never swims over the paint.
 function batch() {
@@ -190,7 +188,7 @@ function batch() {
     },
   };
 }
-function casing(c, kind, hero) {
+function casing(c, kind) {
   const k = batch(),
     { box, rod, ring, loft } = k;
   box(iron, 7, 0, 0.59, 0, 1.76, 0.31, 3.92, 0.1);
@@ -229,19 +227,6 @@ function casing(c, kind, hero) {
         [s * 1.06, 0.46, z + 0.32],
         0.06,
       );
-      if (hero)
-        for (let i = 0; i < 9; i++) {
-          const t = i / 9;
-          ring(
-            brass,
-            7,
-            [s * (0.85 + 0.21 * t), 1.04 - 0.54 * t, z + 0.29],
-            0.069,
-            0.012,
-            [1.57, s * 0.34, 0],
-            10,
-          );
-        }
     }
     rod(iron, 7, [s * 0.9, 1.22, -0.61], [s * 1.18, 1.37, -0.58], 0.024);
     box(c, 1, s * 1.184, 1.39, -0.58, 0.22, 0.135, 0.107, 0.04);
@@ -327,17 +312,6 @@ function casing(c, kind, hero) {
         [-0.12, 0, 0],
         0.71,
       );
-      if (hero)
-        box(
-          steel,
-          2,
-          0,
-          1.826 - 0.48 * t,
-          0.7 + 0.92 * t,
-          1.17 + 0.154 * t,
-          0.007,
-          0.014,
-        );
     }
     for (let j = -1; j <= 1; j++)
       rod(iron, 7, [0.43 * j, 1.82, 0.58], [0.43 * j, 1.31, 1.64], 0.019, 7);
@@ -370,22 +344,6 @@ function casing(c, kind, hero) {
     box(iron, 7, s * 0.705, 0.682, 2.276, 0.071, 0.18, 0.02, 0.009);
     for (const z of [-1.88, 1.94])
       box(iron, 7, s * 0.58, 0.53, z, 0.157, 0.257, 0.155);
-    if (hero) {
-      rod(iron, 7, [s * 0.552, 1.223, 1.94], [s * 0.553, 1.234, 2.122], 0.018);
-      for (const xx of [0.944, 0.656, 0.061])
-        for (const y of [0.829, 1.098])
-          rod(steel, 2, [s * xx, y, 2.209], [s * xx, y, 2.248], 0.014, 6);
-      for (let j = 0; j < 8; j++)
-        rod(
-          steel,
-          2,
-          [s * (0.24 + j * 0.041), 1.22, 2.03],
-          [s * (0.24 + j * 0.041), 1.228, 2.03],
-          0.009,
-          6,
-        );
-      ring(0xd84a1c, 6, [s * 0.6, 0.516, 2.186], 0.06, 0.018);
-    }
   }
   box(iron, 7, 0, 0.997, 2.224, 0.434, 0.13, 0.025, 0.011);
   for (let j = -2; j <= 2; j++)
@@ -408,26 +366,6 @@ function casing(c, kind, hero) {
     rod(black, 3, [x, 0.56, 2.406], [x, 0.56, 2.412], 0.09, 22);
     ring(0xc69768, 2, [x, 0.56, 2.415], 0.097, 0.008);
   }
-  if (hero) {
-    rod(iron, 7, [-0.79, 0.74, 2.259], [-1.008, 2.936, 1.865], 0.029);
-    for (let i = 0; i < 14; i++) {
-      const t = i / 14;
-      rod(
-        i % 3 === 0 ? steel : 0x614737,
-        7,
-        [-0.79 - 0.218 * t, 0.74 + 2.196 * t, 2.259 - 0.394 * t],
-        [-0.798 - 0.218 * t, 0.8 + 2.196 * t, 2.246 - 0.394 * t],
-        0.034,
-      );
-    }
-    box(iron, 7, -0.859, 1.29, 2.145, 0.175, 0.085, 0.24, 0.029);
-    rod(steel, 2, [-1.008, 2.91, 1.86], [-1.008, 2.955, 1.86], 0.05);
-    box(iron, 7, 0, 1.888, -0.01, 0.46, 0.14, 0.37, 0.027);
-    box(steel, 2, 0, 1.982, -0.047, 0.525, 0.144, 0.453, 0.067);
-    box(black, 3, 0, 1.985, 0.182, 0.332, 0.066, 0.021);
-    for (let i = -2; i <= 2; i++)
-      box(steel, 2, 0.048 * i, 1.985, 0.196, 0.007, 0.062, 0.012);
-  }
   if (kind === 3)
     for (const s of [-1, 1]) {
       rod(iron, 7, [s * 0.985, 1.11, 1.37], [s * 1.051, 2.19, 1.31], 0.062);
@@ -435,7 +373,7 @@ function casing(c, kind, hero) {
     }
   return k.finish();
 }
-function wheel(big) {
+function wheel() {
   const k = batch(),
     { box, rod, ring } = k;
   rod(tire, 3, [-0.191, 0, 0], [0.191, 0, 0], 0.49, 36);
@@ -458,19 +396,10 @@ function wheel(big) {
         0,
         [a, 0, 0],
       );
-      if (big)
-        rod(
-          silver,
-          2,
-          [side * 0.256, 0.114 * cos(a), 0.114 * sin(a)],
-          [side * 0.285, 0.114 * cos(a), 0.114 * sin(a)],
-          0.023,
-          6,
-        );
     }
   }
   rod(iron, 7, [-0.292, 0, 0], [0.292, 0, 0], 0.099, 16);
-  const n = big ? 23 : 16;
+  const n = 16;
   for (let i = 0; i < n; i++)
     for (const side of [-1, 1]) {
       const a = ((i + (side === 1 ? 0.3 : 0)) * tau) / n;
@@ -486,19 +415,6 @@ function wheel(big) {
         0,
         [a, side * 0.28, 0],
       );
-      if (big)
-        box(
-          0x2b2423,
-          3,
-          side * 0.196,
-          0.476 * cos(a),
-          0.476 * sin(a),
-          0.088,
-          0.086,
-          0.071,
-          0,
-          [a, side * 0.13, 0],
-        );
     }
   return k.finish();
 }
@@ -532,11 +448,25 @@ function pennant(body, mat) {
     geo.computeVertexNormals();
   };
 }
-export function garage(scene, light) {
+// A removable pennant on the left wing endplate keeps the flag lighting cue.
+export function courseFlag(body, light) {
+  const mount = new T.Group();
+  mount.scale.setScalar(0.325);
+  mount.position.set(-0.56, 0.68, 1.394);
+  body.add(mount);
+  const pole = batch();
+  pole.rod(iron, 7, [-0.88, 1.72, 2.086], [-1.008, 2.94, 1.863], 0.014);
+  pole.rod(steel, 2, [-0.88, 1.72, 2.086], [-0.894, 1.86, 2.06], 0.024);
+  pole.rod(steel, 2, [-1.002, 2.9, 1.87], [-1.008, 2.94, 1.863], 0.022);
+  mount.add(
+    new T.Mesh(pole.finish(), light.mat(chassis, { side: T.DoubleSide })),
+  );
+  return pennant(mount, light.mat(silk, { side: T.DoubleSide }));
+}
+export function rivals(scene, light) {
   const mat = light.mat(chassis, { side: T.DoubleSide });
   const fabric = light.mat(silk, { side: T.DoubleSide });
-  const tyre = wheel(true),
-    lite = wheel(false);
+  const lite = wheel();
   const k = batch();
   k.rod(tire, 3, [-0.237, 0, 0], [0.237, 0, 0], 0.537, 14);
   k.rod(steel, 2, [-0.242, 0, 0], [0.242, 0, 0], 0.275, 10);
@@ -549,20 +479,21 @@ export function garage(scene, light) {
     { transparent: true, depthWrite: false },
   );
   const result = [];
-  for (const [i, c] of [
-    0x179690, 0x986833, 0x985044, 0xa69b81, 0x273235, 0x64422b,
+  for (const [index, c] of [
+    0x986833, 0x985044, 0xa69b81, 0x273235, 0x64422b,
   ].entries()) {
     const root = new T.Group(),
       body = new T.Group();
     root.add(body);
     scene.add(root);
-    const kind = [0, 2, 0, 3, 2, 1][i];
-    body.add(new T.Mesh(casing(c, kind, !i), mat));
-    const flag = i && kind !== 1 ? null : pennant(body, fabric);
+    const i = index + 1;
+    const kind = [2, 0, 3, 2, 1][index];
+    body.add(new T.Mesh(casing(c, kind), mat));
+    const flag = kind !== 1 ? null : pennant(body, fabric);
     const wheels = [];
     for (const s of [-1, 1])
       for (const z of [-1.42, 1.45]) {
-        const w = new T.Mesh(i ? lite : tyre, mat);
+        const w = new T.Mesh(lite, mat);
         root.add(w);
         w.position.set(s * 1.135, 0.545, z);
         wheels.push(w);
@@ -577,7 +508,6 @@ export function garage(scene, light) {
       body,
       update(p, t, turn, far = false) {
         const { x, d, y, base, yaw, pitch } = p;
-        if (!i) light.U.stopLight.value = p.brake || 0;
         root.position.set(x, y, -d);
         root.rotation.y = yaw;
         shadow.position.y = base - y + 0.074;
@@ -591,7 +521,7 @@ export function garage(scene, light) {
         );
         body.position.y = bob;
         for (const w of wheels) {
-          if (i) w.geometry = far ? distant : lite;
+          w.geometry = far ? distant : lite;
           const wx = x + cos(yaw) * w.position.x + sin(yaw) * w.position.z;
           const wd = d + sin(yaw) * w.position.x - cos(yaw) * w.position.z;
           const floor = ground(wx, wd);

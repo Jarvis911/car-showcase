@@ -1,7 +1,8 @@
 import { bank, soundStage } from "../src/workshop/exhaust.js";
+import { powertrain } from "./powertrain.js";
 import { wet, sat, sin, driver, boostAt, smooth, random } from "./track.js";
 
-// An RPM-responsive mix built from the P1 bank designed for the garage.
+// An RPM-responsive mix built from the 911 GT3 RS bank designed for the garage.
 // The air, skid and spray channels follow the same telemetry as the visuals.
 export function soundtrack(notice) {
   let stage,
@@ -72,8 +73,10 @@ export function soundtrack(notice) {
     await context.resume();
     if (making) return making;
     making = (async () => {
-      const track = await context.decodeAudioData((await bank("p1")).slice(0));
-      stage = soundStage(context, "p1", track);
+      const track = await context.decodeAudioData(
+        (await bank("porsche")).slice(0),
+      );
+      stage = soundStage(context, "porsche", track);
       master = context.createGain();
       master.gain.value = 0;
       master.connect(context.destination);
@@ -126,37 +129,12 @@ export function soundtrack(notice) {
     if (!on) cancel();
     narration = on && support;
   }
-  let gear = 0,
-    shift = -1,
-    prev = -1;
+  const motor = powertrain();
   function update(p, boost, t, story) {
     if (!enabled || !stage || context.state !== "running") return;
-    const { d, speed, x } = p;
-    const selected = Math.min(6, Math.max(1, Math.floor(speed / 13) + 1));
-    if (gear !== selected || t < prev) {
-      shift = t;
-      gear = selected;
-    }
-    prev = t;
-    const rpm =
-      1080 +
-      Math.min(
-        6800,
-        (5150 * speed) / (gear * 12.6) + 460 * boost + 145 * sin(t * 3.4),
-      );
-    const cut = t - shift < 0.093;
+    const { d, speed } = p;
     const level = narration && story ? 0.24 : 0.57;
-    stage.update(
-      {
-        rpm,
-        age: t + 1,
-        throttle: cut ? 0 : 0.51 + 0.48 * boost,
-        spool: 0.13 + boost * 0.35,
-        fire: rpm / 15,
-      },
-      level,
-      sin(t * 1.4) * 0.28,
-    );
+    stage.update(motor(p, boost, t), level, sin(t * 1.4) * 0.28);
     const set = (node, n) => node.setTargetAtTime(n, context.currentTime, 0.07);
     const v = sat(speed / 62);
     set(master.gain, level);
@@ -197,8 +175,8 @@ export async function filmSound(start, end, story, voiceFile, signal) {
     Math.round((end - start) * 48000),
     48000,
   );
-  const source = await ctx.decodeAudioData((await bank("p1")).slice(0));
-  const engine = soundStage(ctx, "p1", source);
+  const source = await ctx.decodeAudioData((await bank("porsche")).slice(0));
+  const engine = soundStage(ctx, "porsche", source);
   if (voiceFile) {
     const clip = ctx.createBufferSource();
     try {
@@ -229,6 +207,7 @@ export async function filmSound(start, end, story, voiceFile, signal) {
     src.start(0);
     return gain.gain;
   }
+  const motor = powertrain();
   const wind = brush(230),
     spray = brush(1550),
     jet = brush(96);
@@ -238,25 +217,12 @@ export async function filmSound(start, end, story, voiceFile, signal) {
     const p = driver(t),
       boost = Math.max(boostAt(t), story ? smooth(2.24, 0.8, t) : 0);
     const v = (driver(t + 0.025).d - driver(t - 0.025).d) / 0.05;
-    const gear = Math.min(6, Math.max(1, Math.floor(v / 13) + 1));
-    const rpm =
-      1080 +
-      Math.min(
-        6800,
-        (5150 * v) / (gear * 12.6) + 460 * boost + 145 * sin(t * 3.4),
-      );
     const level =
       (voiceFile ? 0.21 : 0.58) *
       smooth(0, 0.13, time) *
       smooth(end, end - 0.32, t);
     engine.update(
-      {
-        rpm,
-        age: time + 1,
-        throttle: 0.49 + 0.5 * boost,
-        spool: 0.13 + boost * 0.35,
-        fire: rpm / 15,
-      },
+      motor({ speed: v, brake: p.brake }, boost, t),
       level,
       sin(t * 1.4) * 0.28,
       1,

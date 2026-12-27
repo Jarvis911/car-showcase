@@ -131,6 +131,7 @@ function layout() {
   circuit.resize(
     Math.max(8, Math.round(w * scale)),
     Math.max(8, Math.round(h * scale)),
+    query.get("quality") === "high",
   );
   dirty = true;
 }
@@ -277,6 +278,10 @@ function frame(now) {
   const player = step(dt);
   const story = mode === "breakdown";
   const { p, rank, boost } = circuit.draw(t, story, player, dirty);
+  if ($("interface").hidden) {
+    $("loading").hidden = true;
+    $("interface").hidden = false;
+  }
   dirty = false;
   sound.update(p, boost, t, story);
   $("rank").textContent = ordinal(rank);
@@ -426,10 +431,14 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("fullscreenchange", controls);
 window.addEventListener("resize", layout);
 $("retry").onclick = () => location.reload();
-function fail() {
+function fail(error) {
   $("loading").hidden = false;
   $("notice").textContent =
-    "The 3D scene needs WebGL 2 and hardware acceleration.";
+    error?.response ||
+    error?.name === "TypeError" ||
+    error?.target?.tagName === "IMG"
+      ? "Couldn’t load the car or terrain. Check your connection and reload."
+      : "The 3D scene needs WebGL 2 and hardware acceleration.";
   $("retry").hidden = false;
   sound.pause(true);
 }
@@ -438,7 +447,14 @@ try {
   try {
     record = Number(localStorage.getItem("redmesa-best")) || Infinity;
   } catch {}
-  circuit = await world(canvas);
+  circuit = await world(canvas, (event) => {
+    if (!event.lengthComputable || !event.total) return;
+    const percent = Math.round((event.loaded / event.total) * 100);
+    $("notice").textContent =
+      percent < 100
+        ? "Loading 911 GT3 RS · " + percent + "%"
+        : "Preparing Red Mesa";
+  });
   layout();
   const k = query.get("mode"),
     initial = query.has("reel")
@@ -483,10 +499,8 @@ try {
     $("withsound").onclick = () => take(false);
     $("without").onclick = () => take(true);
   }
-  $("loading").hidden = true;
-  $("interface").hidden = false;
   requestAnimationFrame(frame);
 } catch (error) {
   console.error(error);
-  fail();
+  fail(error);
 }

@@ -8,7 +8,9 @@ Use the make at the top left to switch between five interactive cars. The Porsch
 
 [Open Red Mesa](https://gt3-rs-studio.vercel.app/canyon/) • [Play the narrated breakdown](https://gt3-rs-studio.vercel.app/canyon/?reel&sound) • [Drive the sprint](https://gt3-rs-studio.vercel.app/canyon/?mode=race) • [Offline ZIP](https://gt3-rs-studio.vercel.app/canyon/Dustwake.zip)
 
-Open the make picker in the garage and choose **Red Mesa Sprint**. The canyon is a separate Vite entry with its own WebGL 2 renderer. The route follows a weathered coupe through 2.35 km of sandstone, three jumps and a flooded basin. Five rivals share the course.
+Open the make picker in the garage and choose **Red Mesa Sprint**. The canyon is a separate Vite entry with its own WebGL 2 renderer. Drive the garage’s GT Silver Metallic Porsche 911 GT3 RS through 2.35 km of sandstone, three jumps and a flooded basin. Five rivals share the course.
+
+Both routes load `public/rs.glb` and the same side stripe. Red Mesa batches the meshes into a sprung chassis, glazing and four wheel assemblies with independently rotating discs and fixed calipers. Canyon reflections come from a two-sided atlas of the actual cliffs. The live sound and video export share the garage’s flat-six sample bank and a simulated seven-speed transmission. The export panel includes the attribution for [Black Snow’s model](https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 - **Race** starts with auto throttle. Steer with A and D or the arrow keys. W accelerates, S brakes and Space engages nitro. Release nitro to recharge. Touch controls support steering and boost together.
 - **Breakdown** replays the same 48-second chase with 17 timed cues. Scrub the timeline or step between effects. M toggles sound, N toggles English device speech, H hides controls, P pauses, R restarts and Escape returns to the preview. Tap the picture to bring hidden controls back.

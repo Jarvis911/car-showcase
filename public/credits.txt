@@ -321,10 +321,11 @@ https://worldvectorlogo.com/logo/lamborghini-2
 https://worldvectorlogo.com/logo/mclaren-2
 https://worldvectorlogo.com/logo/toyota-1
 DUSTWAKE / RED MESA SPRINT
-Custom procedural vehicle, road, structures, scenery, textiles, lighting, particles, rendering and race code.
+Player vehicle adapted from “Porsche GT3 RS” by Black Snow (BlackSnow02). See the model attribution and CC BY 4.0 link above. Red Mesa adds chassis and wheel animation, a survey of the canyon for paint reflections, lights, exhaust and a race pennant.
+Custom procedural opponents, road, structures, scenery, textiles, lighting, particles, rendering and race code.
 Texture sources from Poly Haven under CC0 1.0. Derived WebP maps pack tangent normals in red and green and surface brightness plus occlusion in blue.
 Mud Cracked Dry 03 · Dario Barresi and Dimitrios Savva · https://polyhaven.com/a/mud_cracked_dry_03
 Red Dirt Mud 01 · Rob Tuytel · https://polyhaven.com/a/red_dirt_mud_01
 Rock Face 04 · Dimitrios Savva · https://polyhaven.com/a/rock_face_04
 https://polyhaven.com/license
-Engine sound uses the studio's existing P1 sample bank. Narration uses available system voices.
+Engine sound uses the studio's existing Porsche flat-six sample bank. Narration uses available system voices.

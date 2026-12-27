@@ -206,6 +206,7 @@ export function daylight(renderer, scene) {
       mirror: false,
       light: new T.Vector2(),
       hero: new V(),
+      heroAxis: new T.Vector2(1, 0),
       thrust: new T.Vector2(),
       stopLight: 0,
       compareRaw: 0,
@@ -250,6 +251,22 @@ export function daylight(renderer, scene) {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
+  // Supersample geometry edges for captures, including the narrow light
+  // strip and wing. Keep the normal real-time pass single-sampled.
+  const gl = renderer.getContext();
+  const formats = gl.getInternalformatParameter(
+    gl.RENDERBUFFER,
+    type === T.HalfFloatType ? gl.RGBA16F : gl.RGBA8,
+    gl.SAMPLES,
+  );
+  const samples = Array.from(formats || []).find((n) => n <= 4) ?? 0;
+  function captureQuality(high) {
+    const next = high ? samples : 0;
+    if (target.samples !== next) {
+      target.dispose();
+      target.samples = next;
+    }
+  }
   U.picture = { value: target.texture };
   const final = new T.Scene(),
     ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -342,5 +359,5 @@ export function daylight(renderer, scene) {
     renderer.setRenderTarget(null);
     renderer.render(final, ortho);
   }
-  return { U, mat, draw, common };
+  return { U, mat, draw, common, captureQuality };
 }

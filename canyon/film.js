@@ -67,7 +67,7 @@ export async function renderFilm({
   output.width = width;
   output.height = format.height;
   const ctx = output.getContext("2d", { alpha: false });
-  circuit.resize(width, output.height);
+  circuit.resize(width, output.height, true);
   const blob = await encode({
     canvas: output,
     format,

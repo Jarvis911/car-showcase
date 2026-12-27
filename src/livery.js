@@ -7,9 +7,13 @@ async function svgTexture(svg) {
   tex.anisotropy = 8;
   return tex;
 }
+export function stripeMap() {
+  return svgTexture(stripe.replace('fill="white"', 'fill="red"'));
+}
+
 export async function livery({ meshes, materials, root }) {
   // Paint graphic in the closed body coordinates so the stripe follows each door.
-  const mark = await svgTexture(stripe.replace('fill="white"', 'fill="red"'));
+  const mark = await stripeMap();
   root.updateMatrixWorld();
   const paint = materials[1];
   for (const mesh of Object.values(meshes)) {
