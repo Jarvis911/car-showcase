@@ -89,6 +89,14 @@ const html = readFileSync("canyon/index.html", "utf8")
       "</script>",
   )
   .replace(/<img[^>]*id="cover"[^>]*>/, "")
+  // file:// tabs can have opaque origins, so a sibling SRT may open as a page.
+  .replace(
+    'href="./Voiceover.srt"',
+    () =>
+      'href="data:application/x-subrip;base64,' +
+      Buffer.from(cues).toString("base64") +
+      '"',
+  )
   .replace('href="/"', 'href="https://gt3-rs-studio.vercel.app/"');
 assert.ok(
   html.includes("data:image/webp") &&
