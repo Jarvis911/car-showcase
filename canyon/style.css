@@ -691,6 +691,11 @@ kbd {
   margin-top: 1rem;
   color: #dac8bc;
 }
+#scriptLink {
+  color: var(--gold);
+  text-underline-offset: 0.2em;
+  font-weight: 620;
+}
 #exporter #exportStatus {
   color: var(--gold);
 }

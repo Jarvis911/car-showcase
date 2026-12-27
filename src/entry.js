@@ -34,7 +34,7 @@ function picker(brand) {
   if (import.meta.env.MODE !== "offline") {
     const canyon = document.createElement("button");
     canyon.className = "canyon-link";
-    canyon.innerHTML = "<span>Dustwake</span>Red Mesa Sprint ↗";
+    canyon.innerHTML = "<span>Dustwake</span>Red Mesa Sprint";
     canyon.onclick = () => location.assign("/canyon/");
     menu.append(canyon);
   }

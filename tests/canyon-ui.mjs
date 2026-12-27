@@ -149,12 +149,28 @@ try {
       video.onerror = () => rej(new Error("Encoded video did not decode"));
     });
     const dims = [video.videoWidth, video.videoHeight];
+    // Seek past the first audio pre-roll before sampling actual video pixels.
+    await new Promise((resolve, reject) => {
+      video.onseeked = resolve;
+      video.onerror = () => reject(new Error("No decoded frame"));
+      video.currentTime = 0.044;
+    });
+    const sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = 18;
+    sampleCanvas.height = 32;
+    const ctx = sampleCanvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, 18, 32);
+    const red = ctx
+      .getImageData(0, 0, 18, 32)
+      .data.filter((_, i) => i % 4 === 0);
+    const contrast = Math.max(...red) - Math.min(...red);
     URL.revokeObjectURL(video.src);
     return {
       size: blob.size,
       name,
       dims,
       seconds: track.duration,
+      contrast,
       max,
       energy,
     };
@@ -163,6 +179,7 @@ try {
   assert.ok(Number.isFinite(result.max) && result.energy > 1);
   assert.deepEqual(result.dims, [180, 320]);
   assert.ok(result.size > 1000);
+  assert.ok(result.contrast > 60, "Decoded race frame has no detail");
   assert.deepEqual(errors, []);
   console.log("Video and audio verified", result);
 } finally {
