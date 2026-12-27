@@ -17,7 +17,7 @@ import {
   canEncodeAudio,
 } from "mediabunny";
 
-export async function capabilities(width, fps = 30) {
+export async function capabilities(width, fps = 30, mixedAudio = false) {
   if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined")
     return null;
   const options = {
@@ -30,6 +30,17 @@ export async function capabilities(width, fps = 30) {
   for (const codec of ["avc", "vp9", "vp8"]) {
     if (!(await canEncodeVideo(codec, options))) continue;
     const mp4 = codec === "avc";
+    if (
+      mixedAudio &&
+      !(
+        window.OfflineAudioContext &&
+        (await canEncodeAudio(mp4 ? "aac" : "opus", {
+          numberOfChannels: 2,
+          sampleRate: 48000,
+        }))
+      )
+    )
+      continue;
     const music =
       mp4 ||
       !!(
@@ -99,6 +110,7 @@ export async function encode({
   canvas,
   format,
   score,
+  soundBuffer,
   start,
   end,
   signal,
@@ -123,9 +135,21 @@ export async function encode({
   });
   output.addVideoTrack(video, { frameRate: fps });
   try {
-    const audio = score
-      ? await addSound(output, format, score, start, frames / fps, signal)
-      : null;
+    let audio;
+    if (soundBuffer) {
+      const track = new AudioBufferSource({
+        codec: format.mp4 ? "aac" : "opus",
+        bitrate: 160000,
+      });
+      output.addAudioTrack(track);
+      audio = async () => {
+        await track.add(soundBuffer);
+        track.close();
+      };
+    } else
+      audio = score
+        ? await addSound(output, format, score, start, frames / fps, signal)
+        : null;
     signal.throwIfAborted();
     await output.start();
     if (audio) await audio();

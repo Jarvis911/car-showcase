@@ -31,6 +31,13 @@ function picker(brand) {
     .join("")}</nav>`;
   const trigger = el.firstElementChild,
     menu = el.lastElementChild;
+  if (import.meta.env.MODE !== "offline") {
+    const canyon = document.createElement("button");
+    canyon.className = "canyon-link";
+    canyon.innerHTML = "<span>Dustwake</span>Red Mesa Sprint ↗";
+    canyon.onclick = () => location.assign("/canyon/");
+    menu.append(canyon);
+  }
   trigger.prepend(brand);
   const show = (on) => {
     menu.hidden = !on;

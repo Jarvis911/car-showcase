@@ -4,6 +4,20 @@
 
 Use the make at the top left to switch between five interactive cars. The Porsche also opens Drive, Film and the Noob vs Pro comparison. Drive and Film retain their four touring cars and four 576-metre loops.
 
+## Dustwake
+
+[Open Red Mesa](https://gt3-rs-studio.vercel.app/canyon/) • [Play the narrated breakdown](https://gt3-rs-studio.vercel.app/canyon/?reel&sound) • [Drive the sprint](https://gt3-rs-studio.vercel.app/canyon/?mode=race) • [Offline ZIP](https://gt3-rs-studio.vercel.app/canyon/Dustwake.zip)
+
+Open the make picker in the garage and choose **Red Mesa Sprint**. The canyon is a separate Vite entry with its own WebGL 2 renderer. The route follows a weathered coupe through 2.35 km of sandstone, three jumps and a flooded basin. Five rivals share the course.
+
+- **Race** starts with auto throttle. Steer with A and D or the arrow keys. W accelerates, S brakes and Space engages nitro. Release nitro to recharge. Touch controls support steering and boost together.
+- **Breakdown** replays the same 48-second chase with 17 timed cues. Scrub the timeline or step between effects. M toggles sound, N toggles English device speech, H hides controls, P pauses, R restarts and Escape returns to the preview. Tap the picture to bring hidden controls back.
+- **Export Reel** opens from the filmstrip button. Choose a 48-second breakdown, the full race without graphics or the eight-second nitro run. Exports use WebCodecs at 30 fps and 720 × 1280 or 1080 × 1920. The browser picks MP4 or WebM according to available codecs. Keep the tab open while it renders. Voice uploads stay on device. Browser speech plays live only. Use the [narration cues](https://gt3-rs-studio.vercel.app/canyon/Voiceover.srt) to record a separate track for export.
+
+For a clean pass, use [the full scene](https://gt3-rs-studio.vercel.app/canyon/?clean) or [the breakdown with just titles and telemetry](https://gt3-rs-studio.vercel.app/canyon/?reel). Append `&still&t=24` for a paused water crossing or `&quality=high` to disable adaptive resolution and raise the pixel budget. Devices that prefer reduced motion start paused by default.
+
+`npm run build` includes the normal site, the SRT and a ZIP containing a standalone HTML build with textures and engine sound. Run `npm run test:canyon` with Playwright Chromium installed for clearance, physics, interaction and video checks. The other four maps and the garage's separate offline script are unchanged.
+
 ## Garage
 
 | Model | Engine | Close-up |

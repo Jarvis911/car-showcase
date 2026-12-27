@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#21120d" />
+    <title>Dustwake — Red Mesa Sprint</title>
+    <meta property="og:title" content="Dustwake — Red Mesa Sprint" />
+    <meta
+      property="og:description"
+      content="Race five rivals through Red Mesa, or watch the canyon go from raw geometry to golden hour in 48 seconds."
+    />
+    <meta
+      property="og:image"
+      content="https://gt3-rs-studio.vercel.app/canyon/poster.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23231811'/%3E%3Cpath fill='%23ffbc58' d='M4 30 17 10h5L9 30zm9 0 13-20h5q8 0 4 9l-4 6q-3 5-8 5h-5l3-5h3q2 0 4-3l2-4q2-3-1-3h-1L18 30z'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="A six-car sprint through sandstone canyons at golden hour. Take the wheel or watch the 48-second rendering breakdown."
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-mode="show">
+    <main>
+      <canvas id="view" aria-label="Third-person desert race"></canvas>
+      <section id="loading" role="status">
+        <img id="cover" src="/canyon/poster.jpg" alt="" /><b class="logo"
+          >Dustwake</b
+        ><span id="notice">Loading Red Mesa</span
+        ><button id="retry" hidden>Reload</button>
+      </section>
+      <div id="interface" hidden>
+        <header>
+          <a
+            class="brand"
+            href="/"
+            aria-label="Back to the garage"
+            title="Back to the garage"
+            ><svg viewBox="0 0 46 29" aria-hidden="true">
+              <path
+                fill="#ffbb57"
+                d="M1 25 16 3h6L7 25zm10 0L26 3h11c6 0 9 5 6 10l-4 6c-2 4-6 6-11 6H16l4-6h9c2 0 4-1 5-3l3-4q2-3-2-3h-6L18 25Z"
+              /></svg
+            ><span class="logo">Dustwake</span></a
+          >
+          <div id="tools">
+            <button
+              id="save"
+              aria-label="Export Reel"
+              title="Export Reel"
+              data-icon="Film"
+            ></button>
+            <button
+              id="listen"
+              aria-label="Enable sound"
+              title="Sound (M)"
+            ></button>
+            <button
+              id="narrate"
+              title="Narration (N)"
+              aria-label="Enable narration"
+              hidden
+            ></button>
+            <button id="freeze" title="Pause (P)" aria-label="Pause"></button>
+            <button
+              id="clean"
+              title="Hide controls (H)"
+              aria-label="Hide controls"
+            ></button>
+            <button
+              id="screen"
+              title="Full screen (F)"
+              aria-label="Full screen"
+            ></button>
+            <button
+              id="exit"
+              title="Exit to preview"
+              aria-label="Exit to preview"
+              hidden
+            ></button>
+          </div>
+        </header>
+        <div id="caption" hidden>
+          <h1></h1>
+          <p></p>
+        </div>
+        <div id="toast" role="status" hidden></div>
+        <footer>
+          <div class="telemetry">
+            <div class="place">
+              <span id="rank">6th</span
+              ><span class="small" id="field"> / 6</span>
+            </div>
+            <div id="distance" class="small">Red Mesa <i></i> 2.35 km</div>
+            <div class="speed">
+              <span id="speed">103</span><span class="small"> mph</span>
+            </div>
+          </div>
+          <div id="rail">
+            <div id="line"></div>
+            <input
+              aria-label="Race playback"
+              id="seek"
+              type="range"
+              min="0"
+              max="48"
+              step=".05"
+              value="0"
+            />
+          </div>
+          <div class="actions" id="modes">
+            <button id="drive" class="gold">
+              <span data-icon="Flag"></span>Race
+            </button>
+            <button id="story">
+              <span data-icon="Layers"></span>Breakdown <small>48s</small>
+            </button>
+          </div>
+          <div id="director" class="actions" hidden>
+            <button id="previous" aria-label="Previous effect">
+              <span data-icon="SkipBack"></span>
+            </button>
+            <span id="effect">01 / 17</span>
+            <button id="next" aria-label="Next effect">
+              <span data-icon="SkipForward"></span>
+            </button>
+            <button id="raceNow" class="gold">
+              <span data-icon="Flag"></span>Race
+            </button>
+          </div>
+          <div id="pedals" hidden>
+            <div>
+              <button data-key="left" aria-label="Steer left">
+                <span data-icon="ChevronLeft"></span></button
+              ><button data-key="right" aria-label="Steer right">
+                <span data-icon="ChevronRight"></span>
+              </button>
+            </div>
+            <div>
+              <button data-key="brake" aria-label="Brake">
+                <span data-icon="CirclePause"></span></button
+              ><button data-key="gas" aria-label="Accelerate">
+                <span data-icon="ChevronsUp"></span>
+              </button>
+              <button data-key="fire" aria-label="Nitro">
+                <span data-icon="Zap"></span>
+              </button>
+            </div>
+          </div>
+          <div id="keys" hidden>
+            <span><kbd>A</kbd> <kbd>D</kbd> Steer</span
+            ><span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Brake</span
+            ><span><kbd>Space</kbd> Nitro</span>
+          </div>
+          <div id="fuel" hidden><div></div></div>
+        </footer>
+        <section id="panel" hidden aria-label="Race menu">
+          <div class="small">Red Mesa Sprint</div>
+          <h2 id="title"></h2>
+          <p id="subtitle"></p>
+          <div class="actions">
+            <button id="continue" class="gold">Resume</button
+            ><button id="reset">Restart</button><button id="leave">Exit</button>
+          </div>
+        </section>
+      </div>
+      <div id="slate" hidden>
+        <button class="gold" id="withsound">
+          <span data-icon="Play"></span>Play with sound
+        </button>
+        <button id="without">Play muted</button>
+      </div>
+      <dialog id="exporter" aria-labelledby="export-title">
+        <div class="sheet-head">
+          <span class="small">Dustwake / Red Mesa</span
+          ><button id="closeExport" data-icon="X" aria-label="Close"></button>
+        </div>
+        <h2 id="export-title">Export Reel</h2>
+        <div id="options">
+          <label
+            >Sequence<select id="cut">
+              <option value="breakdown">Effects breakdown · 48s</option>
+              <option value="clean">Full race, no titles · 48s</option>
+              <option value="nitro">Nitro sprint, no titles · 8s</option>
+            </select></label
+          >
+          <label
+            >Portrait video<select id="resolution">
+              <option value="720">720 × 1280 · 30 fps</option>
+              <option value="1080">1080 × 1920 · 30 fps</option>
+            </select></label
+          >
+          <label
+            >Sound<select id="mix">
+              <option value="engine">Engine &amp; environment</option>
+              <option value="voice">Engine &amp; my voice track</option>
+              <option value="silent">Silent</option>
+            </select></label
+          >
+          <label id="voicebox" hidden
+            >Voice track<input id="voicefile" type="file" accept="audio/*"
+          /></label>
+          <p>
+            Device speech only plays live. Add a recording to include your voice
+            in the video. Files stay on this device.
+          </p>
+        </div>
+        <p id="exportStatus" role="status"></p>
+        <progress id="renderProgress" max="1" value="0" hidden></progress>
+        <div class="actions">
+          <button id="exportStart" class="gold">Render video</button>
+          <a id="download" class="gold" hidden>Save video</a>
+          <button id="cancelExport" hidden>Cancel</button>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

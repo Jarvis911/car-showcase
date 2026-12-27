@@ -45,6 +45,26 @@
   color: var(--muted);
   font-size: 0.87rem;
 }
+.canyon-link {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-top: 6px;
+  padding: 15px;
+  justify-content: space-between;
+  width: 100%;
+  background: linear-gradient(105deg, #3b1e12, #934021);
+  color: white;
+  border-radius: 13px;
+  font-size: 0.91rem;
+}
+#inventory .canyon-link span {
+  color: #ffc35c;
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  font-style: italic;
+  text-transform: uppercase;
+}
 #inventory strong {
   font-weight: 630;
   letter-spacing: -0.03em;

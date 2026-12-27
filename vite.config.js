@@ -5,7 +5,11 @@ export default defineConfig(({ mode }) => ({
   build:
     mode === "offline"
       ? { rolldownOptions: { output: { codeSplitting: false } } }
-      : {},
+      : {
+          rolldownOptions: {
+            input: { studio: "index.html", canyon: "canyon/index.html" },
+          },
+        },
   server: { strictPort: true },
   preview: { strictPort: true },
 }));
